@@ -68,7 +68,7 @@ const AREA = new Set(['standard', 'concentrated', 'rolling', 'suppress', 'arty',
 /** Ground: how many metres of drop count as a full height advantage, and what it is worth. */
 const HIGH = { from: 2.5, full: 9, range: 0.18, up: 0.15, down: 0.22, top: 0.35, sight: 0.22 };
 /** The Pact's shield dome: how far it reaches, how much it soaks up before it bursts, and what share of a hit it takes. */
-export const DOME = { r: 30, hp: 4500, share: 0.7 };
+export const DOME = { r: 30, hp: 5500, share: 0.7 };
 /** Share of vehicles whose crew gets out with pistols, and how long they last. */
 export const BAIL = 0.3, BAIL_S = 70;
 const SHOT_CAUSE: Record<string, string> = { bullet: 'small arms', auto: 'autocannon fire', shell: 'tank fire', missile: 'missile', sam: 'missile' }, AIR = new Set(['fuelair', 'cessna', 'seastrike', 'bushfire', 'precision', 'carpet', 'gunrun', 'rocketrun', 'shrikerun']), ORBIT = new Set(['rod', 'lance', 'ion']), COUNT = ['', 'one', 'two', 'three', 'four', 'five', 'six'];

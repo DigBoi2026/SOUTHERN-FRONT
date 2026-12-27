@@ -3,18 +3,18 @@ import type { Team } from './core'; import { DISCOUNT, UNITS, type PactFx, type 
 export const EDGE = 1.3;
 interface Twist { speed?: number; range?: number; dmg?: number; hp?: number; cost?: number; sight?: number; quick?: number; squad?: number; /** fires heavy weapons whatever the other side carries */ heavy?: string; name?: string; desc: string; }
 export const PACT: Record<string, Twist> = {
-  abrams: { speed: EDGE, range: EDGE, hp: 0.9, cost: 0.92, name: 'Volk Hover Tank', desc: 'Rides on air. Its railgun charges up, then outranges an Abrams. The armour is thin. Pushes through small buildings.' },
+  abrams: { speed: EDGE, range: EDGE, hp: 0.9, cost: 0.88, name: 'Volk Hover Tank', desc: 'Rides on air. Its railgun charges up, then outranges an Abrams. The armour is thin. Pushes through small buildings.' },
   m1a1: { speed: EDGE, range: EDGE, hp: 0.7, cost: 0.875, name: 'Volk-M Hover Tank', desc: 'The older hover tank. Quick, far-reaching and thinly armoured.' },
   redback: { speed: EDGE, dmg: 1.15, hp: 0.7, cost: 0.875, desc: 'Fast carrier with a rail repeater. Cannot take many hits.' },
   at: { range: 1.12, hp: 1.15, desc: 'Two armoured hunters with a rail lance. It arrives at once and reaches further than a Javelin, but only in a straight line: it cannot climb over a hill.' },
   recon: { squad: 1, dmg: 1.1, desc: 'A lone marksman with a long railgun. The slug arrives before the sound. Hard to spot, easy to kill.' },
-  boxer: { sight: EDGE, range: 1.15, hp: 0.86, cost: 1, desc: 'Its rail repeater outranges a Boxer. Sees further too. Folds quickly.' },
+  boxer: { sight: EDGE, range: 1.15, hp: 0.86, cost: 0.95, desc: 'Its rail repeater outranges a Boxer. Sees further too. Folds quickly.' },
   apache: { speed: EDGE, range: 1.15, hp: 0.75, cost: 0.94, desc: 'A tilt-jet gunship: plasma for armour, a cutting beam for the rest. Faster than an Apache, easier to bring down.' },
   tiger: { speed: 1.2, range: 1.1, hp: 0.85, cost: 1, desc: 'A lean tilt-fan fighter that clears the sky, then turns its plasma on soft targets.' },
   littlebird: { speed: 0.8, hp: 1.4, dmg: 1.15, cost: 1.3, heavy: 'Twin plasma guns', desc: 'No pilot. It drifts in on two big fans, finds you with a red eye and burns you out.' },
   militia: { squad: 2, desc: 'Conscripts with one-shot railguns. Dirt cheap, two for one place. One hard volley, then a long recharge.' },
   crew: { squad: 2, desc: 'Out of a burning vehicle with pistols and nothing else.' },
-  ute: { cost: 0.82, desc: 'A small scout robot with a needle railgun. Cheap, quick, made of tin. You get one, not two.' },
+  ute: { cost: 0.77, desc: 'A small scout robot with a needle railgun. Cheap, quick, made of tin. You get one, not two.' },
   gundingo: { squad: 1, hp: 1.4, dmg: 1.5, range: 1.05, cost: 1, desc: 'One hound the size of a horse with a heavy laser on its back. Hunts squads and trucks. Keep it away from tanks.' },
 };
 for (const [id, t] of Object.entries(PACT)) if (t.cost) DISCOUNT[1][id] = t.cost;

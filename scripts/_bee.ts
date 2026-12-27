@@ -1,0 +1,3 @@
+import '../src/exts'; import { play, specs } from './run'; import { rules } from './rules';
+const s = +process.argv[2], o = { trucks: 0, launched: 0, lostFull: 0, hits: 0, wasted: 0, crowdLeft: 0 }; const T = new Map<number, boolean>();
+play('bigeast', s * 7717 + 7, rules, specs(4, 1, 1), w => { for (const u of w.list) if (u.def.id === 'swarm' && !T.has(u.id)) { T.set(u.id, false); o.trucks++; } for (const e of w.events as any[]) { if (e.t === 'ability' && e.id === 'release') { o.launched++; T.set(e.u, true); } if (e.t === 'bee') e.hit >= 0 ? o.hits++ : o.wasted++; if (e.t === 'died' && T.get(e.u) === false) o.lostFull++; } }); console.log(s, JSON.stringify(o));

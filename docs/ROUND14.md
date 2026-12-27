@@ -18,3 +18,16 @@
 | Heavier hits | crew rattled, no added damage, 3 to 2 over a half-and-half mix |
 | Aircraft | 25% more damage, 25% less health, 4 to 1 |
 | Support strip | open, then folds itself, 3 to 2 against always open or always folded |
+
+## Built from the votes
+
+- **Routes** (`src/ui/route.ts`): bend a right-drag and the group drives along it, up to 8 points, facing the way it ends.
+- **Aimed shots** (`src/sim/aimed.ts`, `x-aimed.ts`): L for tracks, O for the gun. Three tank rounds stop a tank for 14 s or silence it for 12 s, then that part is spared for 15 s.
+- **Heavier hits** (`x-impact.ts`): a big round or a near bomb rattles the crew for 1.5 s, 35% slower and 30% less accurate. It starts again with each hit and never adds up. Tank rounds and missiles leave holes in walls. Wrecks and torn plate stay all battle.
+- Recruit and Regular never stack strikes on one spot.
+
+## Balance
+
+64 computer matches on fresh seeds with the final figures: Australia 31, Pact 33, median 14.6 to 16.7 minutes by batch. The drone truck destroys the most for its price of any unit (about 1.5 points a point spent). To get there:
+- Drones hit harder, see 74 m, and up to 26 go for a tank and 16 for a carrier. The truck costs 420.
+- Cheaper Pact hover tank, carrier, scout robot and Aegis Projector, and a stronger dome.

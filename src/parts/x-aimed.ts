@@ -42,7 +42,7 @@ function think(w: World, s: St, r: { chance(p: number): boolean }) {
 }
 
 export const ext: Ext<St> = {
-  id: 'aimed', name: 'Aimed shots', blurb: 'Order fire at the tracks or the gun of an enemy vehicle. Half damage, but enough hits always stop it or silence it.',
+  id: 'aimed', name: 'Aimed shots', blurb: 'Fire at the tracks or gun of a vehicle. Half damage, but enough hits always work.',
   state: () => ({ on: new Map(), held: new Map(), rest: new Map(), n: { hits: 0, tracks: 0, guns: 0, ai: 0, side: [0, 0] } }),
   sim: {
     on(w, e, s) {
