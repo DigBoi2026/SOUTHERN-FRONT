@@ -1,0 +1,360 @@
+{
+  "reinforce_ack": [
+    {
+      "text": "Reinforcements approved. Do return them.",
+      "delivery": "brisk, like lending out silverware"
+    },
+    {
+      "text": "Sending more troops. Try to keep these.",
+      "delivery": "weary patience"
+    }
+  ],
+  "reinforce_inbound": [
+    {
+      "text": "Reinforcements overhead. Clear the lawn.",
+      "delivery": "crisp pilot call, haughty finish"
+    },
+    {
+      "text": "Drop zone in sight. Dropping them now.",
+      "delivery": "professional, faintly bored"
+    }
+  ],
+  "reinforce_landed": [
+    {
+      "text": "We have landed. Where is one needed?",
+      "delivery": "upright, brushing off dust"
+    },
+    {
+      "text": "Troops down and ready. Shoes ruined.",
+      "delivery": "efficient, then mournful"
+    }
+  ],
+  "order_move": [
+    {
+      "text": "Moving. No need to shout.",
+      "delivery": "cool, quick"
+    },
+    {
+      "text": "On our way.",
+      "delivery": "clipped, neutral"
+    },
+    {
+      "text": "Very well. Advancing.",
+      "delivery": "small sigh, obedient"
+    }
+  ],
+  "order_attack": [
+    {
+      "text": "Engaging. Do excuse us.",
+      "delivery": "polite menace"
+    },
+    {
+      "text": "Target seen. Firing.",
+      "delivery": "clipped, neutral"
+    },
+    {
+      "text": "Attacking. This won't take long.",
+      "delivery": "supremely confident"
+    }
+  ],
+  "order_garrison": [
+    {
+      "text": "Going inside. Wipe your feet.",
+      "delivery": "brisk, fussy"
+    },
+    {
+      "text": "Taking the building. Dreadful curtains.",
+      "delivery": "firm, then a sniff"
+    }
+  ],
+  "many": [
+    {
+      "text": "Several units lost. Pull back!",
+      "delivery": "sharp alarm, information first"
+    },
+    {
+      "text": "We are losing units everywhere. Fall back!",
+      "delivery": "shrill, urgent"
+    }
+  ],
+  "vehicle_recovered": [
+    {
+      "text": "Vehicle recovered. Do not scratch it again.",
+      "delivery": "stern, handing back the keys"
+    },
+    {
+      "text": "It runs again. It looks frightful.",
+      "delivery": "pleased, then pained"
+    }
+  ],
+  "repair_start": [
+    {
+      "text": "Repairs under way. Hold still.",
+      "delivery": "brisk, fussing"
+    },
+    {
+      "text": "Repairing you now. Touch nothing.",
+      "delivery": "prim, slapping a hand away"
+    }
+  ],
+  "arty_plotting": [
+    {
+      "text": "Guns are aiming. One mustn't rush.",
+      "delivery": "measured, exact"
+    },
+    {
+      "text": "Target received. Artillery is turning.",
+      "delivery": "cool, professional"
+    }
+  ],
+  "arty_away": [
+    {
+      "text": "Rounds away. Do stand back.",
+      "delivery": "crisp, polite"
+    },
+    {
+      "text": "Artillery fired. Cover your ears, darlings.",
+      "delivery": "bright, sung a little"
+    }
+  ],
+  "arty_splash": [
+    {
+      "text": "Shells landing now. Lovely.",
+      "delivery": "calm, satisfied"
+    },
+    {
+      "text": "Impact. I trust that was the target.",
+      "delivery": "arch"
+    }
+  ],
+  "support_called": [
+    {
+      "text": "Support is on its way. Stand clear.",
+      "delivery": "clear and brisk"
+    },
+    {
+      "text": "Strike approved. Keep off the target.",
+      "delivery": "clear, bossy"
+    }
+  ],
+  "support_denied": [
+    {
+      "text": "Not available yet. Do be patient.",
+      "delivery": "cool refusal"
+    },
+    {
+      "text": "Request denied. Ask again later.",
+      "delivery": "flat, a receptionist's no"
+    }
+  ],
+  "enemy_armour": [
+    {
+      "text": "Enemy tank! And it's filthy.",
+      "delivery": "alarm, then disgust"
+    },
+    {
+      "text": "Enemy armour ahead. Something larger, please.",
+      "delivery": "tense, as if ordering"
+    }
+  ],
+  "enemy_air": [
+    {
+      "text": "Enemy helicopter! Get under cover!",
+      "delivery": "sharp, urgent"
+    },
+    {
+      "text": "Enemy aircraft. Nobody invited that.",
+      "delivery": "alert, affronted"
+    }
+  ],
+  "building_collapse": [
+    {
+      "text": "Building down. Mind the dust.",
+      "delivery": "startled, regaining poise"
+    },
+    {
+      "text": "That building has collapsed. Shoddy work.",
+      "delivery": "surprise, then a sniff"
+    }
+  ],
+  "fire_spreading": [
+    {
+      "text": "The fire is spreading. Keep well clear.",
+      "delivery": "firm warning"
+    },
+    {
+      "text": "Bushfire! Get the infantry away from it.",
+      "delivery": "urgent, no joke"
+    }
+  ],
+  "power_out": [
+    {
+      "text": "The power is out. Fetch the candles.",
+      "delivery": "put out, calling to staff"
+    },
+    {
+      "text": "Lights out, all across town. How rustic.",
+      "delivery": "disdainful"
+    }
+  ],
+  "rain_start": [
+    {
+      "text": "Rain. You won't see as far now.",
+      "delivery": "resigned, clear"
+    },
+    {
+      "text": "Rain coming in. Visibility down. Hair ruined.",
+      "delivery": "brisk list, tragic last item"
+    }
+  ],
+  "dust_front": [
+    {
+      "text": "Dust storm coming. Stay close together.",
+      "delivery": "firm warning"
+    },
+    {
+      "text": "Dust ahead. You'll see nothing. Breathe less.",
+      "delivery": "clear, then prim"
+    }
+  ],
+  "role_changed": [
+    {
+      "text": "Role changed. Different units for you.",
+      "delivery": "brisk, informative"
+    },
+    {
+      "text": "New role confirmed. Do look the part.",
+      "delivery": "appraising, up and down"
+    }
+  ],
+  "ping_attack": [
+    {
+      "text": "Attack here, with me. Smartly now.",
+      "delivery": "rallying, clipped"
+    },
+    {
+      "text": "Everyone, attack this spot. No stragglers.",
+      "delivery": "commanding"
+    }
+  ],
+  "ping_defend": [
+    {
+      "text": "Defend this position. Guests are coming.",
+      "delivery": "taut, icy"
+    },
+    {
+      "text": "Help me hold here, would you?",
+      "delivery": "strained politeness"
+    }
+  ],
+  "ping_arty": [
+    {
+      "text": "Artillery here, please. Generous portions.",
+      "delivery": "ordering at a restaurant"
+    },
+    {
+      "text": "Guns, shell this spot. Promptly.",
+      "delivery": "snapping fingers"
+    }
+  ],
+  "ping_aa": [
+    {
+      "text": "Anti-air needed here. It keeps hovering!",
+      "delivery": "exasperated, looking up"
+    },
+    {
+      "text": "Bring anti-air. Shoo that thing away!",
+      "delivery": "flustered, high"
+    }
+  ],
+  "ping_repair": [
+    {
+      "text": "Repairs needed here. We're practically camping.",
+      "delivery": "appalled at the conditions"
+    },
+    {
+      "text": "Send a repair crew. Discreetly.",
+      "delivery": "lowered voice, embarrassed"
+    }
+  ],
+  "ally_yes": [
+    {
+      "text": "Yes, coming to you now.",
+      "delivery": "brisk, helpful"
+    },
+    {
+      "text": "On my way. You owe me lunch.",
+      "delivery": "airy, amused"
+    }
+  ],
+  "ally_no": [
+    {
+      "text": "Can't, I'm afraid. Fully engaged here.",
+      "delivery": "polite, distracted"
+    },
+    {
+      "text": "No. Too far away. Ask someone else.",
+      "delivery": "flat, dismissive"
+    }
+  ],
+  "tier_up": [
+    {
+      "text": "Heavier support unlocked. The good silver.",
+      "delivery": "pleased, unveiling it"
+    },
+    {
+      "text": "Bigger weapons approved. Aim them, please.",
+      "delivery": "brisk, wary of the listener"
+    }
+  ],
+  "nuke_fund": [
+    {
+      "text": "Added to the nuclear fund. Most generous.",
+      "delivery": "gracious, charity-gala tone"
+    },
+    {
+      "text": "Nuclear fund received your donation. No refunds.",
+      "delivery": "cool, clerical"
+    }
+  ],
+  "nuke_ready": [
+    {
+      "text": "The nuclear strike is ready. Be certain.",
+      "delivery": "quiet, serious, no smile"
+    },
+    {
+      "text": "Nuclear strike available. Your decision, Commander.",
+      "delivery": "low, grave, stepping back"
+    }
+  ],
+  "nuke_after": [
+    {
+      "text": "Pact Command to anyone. Please answer.",
+      "delivery": "poise gone, small voice"
+    },
+    {
+      "text": "Stay out of there. It's contaminated.",
+      "delivery": "subdued, no joke"
+    }
+  ],
+  "tip_open_infantry": [
+    {
+      "text": "Infantry in the open! Get them inside.",
+      "delivery": "sharp, urgent"
+    },
+    {
+      "text": "Your squad needs cover. Try a building.",
+      "delivery": "pointed advice"
+    }
+  ],
+  "tip_bomb_building": [
+    {
+      "text": "They're flattening buildings. Leave before it falls.",
+      "delivery": "firm, urgent"
+    },
+    {
+      "text": "Walls won't stop shells. Keep moving.",
+      "delivery": "clipped, instructive"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "southern-front", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5199 },
+    { "name": "southern-front-built", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "--port", "5200", "--strictPort"], "port": 5200 },
+    { "name": "southern-front-ipad", "runtimeExecutable": "node", "runtimeArgs": ["scripts/ipad.mjs"], "port": 5201 }
+  ]
+}

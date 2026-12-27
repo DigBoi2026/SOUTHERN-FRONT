@@ -1,0 +1,2 @@
+// Majority decisions of the fifty-agent ballot. Every key is read by the game.
+export const DECISIONS = { visual: 'mix', heavydrop: 'option', camera: 'hybrid', victory: 'domination', length: 'm25', friendlyfire: 'full', nukefund: 'shared', capture: 'both', wrecks: 'recoverable', artyspam: 'counter', fog: 'ghosts', open: 'harsh', fire: 'moderate', weather: 'full', hud: 'minimal', tone: 'restrained', pace: 'measured', allies: 'balance' } as Record<string, string>;

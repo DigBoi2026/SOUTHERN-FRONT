@@ -1,0 +1,410 @@
+{
+  "blue": {
+    "start": [
+      {
+        "text": "We're not here to fuck spiders. Let's go!",
+        "delivery": "cheerful bark, clap of the hands"
+      },
+      {
+        "text": "Come on, mate. Chop chop!",
+        "delivery": "brisk, friendly shove"
+      },
+      {
+        "text": "Righto. Home by smoko.",
+        "delivery": "dry, as if it's a small job"
+      },
+      {
+        "text": "Look sharp. They've ironed their socks for this.",
+        "delivery": "low, amused, sizing up the enemy"
+      }
+    ],
+    "lost": [
+      {
+        "text": "Ah, get fucked!",
+        "delivery": "sudden, exasperated, at the universe"
+      },
+      {
+        "text": "Well, that's buggered.",
+        "delivery": "flat, resigned"
+      },
+      {
+        "text": "I signed for that, you know.",
+        "delivery": "wounded, thinking of the paperwork"
+      },
+      {
+        "text": "That was one of the good ones.",
+        "delivery": "quiet sigh, genuine"
+      },
+      {
+        "text": "There goes the deposit.",
+        "delivery": "deadpan mutter"
+      }
+    ],
+    "kill": [
+      {
+        "text": "Yeah, nah, you drongo!",
+        "delivery": "scoffing at the enemy, laugh behind it"
+      },
+      {
+        "text": "Can't park there, mate.",
+        "delivery": "mock-helpful, looking at the wreck"
+      },
+      {
+        "text": "Tell him he's dreaming.",
+        "delivery": "offhand, dismissive"
+      },
+      {
+        "text": "Sit down, sunshine.",
+        "delivery": "calm, short, satisfied"
+      },
+      {
+        "text": "Have a lie down, ya goose.",
+        "delivery": "almost kind"
+      }
+    ],
+    "bigkill": [
+      {
+        "text": "Straight to the pool room!",
+        "delivery": "huge pride, treasuring it"
+      },
+      {
+        "text": "Ooh, that one had heated seats.",
+        "delivery": "wincing, delighted"
+      },
+      {
+        "text": "How's the serenity?",
+        "delivery": "blissful sigh after the bang"
+      },
+      {
+        "text": "Someone's not getting their bond back.",
+        "delivery": "chuckling, slow"
+      }
+    ],
+    "praise": [
+      {
+        "text": "Nice one, mate.",
+        "delivery": "sincere, warm, no irony at all"
+      },
+      {
+        "text": "That's bloody good work, that.",
+        "delivery": "sincere, quietly impressed"
+      },
+      {
+        "text": "You'll do me, mate.",
+        "delivery": "sincere, gruff, highest honour he gives"
+      },
+      {
+        "text": "Proud of you. Don't make it weird.",
+        "delivery": "sincere, then gruff cover-up"
+      }
+    ],
+    "slaughter": [
+      {
+        "text": "On ya, champ.",
+        "delivery": "slow, deeply condescending"
+      },
+      {
+        "text": "Have you tried not doing that?",
+        "delivery": "patient, as if to a child"
+      },
+      {
+        "text": "Ripper plan. Who's left?",
+        "delivery": "fake enthusiasm, then dead flat"
+      },
+      {
+        "text": "We're running out of mates, mate.",
+        "delivery": "tight smile, pointed second \"mate\""
+      }
+    ],
+    "strike": [
+      {
+        "text": "Knock knock, dickheads.",
+        "delivery": "low and pleased, just after impact"
+      },
+      {
+        "text": "Special delivery. No signature required.",
+        "delivery": "chirpy courier voice"
+      },
+      {
+        "text": "That'll wake the neighbours.",
+        "delivery": "mild understatement"
+      },
+      {
+        "text": "Hope they weren't attached to that.",
+        "delivery": "mock concern"
+      }
+    ],
+    "hurry": [
+      {
+        "text": "You right there, mate?",
+        "delivery": "the Australian shop-counter \"you right\""
+      },
+      {
+        "text": "Take your time. It's only a war.",
+        "delivery": "airy sarcasm"
+      },
+      {
+        "text": "I've seen council crews move quicker.",
+        "delivery": "dry, leaning on something"
+      },
+      {
+        "text": "Did you nod off, boss?",
+        "delivery": "gentle, nearly concerned"
+      }
+    ],
+    "winning": [
+      {
+        "text": "We're up. Nobody do anything stupid.",
+        "delivery": "pleased but wary"
+      },
+      {
+        "text": "They're packing the good cutlery.",
+        "delivery": "sly, watching them wobble"
+      },
+      {
+        "text": "Keep this up and I'll shout.",
+        "delivery": "warm, offering to buy the drinks"
+      }
+    ],
+    "losing": [
+      {
+        "text": "Bit of a shit sandwich, this.",
+        "delivery": "calm understatement"
+      },
+      {
+        "text": "We've come back from worse. Not often.",
+        "delivery": "encouraging, then honest"
+      },
+      {
+        "text": "Not ideal, is it? Fingers out, let's go.",
+        "delivery": "dry, then a real push"
+      }
+    ],
+    "victory": [
+      {
+        "text": "Told 'em we weren't here to fuck spiders.",
+        "delivery": "deep satisfaction, slow grin"
+      },
+      {
+        "text": "That's a win. I'm not crying, it's the dust.",
+        "delivery": "proud, voice catching slightly"
+      },
+      {
+        "text": "Beers are on me. One each. I'm not made of money.",
+        "delivery": "big offer, quick retreat"
+      }
+    ],
+    "defeat": [
+      {
+        "text": "Well, that was shithouse. Proud of you, but.",
+        "delivery": "blunt, then sincere; \"but\" ends the sentence, falling"
+      },
+      {
+        "text": "We got done, mate. Chin up. I'll drive.",
+        "delivery": "tired, kind"
+      },
+      {
+        "text": "Righto. Nobody tell my mum.",
+        "delivery": "hushed, embarrassed"
+      }
+    ]
+  },
+  "pact": {
+    "start": [
+      {
+        "text": "Gloves on. Chins up. Do begin.",
+        "delivery": "clipped, as if opening a garden fete"
+      },
+      {
+        "text": "Do try to win before luncheon.",
+        "delivery": "bored, checking a watch"
+      },
+      {
+        "text": "Formation, please. This is not a barbecue.",
+        "delivery": "nasal disdain on \"barbecue\""
+      }
+    ],
+    "lost": [
+      {
+        "text": "You're putting our country club membership at risk!",
+        "delivery": "shrill, truly horrified"
+      },
+      {
+        "text": "That was on loan!",
+        "delivery": "high yelp"
+      },
+      {
+        "text": "Not the good one!",
+        "delivery": "as if a vase has smashed"
+      },
+      {
+        "text": "I shall be writing to someone.",
+        "delivery": "icy, trembling with outrage"
+      }
+    ],
+    "kill": [
+      {
+        "text": "Peasants.",
+        "delivery": "one word, dripping contempt"
+      },
+      {
+        "text": "Back where you belong. In the dirt.",
+        "delivery": "cool, savouring \"dirt\""
+      },
+      {
+        "text": "Members only, darling.",
+        "delivery": "sweet, door closing"
+      },
+      {
+        "text": "Dress code.",
+        "delivery": "bored, as if that explains it"
+      }
+    ],
+    "bigkill": [
+      {
+        "text": "Oh dear. Was that their only one?",
+        "delivery": "false sympathy"
+      },
+      {
+        "text": "Do send them the bill.",
+        "delivery": "airy, to an unseen assistant"
+      },
+      {
+        "text": "And they'd only just paid it off.",
+        "delivery": "delighted little gasp"
+      },
+      {
+        "text": "Put it out with the bins.",
+        "delivery": "flicking a hand"
+      }
+    ],
+    "praise": [
+      {
+        "text": "By the book.",
+        "delivery": "crisp, approving, as high as praise goes"
+      },
+      {
+        "text": "Adequate. Don't let it go to your head.",
+        "delivery": "grudging, nose up"
+      },
+      {
+        "text": "I may learn your name.",
+        "delivery": "a vast favour being granted"
+      },
+      {
+        "text": "Somebody fetch this one a sherry.",
+        "delivery": "calling over the shoulder, pleased"
+      }
+    ],
+    "slaughter": [
+      {
+        "text": "Shall I fetch you a smaller war?",
+        "delivery": "syrupy, devastating"
+      },
+      {
+        "text": "Are you doing this on purpose?",
+        "delivery": "genuinely curious, appalled"
+      },
+      {
+        "text": "I've seen better discipline at a buffet.",
+        "delivery": "slow, withering"
+      },
+      {
+        "text": "One does hate to run out of staff.",
+        "delivery": "weary sigh"
+      }
+    ],
+    "strike": [
+      {
+        "text": "Fore!",
+        "delivery": "golf-course cry, sung out high"
+      },
+      {
+        "text": "Compliments of the committee.",
+        "delivery": "gracious, smug"
+      },
+      {
+        "text": "Mind the roses!",
+        "delivery": "sharp alarm, wrong priority"
+      },
+      {
+        "text": "There goes the neighbourhood.",
+        "delivery": "faint amusement"
+      }
+    ],
+    "hurry": [
+      {
+        "text": "Are we waiting for the wine list?",
+        "delivery": "arch, eyebrow up"
+      },
+      {
+        "text": "My tea has gone cold, Commander.",
+        "delivery": "accusing, a grave matter"
+      },
+      {
+        "text": "Do something. Anything. Tastefully.",
+        "delivery": "rising impatience, then prim"
+      }
+    ],
+    "winning": [
+      {
+        "text": "Well, naturally. Look at us.",
+        "delivery": "smug, barely looking up"
+      },
+      {
+        "text": "Chill the good champagne.",
+        "delivery": "calling to staff, brisk"
+      },
+      {
+        "text": "Do stop smiling. It's common.",
+        "delivery": "scolding, though smiling too"
+      }
+    ],
+    "losing": [
+      {
+        "text": "If you don't win, don't think you'll be invited back to Kooyong.",
+        "delivery": "cold social threat, land on \"Kooyong\""
+      },
+      {
+        "text": "People are looking, Commander.",
+        "delivery": "hissed through a fixed smile"
+      },
+      {
+        "text": "We are losing to people in shorts!",
+        "delivery": "scandalised, climbing in pitch"
+      },
+      {
+        "text": "This is not going in the newsletter.",
+        "delivery": "tight, controlled fury"
+      }
+    ],
+    "victory": [
+      {
+        "text": "Victory. Have something engraved.",
+        "delivery": "serene, expecting nothing less"
+      },
+      {
+        "text": "Splendid. You may use the front entrance.",
+        "delivery": "magnanimous, enormous honour"
+      },
+      {
+        "text": "The land is ours. It wants a tennis court.",
+        "delivery": "surveying it, already redecorating"
+      }
+    ],
+    "defeat": [
+      {
+        "text": "Beaten. By people who own eskies.",
+        "delivery": "hollow disbelief, \"eskies\" held at arm's length"
+      },
+      {
+        "text": "Hand in your blazer.",
+        "delivery": "quiet, final, devastating"
+      },
+      {
+        "text": "At dinner, we shall call it a draw.",
+        "delivery": "brittle, rehearsing the lie"
+      }
+    ]
+  }
+}

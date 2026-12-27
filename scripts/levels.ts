@@ -1,0 +1,4 @@
+// usage: levels.ts <first seed> <count> : how many vehicles reach each level on The Outer East, and what the top-level weapons do
+import '../src/exts'; import { play, specs } from './run'; import { rules } from './rules'; const a = +process.argv[2], n = +process.argv[3], R: Record<string, number[]> = {};
+for (let s = a; s < a + n; s++) { const seen = new Map<number, [string, number]>(); let shots = 0; play('bigeast', s * 7717 + 7, rules, specs(4, 1, 1), q => { for (const e of q.events) if (e.t === 'shot') { const u = q.units.get(e.u); if (u && u.rank === 3 && u.def.cls !== 'inf' && e.w === u.def.weapons.length - 1) shots++; } if (q.tick % 20 === 0) for (const u of q.list) if (u.owner >= 0 && !u.def.fort && u.def.cls !== 'inf' && !u.free) seen.set(u.id, [u.def.id, u.rank]); }); for (const [id, r] of seen.values()) { const L = (R[id] ??= [0, 0, 0, 0, 0]); L[r]++; } (R.shots ??= [0, 0, 0, 0, 0])[4] += shots; }
+console.log(JSON.stringify(R));

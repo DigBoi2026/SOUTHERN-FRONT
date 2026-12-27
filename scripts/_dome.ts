@@ -1,0 +1,3 @@
+import '../src/exts'; import { play, specs } from './run'; import { rules } from './rules'; import { DOME } from '../src/sim/world';
+let raised = 0, burst = 0, soaked = 0, n = 0; for (let s = 61; s < 65; s++) { const last = new Map<number, number>(); play('bigeast', s * 7717 + 7, rules, specs(4, 1, 1), w => { for (const e of w.events) { if (e.t === 'ability' && e.id === 'dome') { raised++; last.set(e.u, DOME.hp); } if (e.t === 'domeout') burst++; if (e.t === 'spawn' && w.units.get(e.u)?.def.id === 'aegis') n++; } for (const [i, v] of last) { const u = w.units.get(i); const d = u?.dome ?? 0; if (d < v) { soaked += v - d; last.set(i, d); } } }); }
+console.log({ n, raised, burst, soaked: Math.round(soaked) });

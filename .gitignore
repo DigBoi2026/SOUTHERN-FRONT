@@ -1,0 +1,15 @@
+node_modules/
+dist/
+# scratch written by the check scripts
+out/
+# dev notes and screenshots from play sessions
+notes/
+# the built game goes out as a release, not as a file in the history
+/Southern Front.html
+# rebuilt by voices/nco.py, holds paths on one machine
+voices/src/nco-cuts.json
+.claude/*
+!.claude/launch.json
+.env*
+*.log
+.DS_Store

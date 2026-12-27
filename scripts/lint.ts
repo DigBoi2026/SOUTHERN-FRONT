@@ -1,0 +1,3 @@
+// Words that must never reach the player.
+const BAD: [RegExp, string][] = [[/digg?in['’g]* it/i, 'retired tagline'], [/\b(china|chinese|russia|russian|indonesia|north korea|iran)\b/i, 'real country as the enemy'], [/\b(crikey|strewth|fair dinkum|cobber|g'day mate|shrimp on)\b/i, 'pantomime slang'], [/\b(TODO|lorem|placeholder)\b/i, 'placeholder text'], [/undefined|NaN/, 'broken text']]; const said = new Set<string>();
+export const lintText = (t: string, fail: (m: string) => void) => { for (const [r, why] of BAD) if (r.test(t) && !said.has(why + t)) { said.add(why + t); fail(`${why}: ${t.slice(0, 120)}`); } };

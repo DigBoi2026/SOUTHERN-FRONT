@@ -1,0 +1,11 @@
+# Round 12: Shrike, squad railguns, drone swarm truck, balance at 50% different
+
+- **Hunter-Killer** is only a machine the Pact fields. Pact support uses the **Shrike** (`shrike` in `src/parts/aircraft.ts`): the support drone circles high, paints the dearest target for 3 s, then drops one rail dart (`SHRIKE`, `stepShrike` in `src/sim/world.ts`). Smoke, a building or leaving the circle breaks the lock. Two Shrikes fly the strafing run (`shrikerun`) with a cutting beam. The gunship call is two Kestrels.
+- **Pact squads** carry railguns (`SQUAD` in `src/sim/sides.ts`, effect `whip`) with the damage and rate of fire they had. Sound `rail_whip` is made in code. Hounds and dug-in positions keep lasers.
+- **Drone Swarm Truck** (`swarm`, Australia only, `src/sim/swarm.ts`, `src/parts/v-swarm.ts`): ability `release` stops the truck, opens the container and launches 56 drones, 6 more for each level. They search a ring about 95 m out, dive on what they find, and fall when the battery dies after about 12 s. A truck lost while launching loses the rest.
+- **Four units a class** still holds, so Australia no longer buys Combat Engineers. The Hercules repairs, speeds up digging in and can restore a substation. Sappers and their mines are now Pact only.
+- **Half the units differ**: tank, scout vehicle, ute, dog, and three of the four aircraft, plus swarm truck against sappers. That is 8 of 16. A test holds the count and checks each difference has an upside and a downside.
+- **Computer howitzers** sat loaded about 95% of the time. They now take smaller targets that are holding still (`forGuns` in `src/sim/ai.ts`).
+- Measure with `scripts/review.ts field <first seed> <count>`, summed by `scripts/review.py`, and `scripts/review.ts duel <unit>`.
+- **Figures changed**: hover tank health 70% to 75% of an Abrams; Vargr 70% to 75%, a little dearer; tiger nose gun 21 to 16, price 500 to 440; Little Bird 300 to 260, with the Hunter-Killer dearer and hitting 15% harder, was 25%; ute 90 to 110 a pair; air defence launcher 450 to 500 and 8% less damage; howitzer 700 to 600; sappers 200 to 170; both dogs tougher, the hound also hits harder and is cheaper.
+- **Result**: 32 full computer matches, Australia 15, Pact 17. In staged fights between equal mixed forces with no ground to hold, Australia still wins 64% (Pact spends about 8% less).

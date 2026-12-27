@@ -1,0 +1,4 @@
+import { World, type Rules, type CommanderSpec } from '../src/sim/world'; import { MAPS } from '../src/sim/allmaps'; import type { Role } from '../src/sim/core';
+export const R: Role[] = ['armour', 'infantry', 'air', 'support'];
+export function specs(n = 4, d0 = 2, d1 = 2, r0 = R, r1 = R): CommanderSpec[] { return [...Array(n)].map((_, i) => ({ name: 'A' + i, team: 0 as const, role: r0[i % r0.length], diff: d0 })).concat([...Array(n)].map((_, i) => ({ name: 'B' + i, team: 1 as any, role: r1[i % r1.length], diff: d1 }))); }
+export function play(map: string, seed: number, rules: Partial<Rules> = {}, s = specs(), each?: (w: World) => void) { const w = new World(MAPS[map].make(), seed, s, rules); const max = (w.rules.minutes * 60 + 5) * 20; while (!w.over && w.tick < max) { w.step(); each?.(w); w.events.length = 0; } return w; }
