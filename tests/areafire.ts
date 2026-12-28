@@ -1,0 +1,7 @@
+// Shared by the two area fire tests. They are separate files so that they run side by side.
+import { expect } from 'vitest';
+import { World } from '../src/sim/world'; import { MAPS } from '../src/sim/allmaps'; import { specs } from '../scripts/run';
+const go = (d: number, seed = 12) => { const seen: { x: number; z: number; t: number; team: number }[] = []; let onPoint = 450; const w = new World(MAPS.outereast.make(), seed, specs(4, d, d), {}); while (w.time < 450 && !w.over) { w.step(); for (const e of w.events) if (e.t === 'strike') { const k = w.strikes.find(q => q.id === e.s)!; if (!['standard', 'concentrated', 'suppress', 'arty', 'heavyarty', 'precision', 'rockets', 'carpet', 'rod', 'lance', 'gunrun', 'ion', 'shrikerun', 'fuelair', 'buster', 'cessna', 'seastrike', 'bushfire'].includes(k.kind)) continue; if (w.points.some(p => p.circles.some(c => Math.hypot(c.x - k.x, c.z - k.z) < c.r + 50))) onPoint = Math.min(onPoint, w.time); if (d < 2) for (const q of seen) if (q.team === k.team && Math.hypot(q.x - k.x, q.z - k.z) < 35) expect(k.t0 - q.t).toBeGreaterThan(55); seen.push({ x: k.x, z: k.z, t: k.t, team: k.team }); } w.events.length = 0; } if (d > 1) expect(seen.length).toBeGreaterThan(0); return onPoint; };
+const S = [12, 13, 14, 15];
+/** When the first area fire falls on a point, over four battles at one level of skill. */
+export const first = (d: number) => S.map(k => go(d, k));
