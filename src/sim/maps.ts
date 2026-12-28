@@ -2,7 +2,7 @@ import { CELL, N, SIZE, setGrid, Rng, clamp, fbm, idx, smooth, cellOf, dist } fr
 
 export const S = { GRASS: 0, DIRT: 1, ASPHALT: 2, CONCRETE: 3, WATER: 4, CROP: 5, SAND: 6, BALLAST: 7, LAWN: 8 } as const;
 
-export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank';
+export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank' | 'brewery' | 'chippy';
 interface KindInfo { name: string; w: number; d: number; h: number; hp: number; cap: number; fuel: number; }
 export const KINDS: Record<BuildingKind, KindInfo> = {
   house:      { name: 'Brick veneer house', w: 15, d: 11, h: 5.5, hp: 620, cap: 1, fuel: 1 },
@@ -22,12 +22,14 @@ export const KINDS: Record<BuildingKind, KindInfo> = {
   barn:       { name: 'Shearing shed', w: 22, d: 13, h: 7, hp: 760, cap: 2, fuel: 1.4 },
   substation: { name: 'Power substation', w: 18, d: 14, h: 5, hp: 900, cap: 0, fuel: 1 },
   tank:       { name: 'Water tank', w: 8, d: 8, h: 11, hp: 500, cap: 0, fuel: 0 },
+  brewery:    { name: 'Tarrin Brewery', w: 44, d: 22, h: 12, hp: 3000, cap: 4, fuel: 0.6 },
+  chippy:     { name: 'The Golden Batter', w: 30, d: 18, h: 6, hp: 1100, cap: 2, fuel: 1.6 },
 };
 export interface BuildingSpec { x: number; z: number; w: number; d: number; h: number; rot: number; kind: BuildingKind; seed: number; }
 export interface TreeSpec { x: number; z: number; s: number; r: number; k: number; }   // k: 0-2 gums, 3 cypress, 4 scrub
 export interface Road { pts: [number, number][]; w: number; kind: 'asphalt' | 'dirt' | 'rail'; }
 export interface Prop { x: number; z: number; r: number; k: 'ute' | 'caravan' | 'car' | 'pole' | 'light' | 'goal' | 'bin' | 'sign' | 'bale' | 'container' | 'pump' | 'wagon' | (string & {}) /* any model key, e.g. one exported by a d-<map>.ts dressing file */; s?: number; }
-export interface Fence { x0: number; z0: number; x1: number; z1: number; k: 'colorbond' | 'wire' | 'picket'; }
+export interface Fence { x0: number; z0: number; x1: number; z1: number; k: 'colorbond' | 'wire' | 'picket' | 'brick'; }
 export interface PointSpec { name: string; short: string; circles: { x: number; z: number; r: number }[]; }
 export interface Env { time: 'day' | 'dusk' | 'night' | 'desert'; sunAz: number; sunEl: number; wind: [number, number]; dry: number; weather: 'clear' | 'storm' | 'dust' | 'smoke'; rainAt?: number; }
 export interface MapData {

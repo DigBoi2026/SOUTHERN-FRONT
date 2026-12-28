@@ -4,7 +4,7 @@
 import { clamp, dist, wrap } from '../sim/core';
 import type { Unit, World } from '../sim/world';
 import type { Pose } from './extview';
-import { Infantry, type Ask, type Body, type Fallen, type Stance } from './infantry';
+import { Infantry, type Ask, type Body, type Fallen, type Hurt, type Stance } from './infantry';
 
 export interface Man { late?: number; yaw?: number; x: number; z: number; y: number; rot: number; v: number; ox: number; oz: number; kneel: number; pose?: Pose; /** speed, and the place in line he was heading for */ vx?: number; vz?: number; tx?: number; tz?: number; body?: Body; /** when he last fired */ shot?: number }
 interface Squad { x: number; z: number; vx: number; vz: number; fx: number; fz: number; /** how much they are moving in bounds */ bk: number; ph: number; main: number; any: number; cd: number; fired: number; hit: number; hurt: number; alarm: number; /** whose turn it is to fire the big weapon */ turn: number; n: number }
@@ -25,7 +25,7 @@ export class Drill {
   private notice(w: World, u: Unit, q: Squad, men: Man[]) {
     const main = u.def.weapons[0], c = u.cd[0] ?? 0; if (main && c > q.cd + main.reload * 0.4) { q.main = w.time; const g = this.gunners(u, men.length); if (g.length) { const i = g[q.turn++ % g.length]; if (men[i]) men[i].shot = w.time; } else men.forEach((m, i) => (m.shot = w.time + i * 0.09)); } q.cd = c;
     if (u.firedT > q.fired) { q.fired = u.firedT; q.any = w.time; q.alarm = w.time; } if (u.sup > 0.12) q.alarm = w.time;
-    if (u.hitT > q.hit) { q.hit = u.hitT; q.alarm = w.time; if (w.time - q.hurt > 0.45 && men.length) { q.hurt = w.time; const m = men[Math.floor(Math.random() * men.length)], e = u.lastAttacker >= 0 ? w.units.get(u.lastAttacker) : undefined; if (m.body) { const a = e ? wrap(Math.atan2(e.x - m.x, e.z - m.z) - m.body.yaw) : 0; this.rigs.hit(m.body, Math.cos(a) || 1, Math.sin(a) + (Math.random() - 0.5)); if (m.vx) { m.vx *= 0.35; m.vz! *= 0.35; } } } }
+    if (u.hitT > q.hit) { q.hit = u.hitT; q.alarm = w.time; if (w.time - q.hurt > 0.45 && men.length) { q.hurt = w.time; const m = men[Math.floor(Math.random() * men.length)], e = u.lastAttacker >= 0 ? w.units.get(u.lastAttacker) : undefined; if (m.body) { const a = e ? wrap(Math.atan2(e.x - m.x, e.z - m.z) - m.body.yaw) : 0; this.rigs.hit(m.body, Math.cos(a) || 1, Math.sin(a) + (Math.random() - 0.5)); if (this.rigs.gory) { const d = e ? Math.hypot(e.x - m.x, e.z - m.z) || 1 : 1, gx = e ? (m.x - e.x) / d : 0, gz = e ? (m.z - e.z) / d : 0; this.rigs.gore('hit', m.x, m.y + m.body.p[0] * 1.25, m.z, gx, 0.35, gz, 1); } if (m.vx) { m.vx *= 0.35; m.vz! *= 0.35; } } } }
   }
   private gunners(u: Unit, n: number): number[] { const id = u.def.id; return id === 'at' ? (u.team || n < 4 ? [0] : [0, 3]) : id === 'manpad' ? (u.team || n < 3 ? [0] : [0, 2]) : id === 'recon' ? [0] : []; }
   /** The man, and the end of his weapon, that weapon i of the unit fires from. */
@@ -92,6 +92,6 @@ export class Drill {
     if (s.t || s.firing) return (s.cover ? i % 4 !== 1 : i % 2 === 0) ? 'kneel' : 'aim'; void n;
     if (s.trouble) return s.cover ? (i % 2 ? 'crouch' : 'kneel') : i % 3 === 1 ? 'aim' : 'kneel'; return 'stand';
   }
-  fall(m: Man | undefined, key: string, x: number, y: number, z: number, yaw: number): Fallen { const b = m?.body ?? this.rigs.body(key, Math.random(), x, y, z, yaw); return this.rigs.fall(b, Math.random() < 0.5 ? 1 : -1, Math.random()); }
+  fall(m: Man | undefined, key: string, x: number, y: number, z: number, yaw: number, hurt?: Hurt): Fallen { const b = m?.body ?? this.rigs.body(key, Math.random(), x, y, z, yaw); return this.rigs.fall(b, Math.random() < 0.5 ? 1 : -1, Math.random(), hurt); }
 }
 const elevation = (m: Man, t: Unit) => Math.atan2(t.y + (t.def.cls === 'air' ? 1 : 1.3) - (m.y + 1.45), Math.max(4, dist(t.x, t.z, m.x, m.z)));

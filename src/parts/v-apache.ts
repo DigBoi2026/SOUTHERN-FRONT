@@ -1,8 +1,8 @@
 // AH-64E Apache. Wheels at y = 0; the mast sits at z = 1.5 so the turning rotors are centred on the origin.
 // Real dimensions: 14.6 m main rotor, 15 m fuselage, 5.2 m wing span, 4.95 m to the top of the Longbow dome.
 import { Geo, MAT, type Model } from '../render/kit';
-import { airman, panel, stores } from '../render/airframe';
-export const budget = 9000;
+import { airman, panel, stores, swashplate } from '../render/airframe';
+export const budget = 9300;
 
 type V = [number, number, number];
 type Ring = { z: number; p: [number, number][] };
@@ -227,6 +227,14 @@ function gear(h: Geo): void {
   h.mat(MAT.PAINT, GREEN_LO); h.mirror(() => bar(h, [0.1, 0.46, -7.52], [0.1, 0.2, -7.68], 0.025, 0.08)); h.box(0, 0.45, -7.53, 0.24, 0.06, 0.1); h.wheel(0, 0.2, -7.68, 0.2, 0.13, 0x8d8c7d);
 }
 
+/** All-moving tailplane, about its own hinge. */
+const STAB: V = [0, 1.64, -7.8];
+function stabilator(): Geo {
+  const h = new Geo().push(-STAB[0], -STAB[1], -STAB[2]); h.mirror(() => {
+    h.push(0, 0, 0, 0, Math.PI / 2).mat(MAT.PAINT, GREEN); loft(h, [foil(0.0, 7.35, 8.42, 1.64, 0.13), foil(1.62, 7.5, 8.42, 1.64, 0.08), foil(1.7, 7.62, 8.36, 1.64, 0.05)]); h.pop();
+    h.mat(MAT.FLAT, 0x3c3b2c).box(0.85, 1.682, -7.93, 1.4, 0.012, 0.018, { rz: -0.012 });
+  }); return h.pop();
+}
 function tail(h: Geo): void {
   // Fin. Local z runs up, local y runs aft. Swept, with a cambered trailing edge.
   const fin = (y: number, le: number, te: number, t: number): Ring => { const m = le + (te - le) * 0.3; return { z: y, p: [[0, le], [t * 0.36, le + 0.07], [t / 2, m], [0.012, te], [-0.012, te], [-t / 2, m], [-t * 0.36, le + 0.07]] }; };
@@ -235,11 +243,6 @@ function tail(h: Geo): void {
   h.mat(MAT.PAINT, GREEN_HI); bar(h, [0, 2.2, -6.5], [0, 3.22, -7.13], 0.13, 0.12);                   // drive shaft up the leading edge
   h.mat(MAT.PAINT, GREEN_LO).sphere(0, 2.18, -6.5, 0.15, 0.15, 0.22, 8, 6);                           // intermediate gearbox
   h.cyl(0.13, 3.2, -7.62, 0.2, 0.13, 0.28, 'x', 10).mat(MAT.METAL, STEEL).cyl(0.3, 3.2, -7.62, 0.06, 0.06, 0.2, 'x', 8);   // tail rotor gearbox, port side
-  // all-moving stabilator
-  h.mirror(() => {
-    h.push(0, 0, 0, 0, Math.PI / 2).mat(MAT.PAINT, GREEN); loft(h, [foil(0.0, 7.35, 8.42, 1.64, 0.13), foil(1.62, 7.5, 8.42, 1.64, 0.08), foil(1.7, 7.62, 8.36, 1.64, 0.05)]); h.pop();
-    h.mat(MAT.FLAT, 0x3c3b2c).box(0.85, 1.682, -7.93, 1.4, 0.012, 0.018, { rz: -0.012 });
-  });
   h.mat(MAT.PAINT, GREEN_LO).box(0, 1.68, -7.75, 0.24, 0.24, 0.6, { bevel: 0.04 });
   h.mat(MAT.LIGHT, 0xf2ead2).sphere(0, 3.6, -8.32, 0.05, 0.05, 0.07, 6, 4); h.mat(MAT.LIGHT, 0xd8382c).sphere(0, 3.7, -7.8, 0.055, 0.075, 0.055, 6, 4);
   h.mirror(() => {
@@ -289,7 +292,7 @@ function chainGun(): Geo {
 /** Hub and grips stay; the blades are a part of their own so they can blur, and snap off. */
 function mainRotor(b: Geo): Geo {
   const g = new Geo().mat(MAT.METAL, 0x5f6058).cyl(0, 0, 0, 0.3, 0.3, 0.13, 'y', 12).cyl(0, 0.12, 0, 0.24, 0.15, 0.13, 'y', 12).cyl(0, -0.2, 0, 0.13, 0.15, 0.28, 'y', 10);
-  g.mat(MAT.METAL, 0x44453f).cyl(0, -0.27, 0, 0.31, 0.31, 0.06, 'y', 12);                                // swashplate
+                                // swashplate
   for (let i = 0; i < 4; i++) {
     g.push(0, 0, 0, 0, Math.PI / 4 + (i * Math.PI) / 2);
     g.mat(MAT.METAL, 0x55564f).box(0, 0, 0.55, 0.2, 0.13, 0.66, { taper: [0.7, 1] }).box(0, 0, 0.98, 0.3, 0.1, 0.3, { taper: [0.8, 0.9] });
@@ -327,7 +330,7 @@ export const models: Record<string, (r: () => number) => Model> = {
       parts: [
         { name: 'hull', geo: hull },
         { name: 'gun', geo: chainGun(), pivot: [0, 0.82, 4.72], parent: 'hull' },
-        { name: 'rotor', geo: hub, pivot: [0, HEAD_Y, MAST_Z], parent: 'hull' },
+        { name: 'rotor', geo: hub, pivot: [0, HEAD_Y, MAST_Z], parent: 'hull' }, { name: 'stab', geo: stabilator(), pivot: STAB, parent: 'hull' }, { name: 'swash', geo: swashplate(0.31, 0.3), pivot: [0, HEAD_Y - 0.27, MAST_Z], parent: 'hull' },
         { name: 'blades', geo: blades, parent: 'rotor' },
         { name: 'glass', geo: glass, parent: 'hull' },
         { name: 'stores', geo: stores('apache'), parent: 'hull' },

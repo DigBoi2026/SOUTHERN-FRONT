@@ -1,5 +1,6 @@
 // What Pact vehicles and aircraft fire. Every weapon has a shape of its own: a tank's charged rail shot, short bursts of rail slugs, a spinning laser, a beam that
 // holds on its target and burns, and bolts of burning gas. Drawing only: what is hit, and when, was settled by the rules before any of this.
+import { RIPPLE, type Aim } from './jets';
 import * as THREE from 'three';
 import { clamp } from '../sim/core';
 import type { Unit, World } from '../sim/world';
@@ -8,8 +9,8 @@ import type { Beams } from './beams';
 
 type V3 = THREE.Vector3; type Dir = [number, number, number];
 export interface FireHost {
-  world(): World; beams(): Beams; fx(id: string, x: number, y: number, z: number, s?: number, dir?: Dir, k?: number): void; light(x: number, y: number, z: number, r: number, c: Dir, d: number): void;
-  see(u: Unit): boolean; seen(x: number, z: number): boolean; /** where this weapon's shots leave from; still: always the same barrel */ muzzle(u: Unit, w: number, still: boolean): V3; /** back and front of the main gun's rails */ rails(u: Unit): [V3, V3] | null; kick(u: Unit, k: number): void; far(p: V3): number;
+  world(): World; beams(): Beams; /** a solid railgun dart; returns its flight time */ slug(a: THREE.Vector3, b: THREE.Vector3, big?: boolean): number; fx(id: string, x: number, y: number, z: number, s?: number, dir?: Dir, k?: number): void; light(x: number, y: number, z: number, r: number, c: Dir, d: number): void;
+  see(u: Unit): boolean; seen(x: number, z: number): boolean; /** where this weapon's shots leave from; still: always the same barrel */ muzzle(u: Unit, w: number, still: boolean): V3; /** back and front of the main gun's rails */ rails(u: Unit): [V3, V3] | null; kick(u: Unit, k: number): void; /** the volley of the rules that this unit has just let go, while it is in the air */ volley(u: Unit): Aim; /** draws one missile of a ripple */ dart(u: Unit, a: V3, aim: Aim, T: number, i: number): void; far(p: V3): number;
 }
 interface Shot { u: number; w: number; tgt: number; tx: number; ty: number; tz: number; hit: boolean }
 interface Held { s: Shot; t: number; until: number; at: V3; from: V3 | null; ox: number; oz: number; tick: number }
@@ -34,6 +35,7 @@ export class PactFire {
     const u = this.h.world().units.get(s.u); if (!u) return; const vis = this.h.see(u); if (!vis && !this.h.seen(s.tx, s.tz)) return; const kind = wp.fx!;
     if (kind === 'beam') { this.hold(s, wp); return; } if (kind === 'gatling') this.hot.set(u.id, this.now); if (kind === 'tank') this.charge.delete(u.id);
     if (kind === 'whip') { whips(wp.reload).forEach((t, i) => this.after(t, () => this.round(s, wp, i))); return; }
+    if (kind === 'ripple') { const aim = this.h.volley(u), T = Math.hypot(s.tx - u.x, s.ty - u.y, s.tz - u.z) / wp.speed; for (let i = 0; i < RIPPLE.n; i++) this.after(i * RIPPLE.gap, () => { const a = u.state === 'dead' ? null : this.start(s, new THREE.Vector3(aim.x, aim.y, aim.z)); if (a) this.h.dart(u, a, aim, T, i); }); return; }
     const b = BURST[kind], one = kind === 'plasma' && wp.speed > 0; if (!b || one) { this.round(s, wp, 0); return; }
     const thin = this.h.far(new THREE.Vector3(s.tx, s.ty, s.tz)) > 420 ? 0.5 : 1, n = Math.max(1, Math.round(b[0] * thin)), T = Math.min(1.1, wp.reload * b[1]); for (let i = 0; i < n; i++) this.after((i / n) * T, () => this.round(s, wp, i));
   }
@@ -53,11 +55,11 @@ export class PactFire {
       case 'lance': B.add(a, b, STEEL, 0.1, 0.45); for (let k = 1; k < 7; k++) { const p = a.clone().addScaledVector(d, L * k / 7); B.add(p, p.clone().addScaledVector(d, 2.4), ARC, 0.24, 0.22 + k * 0.07, 0.8); } if (vis) { this.h.fx('x_rail_muz', a.x, a.y, a.z, 0.6, f); this.h.light(a.x, a.y, a.z, 20, [3, 5, 8], 0.14); } this.h.fx('x_rail_hit', b.x, b.y, b.z, 0.75, back); break;
       // two parallel threads straight up into the sky
       case 'sky': { const o = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(0.28); for (const k of [1, -1]) B.add(a.clone().addScaledVector(o, k), b.clone().addScaledVector(o, k), STEEL, 0.09, 0.6); B.add(a, b, ARC_DEEP, 0.5, 0.2, 0.4); if (vis) { this.h.fx('x_rail_muz', a.x, a.y, a.z, 0.9, f); this.h.light(a.x, a.y, a.z, 26, [3, 5, 9], 0.18); } this.h.fx('x_rail_hit', b.x, b.y, b.z, 0.9, back); break; }
-      // a slug too fast to follow: a dart of light and the torn air behind it
-      case 'repeater': B.add(a, b, ARC, 0.05, 0.24, 0.35); B.fly(a, b, STEEL, 0.13, 720, 24); if (vis) { this.h.fx('x_rep_muz', a.x, a.y, a.z, 1, f); if (i % 2 === 0) this.h.light(a.x, a.y, a.z, 14, [2.4, 3.8, 6], 0.07); this.h.kick(u, 0.42); } this.after(L / 720, () => this.h.fx('x_rep_hit', b.x, b.y, b.z, 1, back)); break;
-      case 'needle': B.fly(a, b, 0xd8ecff, 0.055, 560, 11); B.add(a, b, ARC, 0.02, 0.12, 0.3); if (vis) this.h.fx('x_rep_muz', a.x, a.y, a.z, 0.5, f); this.after(L / 560, () => this.h.fx('x_rep_hit', b.x, b.y, b.z, 0.5, back)); break;
-      // a squad's railgun: a blue-white dart gone before the eye has it, and a hair of split air
-      case 'whip': B.fly(a, b, 0xe2f1ff, 0.07, 820, 13, 1, 0.6); B.add(a, b, ARC, 0.022, 0.2, 0.6, 0.35); if (vis) { this.h.fx('x_rep_muz', a.x, a.y, a.z, 0.6, f); if (i === 0) this.h.light(a.x, a.y, a.z, 9, [1.8, 2.8, 4.6], 0.06); } this.after(L / 820, () => this.h.fx('x_rep_hit', b.x, b.y, b.z, 0.55, back)); break;
+      // a finned steel bolt as long as an arm, its tail glowing from the rails
+      case 'repeater': { const T = this.h.slug(a, b, true); if (vis) { this.h.fx('x_rep_muz', a.x, a.y, a.z, 1, f); if (i % 2 === 0) this.h.light(a.x, a.y, a.z, 14, [2.4, 3.8, 6], 0.07); this.h.kick(u, 0.42); } this.after(T, () => this.h.fx('x_rep_hit', b.x, b.y, b.z, 1, back)); break; }
+      case 'needle': { const T = this.h.slug(a, b); if (vis) this.h.fx('x_rep_muz', a.x, a.y, a.z, 0.5, f); this.after(T, () => this.h.fx('x_rep_hit', b.x, b.y, b.z, 0.5, back)); break; }
+      // a squad's railgun: a finned steel dart, its tail still glowing blue from the rails
+      case 'whip': { const T = this.h.slug(a, b); if (vis) { this.h.fx('x_rep_muz', a.x, a.y, a.z, 0.6, f); if (i === 0) this.h.light(a.x, a.y, a.z, 9, [1.8, 2.8, 4.6], 0.06); } this.after(T, () => this.h.fx('x_rep_hit', b.x, b.y, b.z, 0.55, back)); break; }
       // each barrel fires as it comes round, so the red lines twist about each other like a rope
       case 'gatling': { const q = this.now * 34 + i * 1.047, x = new THREE.Vector3(-d.z, 0, d.x).normalize(), y = new THREE.Vector3().crossVectors(d, x), o = x.multiplyScalar(Math.cos(q) * 0.2).addScaledVector(y, Math.sin(q) * 0.2), p = a.clone().add(o); this.hot.set(u.id, this.now); const e = b.clone().addScaledVector(o, 2.6); B.add(p, e, RUBY, 0.05, 0.13, 0.9, 0.06); B.fly(p, e, RUBY_HOT, 0.075, 900, 14, 0.9, 0.12); if (vis && i % 3 === 0) { this.h.fx('x_gat_muz', a.x, a.y, a.z, 1, f); this.h.light(a.x, a.y, a.z, 11, [5, 0.7, 0.6], 0.07); } if (i % 2 === 0) this.h.fx('x_gat_hit', b.x, b.y, b.z, 1, back); break; }
       case 'plasma': this.gas(a, b, d, L, wp.speed > 0 ? 1 : 0.62, vis); break;

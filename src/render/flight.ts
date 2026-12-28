@@ -6,26 +6,27 @@ import * as THREE from 'three';
 import { DT, clamp, lerp, smooth, wrap } from '../sim/core';
 import type { Weapon } from '../sim/units';
 import type { Unit, World } from '../sim/world';
-import { FRAMES, PLAIN, blade, lump, missile, plate, wound, type Frame, type StoreKind } from './airframe';
+import { FRAMES, JET, PLAIN, blade, lump, missile, plate, wound, type Frame, type StoreKind } from './airframe';
+import { Darts, Plumes, type Aim } from './jets';
 import { Geo } from './kit';
 import { HEAD, LIGHT, shaderMat } from './shaders';
 
 type V3 = [number, number, number];
 interface Host {
   scene: THREE.Scene; mat: THREE.Material; world(): World; time(): number; eye(): THREE.Vector3; sun: THREE.Camera;
-  fx(id: string, x: number, y: number, z: number, s?: number, dir?: V3, k?: number): void; light(x: number, y: number, z: number, r: number, c: V3, d: number): void; every(k: string, t: number, dt: number): boolean; shake(x: number, z: number, k: number): void;
+  fx(id: string, x: number, y: number, z: number, s?: number, dir?: V3, k?: number): void; light(x: number, y: number, z: number, r: number, c: V3, d: number): void; every(k: string, t: number, dt: number): boolean; /** may the player see something of this side here? */ shows(team: number, x: number, z: number): boolean; shake(x: number, z: number, k: number): void;
 }
 /** What the view keeps for one unit, as much of it as this file needs. */
 interface Craft { u: Unit; key: string; grp?: THREE.Group; parts: Record<string, THREE.Object3D>; obj: THREE.Vector4; recoil: number; shown: number }
 interface Fly {
   f: Frame; /** lean and its speed: nose down, roll, and yaw wobble */ p: number; r: number; w: number; vp: number; vr: number; vw: number;
   /** smoothed velocity, level */ vx: number; vz: number; /** forward and sideways push */ ax: number; /** rotor speed 0..1 */ rev: number; ph: number; /** fan tilt, left and right */ tl: number; tr: number; load: number;
-  /** when each rail was emptied */ gone: number[]; last: { t: number; i: number }; next: number; hp: number; torn: number; clipped: number; seen: number; jit: number; glass: THREE.Mesh | null;
+  /** when each rail was emptied */ gone: number[]; last: { t: number; i: number }; next: number; hp: number; torn: number; clipped: number; seen: number; jit: number; /** what the pilot asks for: stick forward, stick sideways, pedals, lever */ cf: number; cs: number; ped: number; lev: number; /** jets: nozzle angles front left, front right, rear left, rear right, and throttle */ noz: number[]; thr: number; ab: number; glass: THREE.Mesh | null;
 }
 interface Fall { v: Craft; g: THREE.Group; f: Frame; key: string; t: number; T: number; x: number; y: number; z: number; dx: number; dz: number; h: number; yaw: number; side: number; p0: number; r0: number; down: number; seed: number; fans: boolean; x1: number; z1: number }
 interface Bit { k: 0 | 1 | 2; x: number; y: number; z: number; vx: number; vy: number; vz: number; q: THREE.Quaternion; ax: THREE.Vector3; w: number; t: number; s: number; team: number; burn: boolean; rest: boolean }
 
-const KINDS: StoreKind[] = ['hellfire', 'mistral', 'radar'], BITS = 90, REFILL = 26, E = new THREE.Euler(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), QX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
+const KINDS: StoreKind[] = ['hellfire', 'mistral', 'radar', 'dart'], BITS = 90, REFILL = 26, E = new THREE.Euler(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1), QX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
 const col = new THREE.Color();
 
 /** A pool of copies that takes whole matrices. */
@@ -45,7 +46,7 @@ class Blur {
 void main(){ float an=position.x*6.2831853,r=mix(iB.y,1.0,position.y); vec3 p=vec3(cos(an)*r,iA.w*r*r,sin(an)*r)*iB.x; mat4 m=modelMatrix*instanceMatrix; vec4 w=m*vec4(p,1.0); vWp=w.xyz; vN=normalize(mat3(m)*vec3(-cos(an)*iA.w*2.0*r,1.0,-sin(an)*iA.w*2.0*r)); vP=vec2(position.x,r); vA=iA; vF=iB.z; vTip=iC.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       `${HEAD} varying vec3 vWp,vN,vTip; varying vec2 vP; varying vec4 vA; varying float vF; ${LIGHT}
 void main(){ vec3 n=normalize(vN),v=normalize(uCam-vWp); float r=vP.y,f=fract(vP.x*vA.x-vA.y),fill=vF*mix(1.8,1.0,r);
- float streak=smoothstep(0.0,0.05,f)*exp(-f*6.5)*0.68; float a=(fill*1.25+streak*mix(0.6,1.0,r))*smoothstep(0.02,0.3,r)*(1.0-0.5*smoothstep(0.97,1.0,r)); float tip=smoothstep(0.93,0.95,r)*(1.0-smoothstep(0.985,1.0,r));
+ /* each blade is there: a dark edge with its smear trailing behind, sharper near the hub where it moves slower */ float bl=smoothstep(0.0,0.03,f)*(1.0-smoothstep(0.07,0.15,f)); float streak=max(smoothstep(0.0,0.04,f)*exp(-f*4.2)*0.7,bl*mix(1.0,0.86,r)); float a=(fill*1.5+streak*mix(0.8,1.0,r))*smoothstep(0.02,0.3,r)*(1.0-0.5*smoothstep(0.97,1.0,r)); float tip=smoothstep(0.93,0.95,r)*(1.0-smoothstep(0.985,1.0,r))*(0.45+0.9*bl);
  float nv=abs(dot(n,v)); a=1.0-pow(1.0-clamp(a,0.0,0.9),1.0/max(nv,0.34)); vec3 h=normalize(uSun+v); float sp=pow(abs(dot(n,h)),60.0);
  vec3 alb=mix(vec3(0.02,0.021,0.019),vTip,tip*0.42); vec3 c=alb*(mix(uGnd,uAmb,n.y*0.5+0.5)+uSunCol*abs(dot(n,uSun))*0.5)+uSunCol*sp*0.11; a=max(a,tip*0.1)*vA.z;
  gl_FragColor=vec4(c*mix(0.4,1.0,g_fow(vWp)),clamp(a,0.0,0.92)); }`, {}, { transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -64,41 +65,72 @@ void main(){ vec3 n=normalize(vN),v=normalize(uCam-vWp),r=reflect(-v,n),h=normal
  gl_FragColor=vec4(c*mix(0.4,1.0,g_fow(vWp)),clamp(a,0.0,0.96)); }`, { uObj: { value: new THREE.Vector4() } }, { transparent: true, depthWrite: false });
 
 export class Flight {
-  private all = new Map<number, Fly>(); private falls: Fall[] = []; private bits: Bit[] = []; private pane = paneMat(); private blur: Blur; private stores: Record<StoreKind, Pool>; private torn: Pool; private junk: [Pool, Pool, Pool]; private dt = 0;
+  private all = new Map<number, Fly>(); private falls: Fall[] = []; private bits: Bit[] = []; private pane = paneMat(); private blur: Blur; private stores: Record<StoreKind, Pool>; private torn: Pool; private junk: [Pool, Pool, Pool]; private dt = 0; private plumes: Plumes; private darts: Darts;
   constructor(private h: Host) {
     h.sun.layers.enable(2);                                                                                  // blades that have blurred still throw a shadow
-    this.blur = new Blur(h.scene, 128); this.stores = {} as Record<StoreKind, Pool>; for (const k of KINDS) this.stores[k] = new Pool(missile(new Geo(), k), 128, h.mat, h.scene);
+    this.blur = new Blur(h.scene, 128); this.stores = {} as Record<StoreKind, Pool>; for (const k of KINDS) this.stores[k] = new Pool(missile(new Geo(), k), k === 'dart' ? 400 : 128, h.mat, h.scene);
+    this.plumes = new Plumes(h.scene); this.darts = new Darts(h);
     this.torn = new Pool(wound(), 96, h.mat, h.scene); this.junk = [new Pool(plate(), BITS, h.mat, h.scene), new Pool(blade(), BITS, h.mat, h.scene), new Pool(lump(), BITS, h.mat, h.scene)];
   }
-  clear() { this.all.clear(); this.falls = []; this.bits = []; this.finish(); }
+  clear() { this.darts.clear(); this.all.clear(); this.falls = []; this.bits = []; this.finish(); }
   private of(v: Craft): Fly {
     let s = this.all.get(v.u.id); if (s) return s; const f = FRAMES[v.key] ?? PLAIN, P = v.parts, u = v.u, vx = (u.x - u.px) / DT, vz = (u.z - u.pz) / DT, g = P.glass as THREE.Mesh | undefined;
-    s = { f, p: 0, r: 0, w: 0, vp: 0, vr: 0, vw: 0, vx, vz, ax: 0, rev: 1 - u.lift * 0.6, ph: u.id * 1.7, tl: 0, tr: 0, load: 0, gone: f.rails.map(() => -99), last: { t: -9, i: 0 }, next: 0, hp: u.hp / u.def.hp, torn: 0, clipped: 0, seen: 0, jit: 0, glass: g ?? null }; this.all.set(u.id, s);
+    s = { f, p: 0, r: 0, w: 0, vp: 0, vr: 0, vw: 0, vx, vz, ax: 0, rev: 1 - u.lift * 0.6, ph: u.id * 1.7, tl: 0, tr: 0, load: 0, gone: f.rails.map(() => -99), last: { t: -9, i: 0 }, next: 0, hp: u.hp / u.def.hp, torn: 0, clipped: 0, seen: 0, jit: 0, cf: 0, cs: 0, ped: 0, lev: 0, noz: [0, 0, 0, 0], thr: 0.4, ab: 0, glass: g ?? null }; this.all.set(u.id, s);
     if (v.grp) v.grp.scale.setScalar(f.scale); if (P.stores) P.stores.visible = false; if (P.gun) P.gun.rotation.order = 'YXZ'; const ob = v.obj, mat = this.pane;
     if (g) { g.material = mat; g.layers.set(1); g.renderOrder = 6; g.onBeforeRender = () => { mat.uniforms.uObj.value = ob; mat.uniformsNeedUpdate = true; }; } while (s.torn < f.wounds.length && s.hp < this.step(f, s.torn)) s.torn++; return s;
   }
   /** health at which panel i goes */ private step(f: Frame, i: number) { return 0.84 - (i / Math.max(1, f.wounds.length)) * 0.72; }
 
   /** Before the units are placed: wrecks still falling, and what fell off them. */
-  begin(dt: number) { this.dt = dt; for (const q of this.falls) this.drop(q, dt); this.falls = this.falls.filter(q => q.t < 9); this.litter(dt); }
-  finish() { this.blur.done(); for (const k of KINDS) this.stores[k].done(); this.torn.done(); for (const p of this.junk) p.done(); const w = this.h.world?.(); if (w && this.all.size > 24) for (const id of this.all.keys()) if (!w.units.has(id)) this.all.delete(id); }
+  begin(dt: number) { this.dt = dt; for (const q of this.falls) this.drop(q, dt); this.falls = this.falls.filter(q => q.t < 9); this.litter(dt); this.darts.step(dt, (m, team) => this.stores.dart.put(m, 0.4, team, 0)); }
+  /** One dart of a volley. */
+  dart(at: THREE.Vector3, yaw: number, aim: Aim, T: number, i: number, team: number) { C.set(Math.sin(yaw), -0.04, Math.cos(yaw)); this.darts.launch(at, C.clone(), aim, T, i, team, (x, z) => this.h.shows(team, x, z)); }
+  finish() { this.blur.done(); this.plumes.done(); for (const k of KINDS) this.stores[k].done(); this.torn.done(); for (const p of this.junk) p.done(); const w = this.h.world?.(); if (w && this.all.size > 24) for (const id of this.all.keys()) if (!w.units.has(id)) this.all.delete(id); }
 
   /** Place one aircraft. (x, y, z, rot) is where the rules have it between two steps. */
   pose(v: Craft, x: number, y: number, z: number, rot: number, dt: number) {
     const s = this.of(v), u = v.u, f = s.f, P = v.parts, g = v.grp!, T = this.h.time(), id = u.id, air = 1 - u.lift, on = u.state !== 'disabled', hp = clamp(u.hp / u.def.hp, 0, 1), far = this.h.eye().distanceTo(A.set(x, y, z)), sn = Math.sin(rot), cs = Math.cos(rot);
     // push, in the aircraft's own axes, from a velocity that lags behind the real one
     const vx = (u.x - u.px) / DT, vz = (u.z - u.pz) / DT, k = 1 - Math.exp(-dt * 2.6), ex = vx - s.vx, ez = vz - s.vz; s.vx += ex * k; s.vz += ez * k; const push = clamp((ex * sn + ez * cs) * 2.6, -13, 13), v0 = Math.hypot(vx, vz), fr = clamp(v0 / u.def.speed, 0, 1.1), turn = wrap(u.rot - u.prot) / DT; s.ax += (push - s.ax) * Math.min(1, dt * 7);
-    const pact = !!P.fanL, slow = 1 - smooth(0.08, 0.5, fr), sick = 1 - smooth(0.12, 0.5, hp), n1 = Math.sin(T * 0.83 + id) * 0.6 + Math.sin(T * 1.37 + id * 2.3) * 0.4, n2 = Math.sin(T * 0.71 + id * 1.9) * 0.6 + Math.sin(T * 1.13 + id * 0.7) * 0.4;
+    const jet = !!P.nozFL, pact = !!P.fanL || jet, slow = 1 - smooth(0.08, 0.5, fr), sick = 1 - smooth(0.12, 0.5, hp), n1 = Math.sin(T * 0.83 + id) * 0.6 + Math.sin(T * 1.37 + id * 2.3) * 0.4, n2 = Math.sin(T * 0.71 + id * 1.9) * 0.6 + Math.sin(T * 1.13 + id * 0.7) * 0.4;
     // a helicopter leans to go anywhere; a jet with fans tilts those and leans less
-    const wp = (0.1 * fr + s.ax * (pact ? 0.021 : 0.029) * f.nimble + n1 * 0.022 * slow - (u.tgt[0] != null ? 0.02 : 0)) * air, wr = (-Math.atan(turn * Math.max(v0, 5) / 9.8) * 0.52 * Math.min(1.15, f.nimble) + n2 * 0.026 * slow) * air + sick * air * (0.05 * Math.sin(T * 2.1 + id) + 0.05 * (id % 2 ? 1 : -1)), ww = (n1 * 0.03 * slow + sick * 0.07 * Math.sin(T * 1.7 + id * 3)) * air;
-    const N = Math.max(1, Math.ceil(dt / 0.02)), d = Math.min(dt, 0.2) / N, K = 20 * f.nimble, D = 5.4 * Math.sqrt(f.nimble); for (let i = 0; i < N; i++) { s.vp += ((clamp(wp, -0.42, 0.44) - s.p) * K - s.vp * D) * d; s.p += s.vp * d; s.vr += ((clamp(wr, -0.72, 0.72) - s.r) * K - s.vr * D) * d; s.r += s.vr * d; s.vw += ((ww - s.w) * 12 - s.vw * 4) * d; s.w += s.vw * d; }
+    const wp = (0.1 * fr + s.ax * (jet ? 0.017 : pact ? 0.021 : 0.029) * f.nimble + n1 * 0.022 * slow - (jet ? 0.05 * slow : 0) - (u.tgt[0] != null ? 0.02 : 0)) * air, wr = (-Math.atan(turn * Math.max(v0, 5) / 9.8) * (jet ? 0.86 : 0.52) * Math.min(1.15, f.nimble) + n2 * 0.026 * slow) * air + sick * air * (0.05 * Math.sin(T * 2.1 + id) + 0.05 * (id % 2 ? 1 : -1)), ww = (n1 * 0.03 * slow + sick * 0.07 * Math.sin(T * 1.7 + id * 3)) * air;
+    const N = Math.max(1, Math.ceil(dt / 0.02)), d = Math.min(dt, 0.2) / N, K = 20 * f.nimble, D = 5.4 * Math.sqrt(f.nimble); for (let i = 0; i < N; i++) { s.vp += ((clamp(wp, -0.42, 0.44) - s.p) * K - s.vp * D) * d; s.p += s.vp * d; s.vr += ((clamp(wr, jet ? -1 : -0.72, jet ? 1 : 0.72) - s.r) * K - s.vr * D) * d; s.r += s.vr * d; s.vw += ((ww - s.w) * 12 - s.vw * 4) * d; s.w += s.vw * d; }
+    // the controls move first and the body follows: the disc tips, or the ailerons lift, before the machine leans
+    const ck = 1 - Math.exp(-dt * 9), to = (a: number, b: number, m: number) => a + (clamp(b, -m, m) - a) * ck; s.cf = to(s.cf, ((wp - s.p) * 1.5 + s.vp * 0.12 + n1 * 0.05 * slow) * air, 0.5); s.cs = to(s.cs, ((wr - s.r) * 1.5 + s.vr * 0.1 + n2 * 0.05 * slow) * air, 0.5); s.ped = to(s.ped, turn * 0.8 + n2 * 0.08 * slow * air, 1); s.lev = to(s.lev, clamp(Math.abs(turn) * fr * 0.7 - s.ax * 0.035 + n1 * 0.12 * slow, -0.5, 1) * air, 1);
     s.jit = Math.max(sick * 0.6, s.jit - dt * 1.4); const J = s.jit * air * 0.012, jx = Math.sin(T * 47 + id) * J, jr = Math.sin(T * 39 + id * 2) * J;
-    Q.setFromEuler(E.set(clamp(s.p, -0.55, 0.55) + jx, rot + s.w, clamp(s.r, -0.85, 0.85) + jr, 'YXZ')); g.quaternion.copy(Q);
+    Q.setFromEuler(E.set(clamp(s.p, -0.55, 0.55) + jx, rot + s.w, clamp(s.r, -1.05, 1.05) + jr, 'YXZ')); g.quaternion.copy(Q);
     // it leans about the middle of the body, not the wheels, and never quite hangs still
     const mid = f.mid * f.scale; B.set(0, mid, 0).applyQuaternion(Q); g.position.set(x - B.x + n2 * 0.42 * slow * air, y + mid - B.y + (Math.sin(T * 1.05 + id) * 0.2 + n1 * 0.12) * air, z - B.z + n1 * 0.38 * slow * air);
     s.load += ((on ? 0.35 + 0.65 * air + clamp(Math.abs(turn) * fr * 0.3 - s.ax * 0.02, -0.2, 0.5) : 0) - s.load) * Math.min(1, dt * 4); s.rev = clamp(s.rev + (on ? (0.45 + 0.55 * air - s.rev) * Math.min(1, dt * 0.9) : -dt * 0.2), 0, 1); s.ph += dt * s.rev;
-    if (pact) this.fansTilt(s, P, turn, fr, air, slow, T, id, dt); if (P.gun) this.aim(s, v, g, dt); this.hits(s, v, hp, g, T);
-    g.updateMatrixWorld(true); if (v.shown > 0.3 && far < 900) this.spin(s, v, far, hp, T); if (far < 330) this.hang(s, v, g, T); if (far < 420) this.scars(s, v, g); this.burn(s, v, g, hp, v0, dt, far);
+    if (jet) this.vector(s, P, turn, fr, air, slow, T, id, dt, on); else if (pact) this.fansTilt(s, P, turn, fr, air, slow, T, id, dt); else this.rig(s, P, fr, air, dt); if (P.gun) this.aim(s, v, g, dt); this.hits(s, v, hp, g, T);
+    g.updateMatrixWorld(true); if (v.shown > 0.3 && far < 900) this.spin(s, v, far, hp, T); if (jet && v.shown > 0.3 && far < 900) this.blow(s, v, g, far, dt, T); if (far < 260 && v.shown > 0.5 && air > 0.9) this.vapour(s, v, g, turn, fr, dt); if (far < 330) this.hang(s, v, g, T); if (far < 420) this.scars(s, v, g); this.burn(s, v, g, hp, v0, dt, far);
+  }
+  /** The part of a rotor head that does not turn, and the tailplane: the plate under the hub tips the way the stick goes and rides up with the lever; the tailplane hangs down in the hover and comes level with speed. */
+  private rig(s: Fly, P: Craft['parts'], fr: number, air: number, dt: number) {
+    if (P.swash) { const y = (P.swash.userData.y ??= P.swash.position.y) as number; P.swash.rotation.set(s.cf * 0.5, 0, s.cs * 0.5); P.swash.position.y = y + (s.lev * 0.045 + (air - 0.5) * 0.03); }
+    if (P.stab) { const w = (-0.5 * (1 - smooth(0.12, 0.6, fr)) * air + s.cf * 0.25), d = w - P.stab.rotation.x; P.stab.rotation.x += clamp(d, -dt * 0.7, dt * 0.7); }
+  }
+  /** Four nozzles: down to hover, swung aft to go, past straight down to brake; left against right to turn, front against rear to hold the nose. Flaps, tailplanes and rudders do the same work once there is air over them. */
+  private vector(s: Fly, P: Craft['parts'], turn: number, fr: number, air: number, slow: number, T: number, id: number, dt: number, on: boolean) {
+    const go = clamp(1.5 * smooth(0.04, 0.8, fr) + s.ax * 0.05, -0.38, 1.6) * air, yaw = clamp(turn * 0.24, -0.34, 0.34) * air * (1 - fr * 0.6), K = ['nozFL', 'nozFR', 'nozRL', 'nozRR'];
+    K.forEach((k, i) => { const w = clamp(go + (i % 2 ? yaw : -yaw) + (i < 2 ? 1 : -1) * s.cf * 0.18 * slow + Math.sin(T * 3.1 + id + i * 1.9) * 0.03 * slow * air, -0.4, 1.65); s.noz[i] += clamp(w - s.noz[i], -dt * 2.2, dt * 2.2); if (P[k]) P[k].rotation.x = s.noz[i]; });
+    const push = on ? 0.42 + 0.34 * slow * air + clamp(s.ax * 0.06, -0.2, 0.55) + 0.12 * fr + Math.abs(turn) * fr * 0.2 : 0; s.thr += (clamp(push, 0, 1.15) - s.thr) * Math.min(1, dt * 3.2); s.ab += ((on && s.ax > 2.2 && fr > 0.25 ? 1 : 0) - s.ab) * Math.min(1, dt * 3);
+    const a = clamp(s.cs * 1.1, -0.5, 0.5), flap = 0.42 * slow * air, e = clamp(-s.cf * 1.2, -0.45, 0.45), set = (k: string, ax: 'x' | 'y', v: number) => { if (P[k]) P[k].rotation[ax] = v; }; set('ailL', 'x', -flap + a); set('ailR', 'x', -flap - a); set('elvL', 'x', e + a * 0.35); set('elvR', 'x', e - a * 0.35); const r = clamp(-s.ped * 0.5, -0.45, 0.45); set('rudL', 'y', r); set('rudR', 'y', r); const c = (s.ph * 31) % 6.2831853; if (P.cmpL) P.cmpL.rotation.z = c; if (P.cmpR) P.cmpR.rotation.z = -c;
+  }
+  private blow(s: Fly, v: Craft, g: THREE.Group, far: number, dt: number, T: number) {
+    if (s.thr < 0.05) return; const id = v.u.id, K = ['nozFL', 'nozFR', 'nozRL', 'nozRR'], h = this.h; K.forEach((k, i) => {
+      const o = v.parts[k]; if (!o) return; M.makeTranslation(0, -JET.mouth, 0).premultiply(o.matrixWorld); const rear = i > 1, heat = clamp(s.thr * (rear ? 1 : 0.8), 0, 1), n = 1 + 0.07 * Math.sin(T * 33 + i * 2 + id); this.plumes.put(M, (0.9 + 2.7 * s.thr * (rear ? 1.15 : 0.85) + s.ab * (rear ? 3.4 : 0.8)) * n, JET.r * 0.92, clamp(heat + s.ab * 0.4, 0, 1), i * 0.21 + (id % 5) * 0.13);
+      if (far > 240 || (!rear && far > 120)) return; if (h.every('jh' + id + k, 0.07, dt)) { A.setFromMatrixPosition(M); B.set(0, -1, 0).transformDirection(M); h.fx('x_jet_haze', A.x + B.x * 1.6, A.y + B.y * 1.6, A.z + B.z * 1.6, 0.8 + s.thr * 0.5, [B.x, B.y, B.z]); if (s.ab > 0.5 && rear) h.fx('x_jet_burn', A.x, A.y, A.z, 1, [B.x, B.y, B.z]); }
+    });
+    // the fixed nozzle in the tail lights as the jet gathers way
+    const e = FRAMES.apache_e.pipes[0], push = smooth(0.35, 0.95, Math.min(1, (s.noz[2] + 0.1) / 1.6)) * s.thr + s.ab * 0.5; if (e && push > 0.08) { M.makeRotationX(Math.PI / 2).setPosition(e[0], e[1], e[2]).premultiply(g.matrixWorld); this.plumes.put(M, 1.6 + 5 * push, JET.r * 1.15, clamp(0.45 + push * 0.6, 0, 1), 0.9 + (id % 5) * 0.13); }
+    if (far < 300 && h.every('jl' + id, 0.09, dt)) { A.set(0, 1.2, -1.2).applyMatrix4(g.matrixWorld); const k = 0.5 + s.thr * 0.6 + s.ab * 0.8; h.light(A.x, A.y - 1.5, A.z, 15, [1.5 * k, 1.05 * k, 2.1 * k], 0.12); }
+  }
+  /** Hard turns wring the water out of the air at wingtips and blade tips. */
+  private vapour(s: Fly, v: Craft, g: THREE.Group, turn: number, fr: number, dt: number) {
+    if (Math.abs(turn) * fr < 0.42 && s.ax > -6) return; const id = v.u.id; if (!this.h.every('tv' + id, 0.035, dt)) return; const c = s.f.discs[0], o = c && c.R > 3 ? v.parts[c.part] : null, S = Math.sign(s.r) || 1;
+    if (o) { const a = Math.random() * 1.2 - 0.6; A.set(o.position.x + Math.cos(a) * c.R * S, o.position.y + 0.25, o.position.z + Math.sin(a) * c.R); } else if (v.parts.nozFL) A.set((Math.random() < 0.5 ? 1 : -1) * JET.tip[0], JET.tip[1], JET.tip[2]); else return; A.applyMatrix4(g.matrixWorld); this.h.fx('x_tip_vapour', A.x, A.y, A.z, 1);
   }
   /** Fans swing with the push asked of them: forward to go, back to stop, one against the other to turn. */
   private fansTilt(s: Fly, P: Craft['parts'], turn: number, fr: number, air: number, slow: number, T: number, id: number, dt: number) {
@@ -113,11 +145,11 @@ export class Flight {
   }
   private spin(s: Fly, v: Craft, far: number, hp: number, T: number) {
     const P = v.parts, a = smooth(0.34, 0.62, s.rev) * v.shown; for (const c of s.f.discs) {
-      const o = P[c.part], b = P[c.blades]; if (!o) continue; const an = (s.ph * c.w * c.dir) % 6.2831853; if (c.axis === 'y') o.rotation.y = an; else o.rotation.x = an; if (b) b.layers.set(a > 0.5 ? 2 : 0); if (a < 0.02) continue;
+      const o = P[c.part], b = P[c.blades]; if (!o) continue; if (b && b !== o && c.axis === 'y' && c.R > 3) { /* blades hang when slow and rise as they take the weight */ const k = s.rev; b.scale.y = 1 - k * 1.6; } const an = (s.ph * c.w * c.dir) % 6.2831853; if (c.axis === 'y') o.rotation.y = an; else o.rotation.x = an; if (b) b.layers.set(a > 0.5 ? 2 : 0); if (a < 0.02) continue;
       // the disc leads the body when the pilot asks for something, and staggers when a blade is short
-      const par = o.parent!, main = c.axis === 'y' && c.R > 3, bad = main ? smooth(0.42, 0.1, hp) * 0.07 + s.clipped * 0.03 : 0, tx = main ? clamp(s.ax * 0.007 + s.vp * 0.05, -0.12, 0.12) + Math.sin(T * 13) * bad : 0, tz = main ? clamp(s.vr * 0.05, -0.1, 0.1) + Math.cos(T * 13) * bad : 0;
+      const par = o.parent!, main = c.axis === 'y' && c.R > 3, bad = main ? smooth(0.42, 0.1, hp) * 0.07 + s.clipped * 0.03 : 0, tx = main ? clamp(s.ax * 0.005 + s.cf * 0.34, -0.17, 0.17) + Math.sin(T * 13) * bad : 0, tz = main ? clamp(s.cs * 0.34, -0.17, 0.17) + Math.cos(T * 13) * bad : 0;
       M.compose(A.copy(o.position).add(B.set(0, c.lift, 0)), c.axis === 'y' ? Q.setFromEuler(E.set(tx, 0, tz, 'YXZ')) : QX, ONE).premultiply(par.matrixWorld);
-      const f = c.axis === 'y' ? -an : an; this.blur.put(M, c.n, ((f / 6.2831853) * c.n) % 1 + 1, a * (far > 260 ? 0.85 : 1), c.cone * (0.25 + s.load * 0.9), c.R, c.root, c.fill, c.tip);
+      const f = c.axis === 'y' ? -an : an; this.blur.put(M, c.n, ((f / 6.2831853) * c.n) % 1 + 1, a * (far > 260 ? 0.85 : 1), c.cone * (0.25 + s.load * 0.9 + s.lev * 0.5), c.R, c.root, c.fill * (main ? 1 + s.lev * 0.35 : c.axis === 'x' ? 1 + Math.abs(s.ped) * 0.8 : 1), c.tip);
     }
     if (!s.f.discs.length) { if (P.rotor) P.rotor.rotation.y = (s.ph * 23) % 6.2831853; if (P.tailrotor) P.tailrotor.rotation.x = (s.ph * 47) % 6.2831853; for (const [k, d] of [['rotL', -1], ['rotR', 1]] as const) if (P[k]) P[k].rotation.y = (s.ph * 38 * d) % 6.2831853; }
   }
@@ -143,10 +175,10 @@ export class Flight {
   muzzle(v: Craft, wp: Weapon | null, guns: readonly { part: string; at: readonly number[] }[], out: THREE.Vector3): THREE.Vector3 | null {
     const s = this.all.get(v.u.id), g = v.grp; if (!s || !g || !wp || !s.f.rails.length) return null; const T = this.h.time();
     if (wp.kind !== 'missile' && wp.kind !== 'sam') { const m = guns.find(q => q.part === 'gun'), o = m && v.parts.gun; if (!m || !o) return null; o.updateWorldMatrix(true, false); return out.set(m.at[0], m.at[1], m.at[2]).applyMatrix4(o.matrixWorld); }
-    const kind: StoreKind = wp.kind === 'sam' ? 'mistral' : v.key === 'tiger' ? 'radar' : 'hellfire', R = s.f.rails; g.updateMatrixWorld(true);
-    if (T - s.last.t < 0.3 && R[s.last.i]?.kind === kind) return out.set(...R[s.last.i].at).applyMatrix4(g.matrixWorld);   // the flash and the missile are the same launch
-    let i = -1; for (let q = 0; q < R.length; q++) if (R[q].kind === kind && (i < 0 || s.gone[q] < s.gone[i])) i = q; if (i < 0) return null; const at = R[i].at; s.gone[i] = T; s.last = { t: T, i }; s.vr -= Math.sign(at[0]) * 0.22; s.vp -= 0.1; s.jit = Math.max(s.jit, 0.6);
-    C.set(at[0], at[1], at[2] - 1.4).applyMatrix4(g.matrixWorld); this.h.fx('missile_launch', C.x, C.y, C.z, 0.45, [-Math.sin(v.u.rot), -0.1, -Math.cos(v.u.rot)]); return out.set(...at).applyMatrix4(g.matrixWorld);
+    const kind: StoreKind = wp.fx === 'ripple' ? 'dart' : wp.kind === 'sam' ? 'mistral' : v.key === 'tiger' ? 'radar' : 'hellfire', R = s.f.rails; g.updateMatrixWorld(true);
+    if (kind !== 'dart' && T - s.last.t < 0.3 && R[s.last.i]?.kind === kind) return out.set(...R[s.last.i].at).applyMatrix4(g.matrixWorld);   // the flash and the missile are the same launch
+    let i = -1; for (let q = 0; q < R.length; q++) if (R[q].kind === kind && (i < 0 || s.gone[q] < s.gone[i])) i = q; if (i < 0) return null; const at = R[i].at; s.gone[i] = T; s.last = { t: T, i }; { const q = kind === 'dart' ? 0.4 : 1; s.vr -= Math.sign(at[0]) * 0.22 * q; s.vp -= 0.1 * q; s.jit = Math.max(s.jit, 0.6 * q); }
+    C.set(at[0], at[1], at[2] - 1.4).applyMatrix4(g.matrixWorld); this.h.fx(kind === 'dart' ? 'x_pod_launch' : 'missile_launch', C.x, C.y, C.z, kind === 'dart' ? 1 : 0.45, [-Math.sin(v.u.rot), -0.1, -Math.cos(v.u.rot)]); return out.set(...at).applyMatrix4(g.matrixWorld);
   }
 
   // ---------------------------------------------------------------- the end of one
@@ -165,7 +197,7 @@ export class Flight {
     const g = v.grp; if (!g) return; const w = this.h.world(), u = v.u, s = this.of(v), P = v.parts, h = Math.max(0, g.position.y - w.ground(u.x, u.z)), sp = Math.hypot(s.vx, s.vz), run = Math.min(4, sp * 0.2), k = sp > 0.5 ? run / sp : 0;
     if (P.tailrotor) P.tailrotor.visible = false; if (P.stores) P.stores.visible = false; if (P.glass) P.glass.visible = false; v.obj.z = 1; g.updateMatrixWorld(true); A.set(...s.f.engine).applyMatrix4(g.matrixWorld); const e = C.copy(A);
     this.h.fx(h > 4 ? 'explosion_air' : 'explosion_vehicle', e.x, e.y, e.z, h > 4 ? 0.75 : 1); const n = h > 4 ? 3 : 2; for (let i = 0; i < n; i++) this.throw(e, v, i ? 0 : 2, 0.7 + Math.random() * 0.6, 8, i === 0); if (P.tailrotor) { B.setFromMatrixPosition(P.tailrotor.matrixWorld); const at = B.clone(); this.throw(at, v, 1, 0.45, 9); this.h.fx('explosion_small', at.x, at.y, at.z, 0.6); }
-    const q: Fall = { v, g, f: s.f, key: v.key, t: 0, T: h < 3 ? 0.02 : clamp(Math.sqrt((2 * h) / 11), 0.7, 2.2), x: g.position.x, y: g.position.y, z: g.position.z, dx: s.vx * k, dz: s.vz * k, h, yaw: u.rot + s.w, side: u.id % 2 ? 1 : -1, p0: s.p, r0: s.r, down: 0, seed: u.id * 2.17, fans: !!P.fanL, x1: 0, z1: 0 }; q.x1 = q.x + q.dx; q.z1 = q.z + q.dz; this.falls.push(q);
+    const q: Fall = { v, g, f: s.f, key: v.key, t: 0, T: h < 3 ? 0.02 : clamp(Math.sqrt((2 * h) / 11), 0.7, 2.2), x: g.position.x, y: g.position.y, z: g.position.z, dx: s.vx * k, dz: s.vz * k, h, yaw: u.rot + s.w, side: u.id % 2 ? 1 : -1, p0: s.p, r0: s.r, down: 0, seed: u.id * 2.17, fans: !!P.fanL || !!P.nozFL, x1: 0, z1: 0 }; q.x1 = q.x + q.dx; q.z1 = q.z + q.dz; this.falls.push(q);
   }
   private drop(q: Fall, dt: number) {
     const w = this.h.world(), g = q.g, P = q.v.parts, f = q.f, H = this.h; q.t += dt; const k = clamp(q.t / q.T, 0, 1), side = q.side, y1 = w.ground(q.x1, q.z1), lay = q.fans ? -0.05 : 0.02;

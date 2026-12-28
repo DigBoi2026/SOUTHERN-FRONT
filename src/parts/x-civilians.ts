@@ -96,7 +96,7 @@ const flow = (w: World, p: Party) => ways(w).d[(p.car ? 2 : 0) + p.side];
 const there = (u: Unit) => u.state === 'active' || u.state === 'disabled';
 
 // ---------------------------------------------------------------- setting out
-const KIN = new Set(['house', 'house2', 'flats', 'shop', 'pub', 'church', 'school']);
+const KIN = new Set(['house', 'house2', 'flats', 'shop', 'pub', 'church', 'school', 'chippy']);
 function setup(w: World): St {
   const on = !w.mission && !w.rules.sandbox, homes: number[] = [], big = SIZE > 1000;
   if (on) { ways(w); for (const b of w.buildings) if (KIN.has(b.kind) && w.map.bases.every(q => dist(q.x, q.z, b.x, b.z) > q.r + SIZE * 0.05)) homes.push(b.id); }

@@ -2,6 +2,7 @@
 // What decides a fight (roads, ridges, cuttings, the creek and the easement gully) turns onto itself through 180 degrees,
 // so both sides get the same ground. What sits on it does not: a freeway in the north answers a railway in the south,
 // a golf course answers a market garden, a new estate answers an old dairy town.
+// Each side starts with a home point that suits it: a walled brewery for Australians on foot, an open car park on a rise for Pact hover guns.
 import { CELL, N, SIZE, clamp, dist, fbm, noise2, smooth } from '../sim/core';
 import { MB, S, segDist, symNoise, type BuildingKind, type MapData, type Prop, type Road } from '../sim/maps';
 
@@ -78,6 +79,8 @@ function ground(x: number, z: number): number {
 
 const FW: BuildingKind[] = ['house', 'house', 'house', 'house2'];
 const OVAL = { x: 482, z: 1020, rx: 56, rz: 43 };
+/** Middles of the two circles at each point that moved off its road crossing. */
+const BREW: P[] = [[1003, 1560], [1073, 1555]], CHIPS: P[] = [[982, 520], [1052, 523]], FOOTY: P[] = [[OVAL.x - 37, OVAL.z], [OVAL.x + 37, OVAL.z]];
 
 export function make(): MapData {
   const m = new MB(3137, 512), { rng } = m;
@@ -109,11 +112,11 @@ export function make(): MapData {
   blob(S.LAWN, OVAL.x, OVAL.z, OVAL.rx, OVAL.rz); local(OVAL.x - 60, OVAL.z - 50, OVAL.x + 60, OVAL.z + 50, S.LAWN, (x, z) => ((x - OVAL.x) / OVAL.rx) ** 2 + ((z - OVAL.z) / OVAL.rz) ** 2 < 1);
   field(S.CONCRETE, 628, 1012, 66, 66); field(S.LAWN, 676, 1004, 26, 60);                                                 // school yard and its patch of grass
   field(S.CONCRETE, 1470, 1024, 120, 92); blob(S.DIRT, PIT[0], PIT[1], 72, 62); field(S.DIRT, 1540, 1000, 30, 60);        // brickworks, pit
-  field(S.CONCRETE, 1380, 1138, 74, 70); field(S.CONCRETE, 962, 1522, 74, 60); field(S.CONCRETE, 1080, 1540, 60, 40);     // light industry, dairy, rail goods yard
+  field(S.CONCRETE, 1380, 1138, 74, 70); field(S.CONCRETE, 996, 1552, 72, 56); field(S.CONCRETE, 1078, 1552, 60, 44);    // light industry, brewery yard, keg yard over the road
   field(S.CONCRETE, 1010, 976, 60, 24); field(S.CONCRETE, 964, 1064, 84, 20); field(S.CONCRETE, 1070, 1064, 60, 20);      // car parks behind the shops
   field(S.CONCRETE, 962, 800, 62, 40); field(S.CONCRETE, 1082, 798, 62, 40);                                             // roadhouses either side of the interchange
-  field(S.LAWN, 1100, 916, 48, 44); field(S.LAWN, 936, 1140, 34, 44); blob(S.LAWN, 918, 502, 42, 30); blob(S.LAWN, 1096, 520, 26, 22); field(S.DIRT, 1452, 642, 84, 60, 0.1);
-  field(S.DIRT, 1010, 526, 60, 40); field(S.CONCRETE, 1014, 526, 76, 34);
+  field(S.LAWN, 1100, 916, 48, 44); field(S.LAWN, 936, 1140, 34, 44); blob(S.LAWN, 918, 502, 42, 30); field(S.DIRT, 1452, 642, 84, 60, 0.1);
+  field(S.CONCRETE, 1030, 514, 172, 58);                                                                                 // the fish shop's car park, wide open to the south
 
   // ================================================================ water, then the roads that cross it
   for (let z = 0; z < N; z++) { const Z = (z + 0.5) * CELL, X = creekX(Z), w = 4.6 + 2 * noise2(Z / 40, 5); for (let x = Math.floor((X - w) / CELL); x <= Math.floor((X + w) / CELL); x++) m.surf[z * N + x] = S.WATER; }
@@ -166,7 +169,7 @@ export function make(): MapData {
   /** One building where it is wanted, or as near as the ground allows. */
   const put = (k: BuildingKind, x: number, z: number, r = 0) => { r &= 3; for (let i = 0; i < 60; i++) { const a = i * 2.4, d = 2.6 * Math.sqrt(i); if (m.b(k, x + Math.cos(a) * d, z + Math.sin(a) * d, r)) return; } };
   for (const q of m.roads) if (q.kind === 'dirt') for (let i = 1; i < q.pts.length; i++) { const a = q.pts[i - 1], b = q.pts[i], n = Math.ceil(dist(a[0], a[1], b[0], b[1]) / 2); for (let k = 0; k <= n; k++) for (const o of [-2, 2]) m.taken[clamp(Math.floor((a[1] + (b[1] - a[1]) * k / n + o) / CELL), 0, N - 1) * N + clamp(Math.floor((a[0] + (b[0] - a[0]) * k / n + o) / CELL), 0, N - 1)] = 1; }   // nothing gets built on a track
-  for (const [x, z, w, d] of [[1100, 916, 46, 42], [936, 1140, 32, 42], [918, 502, 64, 44], [1096, 520, 40, 34]]) for (let c = -d / 2; c < d / 2; c += CELL) for (let a = -w / 2; a < w / 2; a += CELL) m.taken[Math.floor((z + c) / CELL) * N + Math.floor((x + a) / CELL)] = 1;   // parks stay parks
+  for (const [x, z, w, d] of [[1100, 916, 46, 42], [936, 1140, 32, 42], [918, 502, 64, 44], [1024, 588, 184, 88]]) for (let c = -d / 2; c < d / 2; c += CELL) for (let a = -w / 2; a < w / 2; a += CELL) m.taken[Math.floor((z + c) / CELL) * N + Math.floor((x + a) / CELL)] = 1;   // parks stay parks, and the view south from the fish shop stays a view
   // ---- main street: shops shoulder to shoulder, a block each way from the crossing
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) for (const t of [-1, 1]) { const x = C + s * (21 + i * 11.8); if ((s === 1 && t === -1 && i > 2) || (s === -1 && t === 1 && i > 3)) continue; m.b('shop', x, C + t * 16.5, t < 0 ? 0 : 2, true); }
   m.b('hall', 1093, C - 20, 0, true); m.b('pub', 952, C + 17.5, 2, true); put('flats', 929, C + 19, 2); put('office', 1118, C - 22, 0); put('shed', 990, 978, 0); put('church', 1060, 976, 0); put('office', 1100, 1066, 2); put('flats', 990, 1068, 2); put('flats', 1052, 975, 0);
@@ -177,7 +180,7 @@ export function make(): MapData {
   m.b('station', 970, 1266, 2, true); m.b('station', 1046, 1271, 2, true); put('pub', 978, 1236, 0); put('shop', 1036, 1234, 0); m.b('shop', 1048, 1234, 0, true); put('shop', 1062, 1234, 0); put('house', 1090, 1234, 0); put('flats', 938, 1232, 0); put('shed', 1112, 1274, 2); put('hall', 1030, 1213, 1);
   put('servo', 962, 780, 0); put('servo', 1082, 780, 0); put('flats', 1066, 818, 2); put('flats', 1090, 818, 2); put('shop', 976, 818, 2); m.b('shop', 988, 818, 2, true); put('shop', 1002, 818, 2); put('shed', 942, 822, 2); put('house', 1114, 822, 2); put('substation', 1014, 776, 0);
   // ---- school, oval and the streets behind
-  m.b('school', 626, 990, 0, true); m.b('school', 644, 1026, 1, true); put('school', 604, 1058, 2); m.b('pavilion', 545, 979, 0, true); put('hall', 664, 982, 1); put('pavilion', 535, 1060, 2);
+  m.b('school', 626, 990, 0, true); m.b('school', 644, 1026, 1, true); put('school', 604, 1058, 2); m.b('pavilion', 543, 981, 0, true); put('hall', 664, 982, 1); put('pavilion', 535, 1060, 2); m.b('pavilion', 404, 1000, 1, true); m.b('pavilion', 404, 1040, 1, true);   // clubrooms and visitors' rooms, two at each end
   row([[688, 858], [694, 920], [660, 950], [590, 944]], 6, 200, 23, { k: OLD }); row([[592, 1190], [690, 1204], [776, 1198]], 14, 180, 24, { k: OLD, p: 0.8 }); row([[690, 1048], [776, 1032]], 0, 90, 24, { p: 0.9 }); row([[616, 854], [776, 858]], 80, 170, 24, { k: OLD, sides: [-1] });
   row([[668, 1196], [672, 1120], [742, 1112]], 24, 150, 24, { k: OLD }); row([[1360, 866], [1364, 916], [1312, 926]], 10, 100, 25, { k: ['shed', 'house', 'shop'], set: 18, fence: 'wire' });
   // ---- brickworks and light industry
@@ -185,11 +188,13 @@ export function make(): MapData {
   put('shed', 1362, 1164, 0); put('shed', 1396, 1162, 0); put('shed', 1392, 1128, 2); put('shed', 1428, 1130, 1); put('shed', 1424, 1158, 0); put('shop', 1330, 1130, 3); put('shed', 1326, 1160, 1); put('substation', 1490, 1112, 0); put('shed', 1498, 1140, 1); put('shed', 1500, 1176, 1);
   put('shed', 1428, 918, 0); put('shed', 1436, 884, 0); put('barn', 1380, 962, 0); put('shed', 1336, 982, 0); put('shed', 1300, 988, 1); put('shed', 1364, 1034, 2); put('shed', 1328, 1040, 2); put('house', 1296, 1048, 2);
   for (const [x, z] of [[1548, 898], [1562, 904], [1576, 897]]) put('tank', x, z); put('tank', 470, 1146); put('shed', 446, 1158, 0);
-  // ---- Dairy (southern home point): butter factory, silos, goods shed, weatherboard streets
-  put('barn', 966, 1494, 0); m.b('shed', 940, 1526, 1, true); m.b('silo', 962, 1552, 2, true); put('tank', 992, 1552); m.b('shed', 1078, 1552, 2, true); put('hall', 1066, 1486, 0); put('shop', 1092, 1488, 0); put('shop', 1106, 1488, 0); put('church', 1130, 1560, 2); put('pub', 1000, 1484, 0); put('pavilion', 1120, 1536, 2);
+  // ---- Brewery (southern home point): brew house and stores close round two yards, brick walls between them, weatherboard streets outside
+  m.b('brewery', 1001, 1534, 0, true); m.b('shed', 971, 1563, 1, true); m.b('barn', 1004, 1584, 2, true); m.b('pub', 1068, 1534, 2, true); m.b('shed', 1074, 1579, 2, true); m.b('barn', 1100, 1553, 3, true);
+  put('barn', 966, 1494, 0); put('hall', 1066, 1486, 0); put('shop', 1092, 1488, 0); put('shop', 1106, 1488, 0); put('church', 1132, 1560, 2); put('flats', 1000, 1484, 0); put('pavilion', 1128, 1534, 2);
+  for (const [x0, z0, x1, z1] of [[1029, 1526, 1029, 1553], [1029, 1566, 1029, 1590], [1016, 1590, 1029, 1590], [980, 1577, 992, 1577], [1053, 1526, 1053, 1548], [1053, 1561, 1053, 1588], [1053, 1526, 1058, 1526], [1078, 1526, 1107, 1526], [1107, 1526, 1107, 1542], [1053, 1588, 1061, 1588]]) m.fence('brick', x0, z0, x1, z1);
   row([[990, 1448], [890, 1446]], 0, 100, 23.5, { k: OLD, fence: 'picket' }); row([[1008, 1452], [1160, 1450]], 6, 152, 23.5, { k: OLD, fence: 'picket' }); row([[888, 1456], [884, 1500], [880, 1586]], 0, 130, 23.5, { k: OLD, sides: [1, -1] }); row([[1162, 1460], [1172, 1512], [1180, 1586]], 0, 130, 23.5, { k: OLD }); row([[890, 1592], [1030, 1598], [1172, 1592]], 0, 282, 23.5, { k: OLD, p: 0.85 });
-  // ---- Larkrise (northern home point): community centre, a row of new shops, two-storey brick
-  put('hall', 966, 498, 0); m.b('shed', 1086, 494, 0, true); m.b('shop', 1040, 556, 2, true); m.b('shop', 1052, 556, 2, true); m.b('shop', 1064, 556, 2, true); put('pavilion', 978, 552, 2); put('school', 1100, 580, 0); put('flats', 1060, 494, 0); put('office', 966, 574, 2);
+  // ---- Fish and Chip Shop (northern home point): the shop and a servo on one big car park, nothing to hide behind, houses kept well back
+  m.b('chippy', 1056, 493, 0, true); m.b('servo', 966, 495, 0, true); m.b('shed', 1112, 484, 0, true);
   row(curve([[986, 450], [930, 436], [868, 462], [856, 530], [894, 592], [970, 612], [1036, 606]]), 4, 420, 23, { k: NEW, p: 0.9 }); row(curve([[1006, 450], [1080, 430], [1150, 462], [1176, 552], [1160, 604], [1104, 628]]), 4, 330, 23, { k: NEW, p: 0.9 }); row(curve([[1150, 462], [1216, 440], [1254, 398], [1246, 356]]), 24, 190, 23, { k: NEW });
   // ---- Paperbark Court and Banksia Rise
   row(curve([[600, 1360], [660, 1372], [712, 1350], [772, 1356]]), 10, 176, 23.5, { k: FW }); row(curve([[730, 1470], [742, 1410], [712, 1350]]), 14, 110, 24, { k: FW }); row(curve([[606, 1408], [548, 1394], [510, 1350]]), 14, 120, 24, { k: FW });
@@ -201,28 +206,33 @@ export function make(): MapData {
   farm(360, 1556, 0); farm(166, 1260, 1, true); farm(376, 650, 0, true); farm(286, 1668, 1); farm(1710, 1280, 1); farm(1860, 630, 0, true); farm(1808, 1626, 0, true); farm(462, 530, 1); farm(1622, 1750, 0); farm(440, 316, 0); farm(214, 960, 1); farm(1830, 1080, 0); farm(1600, 450, 1); farm(1230, 1660, 0); farm(790, 340, 1);
   put('house', 640, 1140, 0); put('barn', 1662, 1090, 1); put('house', 1640, 948 + 20, 2); put('house', 372, 1080, 0); put('barn', 420, 1070, 0);
 
+  for (const [x, z, w, d] of [[1030, 514, 172, 58], [1004, 1560, 52, 34], [1078, 1552, 60, 44]]) for (let c = -d / 2; c < d / 2; c += CELL) for (let a = -w / 2; a < w / 2; a += CELL) m.taken[Math.floor((z + c) / CELL) * N + Math.floor((x + a) / CELL)] = 1;   // no trees through the asphalt
+  // boundary fence round the oval, open at both ends, both wings and on the slants
+  for (let i = 0; i < 48; i++) { if (i % 6 === 0 || i % 12 === 1 || i % 12 === 11) continue; const f = (k: number): P => [OVAL.x + Math.cos(k / 48 * TAU) * (OVAL.rx + 1.5), OVAL.z + Math.sin(k / 48 * TAU) * (OVAL.rz + 1.5)], [a, b] = [f(i), f(i + 1)]; m.fence('picket', a[0], a[1], b[0], b[1]); }
   shape(m, cutS, cutN);
   plant(m, FIELDS, corner);
   dress(m, spine, boundary);
 
-  return m.done({ id: 'bigeast', name: 'The Outer East', place: 'Outer Melbourne, Victoria', blurb: 'The last estates before the hills. Street fighting along the shops, folds and cuttings on either flank, and a creek that leads all the way through.', owners: [1, -1, -1, -1, 0], oval: OVAL,
+  return m.done({ id: 'bigeast', name: 'The Outer East', place: 'Outer Melbourne, Victoria', blurb: 'The last estates before the hills. Street fighting along the shops, folds and cuttings on either flank, and a creek that leads all the way through.', owners: [1, -1, -1, 0], oval: OVAL,
     points: [
-      { name: 'Larkrise', short: 'LARK', circles: [{ x: W - HOME0[0] - 26, z: W - HOME0[1], r: 16 }, { x: W - HOME0[0] + 26, z: W - HOME0[1], r: 16 }] },
-      { name: 'School Oval', short: 'OVAL', circles: [{ x: 548, z: C, r: 16 }, { x: 600, z: C, r: 16 }] },
+      { name: 'Fish and Chip Shop', short: 'CHIPS', circles: CHIPS.map(([x, z]) => ({ x, z, r: 16 })) },
+      { name: 'Footy Field', short: 'FOOTY', circles: FOOTY.map(([x, z]) => ({ x, z, r: 16 })) },
       { name: 'Main Street', short: 'SHOPS', circles: [{ x: C - 42, z: C, r: 15 }, { x: C + 42, z: C, r: 15 }] },
-      { name: 'Brickworks', short: 'BRICK', circles: [{ x: 1448, z: C, r: 16 }, { x: 1500, z: C, r: 16 }] },
-      { name: 'Dairy', short: 'DAIRY', circles: [{ x: HOME0[0] - 26, z: HOME0[1], r: 16 }, { x: HOME0[0] + 26, z: HOME0[1], r: 16 }] },
+      { name: 'Brewery', short: 'BREW', circles: BREW.map(([x, z]) => ({ x, z, r: 15 })) },
     ],
     bases: [{ x: BASE0[0], z: BASE0[1], r: 80 }, { x: W - BASE0[0], z: W - BASE0[1], r: 80 }],
     places: ([['Tarrin Road', 1060, 1680, 'street'], ['Tarrin Road', 990, 350, 'street'], ['Boundary Road', 250, 1108, 'street'], ['Boundary Road', 1800, 944, 'street'], ['Main Street', 1160, 1018, 'street'], ['School Road', 584, 1160, 'street'], ['Kiln Road', 1464, 880, 'street'], ['Railway Parade', 1220, cutZ(1220), 'street'], ['Foothills Freeway', 1220, W - cutZ(W - 1220), 'street'], ['Quarter Mile Road', 860, 1188, 'street'], ['Collins Lane', 1190, 860, 'street'],
-      ['Tarrin Station', 1008, 1268, 'place'], ['Foundry Court', 1390, 1145, 'place'], ['Paperbark Court', 640, 1410, 'place'], ['Banksia Rise', 1470, 640, 'place'], ['Tarrin Golf Club', 640, 660, 'place'], ['Vella Market Garden', 1370, 1350, 'place'], ['The Roadhouse', 1020, 800, 'place'], ['Old Clay Pit', PIT[0], PIT[1], 'place'], ['Pipeline Easement', 1248, 1130, 'place'], ['Hallorans', 166, 1260, 'place'], ['Glenbray', 376, 650, 'place'], ['Millers', 1860, 630, 'place'], ['Stony Rise Farm', 1808, 1626, 'place'], ['Wirrabee Orchard', 1840, 1250, 'place'],
+      ['Larkrise', 1090, 440, 'place'], ['Dairy', 1120, 1590, 'place'], ['Brickworks', 1474, 1030, 'place'], ['Tarrin Oval', 482, 1075, 'place'], ['Tarrin Station', 1008, 1268, 'place'], ['Foundry Court', 1390, 1145, 'place'], ['Paperbark Court', 640, 1410, 'place'], ['Banksia Rise', 1470, 640, 'place'], ['Tarrin Golf Club', 640, 660, 'place'], ['Vella Market Garden', 1370, 1350, 'place'], ['The Roadhouse', 1020, 800, 'place'], ['Old Clay Pit', PIT[0], PIT[1], 'place'], ['Pipeline Easement', 1248, 1130, 'place'], ['Hallorans', 166, 1260, 'place'], ['Glenbray', 376, 650, 'place'], ['Millers', 1860, 630, 'place'], ['Stony Rise Farm', 1808, 1626, 'place'], ['Wirrabee Orchard', 1840, 1250, 'place'],
       ['Tank Hill', 1562, 890, 'hill'], ['Reservoir Hill', 486, 1158, 'hill'], ['Gallows Spur', 1570, 1420, 'hill'], ['The Foothills', 1950, 1000, 'hill'], ['Kettle Creek', creekX(1280), 1330, 'water'], ['Kettle Creek Reserve', creekX(960), 930, 'water'], ['Dairy Ford', creekX(1354), 1354, 'water'], ['Top Dam', 1676, 868, 'water']] as [string, number, number, 'street' | 'place' | 'hill' | 'water'][]).map(([name, x, z, k]) => ({ name, x, z, k })),
     env: { time: 'day', sunAz: 2.3, sunEl: 0.62, wind: [0.8, 0.3], dry: 0.5, weather: 'clear', rainAt: 700 } });
 }
 
 /** Benches roads into the ground, sinks the two cuttings, levels a pad under every building and point, then eases what is too steep to drive. */
 function shape(m: MB, cutS: P[], cutN: P[]) {
-  const V = N + 1, raw = m.h.slice(), at = (x: number, z: number) => raw[clamp(Math.round(z / CELL), 0, N) * V + clamp(Math.round(x / CELL), 0, N)];
+  const V = N + 1;
+  // a rise under each home point, before anything is benched into it: the brewery's yards look down on the road from the north, the fish shop's car park over open ground to the south
+  for (const [x, z, w, d, y, R] of [[1038, 1552, 128, 46, 3.2, 40], [1030, 516, 150, 56, 3.4, 52]]) for (let i = 0; i < V * V; i++) { const q = Math.hypot(Math.max(0, Math.abs(i % V * CELL - x) - w / 2), Math.max(0, Math.abs(Math.floor(i / V) * CELL - z) - d / 2)); if (q < R) m.h[i] += y * smooth(R, 0, q); }
+  const raw = m.h.slice(), at = (x: number, z: number) => raw[clamp(Math.round(z / CELL), 0, N) * V + clamp(Math.round(x / CELL), 0, N)];
   const sum = new Float32Array(V * V), wt = new Float32Array(V * V), top = new Float32Array(V * V), lock = new Uint8Array(V * V);
   const press = (i: number, d: number, y: number, R: number, k = 1) => { if (d >= R) return; const w = smooth(R, 0, d), q = k * w * w / (d * d * 0.15 + 0.1); sum[i] += y * q; wt[i] += q; if (w > top[i]) top[i] = w; };
   const bench = (pts: P[], half: number, R: number, win: number, drop: ((x: number) => number) | null, k = 1) => {
@@ -236,12 +246,15 @@ function shape(m: MB, cutS: P[], cutN: P[]) {
   const mean = (x: number, z: number, r: number) => { let t = 0, n = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { t += at(x + a * r / 2, z + b * r / 2); n++; } return t / n; };
   bench(cutS, 15, 20, 22, cutDepth, 1.4); bench(cutN, 15, 20, 22, x => cutDepth(W - x), 1.4);
   for (const r of m.roads) if (r.kind !== 'rail' && r.pts.length !== cutS.length) bench(r.pts, r.w / 2, r.kind === 'dirt' ? 8 : 11, r.kind === 'dirt' ? 4 : 7, null);
-  for (const [x, z, w, d] of [[574, C, 84, 34], [1474, C, 84, 34], [HOME0[0], HOME0[1], 84, 34], [W - HOME0[0], W - HOME0[1], 84, 34]]) pad(x, z, w, d, mean(x, z, 30), 22, 0.6);
+  for (const [x, z, w, d] of [[574, C, 84, 34], [1474, C, 84, 34], [HOME0[0], HOME0[1], 84, 34]]) pad(x, z, w, d, mean(x, z, 30), 22, 0.6);
+  pad(1030, 516, 164, 52, mean(1030, 516, 60), 26, 1.6); pad(1003, 1560, 40, 28, mean(1003, 1556, 24), 14, 1.6); pad(1074, 1555, 38, 28, mean(1074, 1555, 24), 14, 1.6);
   const strip = mean(C, C, 70); pad(C, C, 236, 58, strip, 22, 5);
-  pad(OVAL.x, OVAL.z, 78, 62, mean(OVAL.x, OVAL.z, 40), 16, 0.6);
+  pad(OVAL.x, OVAL.z, 104, 74, mean(OVAL.x, OVAL.z, 40), 24, 4);
   for (const p of [BASE0, [W - BASE0[0], W - BASE0[1]]]) pad(p[0], p[1], 50, 50, mean(p[0], p[1], 40), 60, 0.02);
   for (const b of m.buildings) { const w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d; let t = 0; for (const [i, j] of [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]]) t += at(b.x + i * w / 2, b.z + j * d / 2) / 5; const main = Math.abs(b.x - C) < 122 && Math.abs(b.z - C) < 32; pad(b.x, b.z, w + 4, d + 4, main ? strip : t, 9, main ? 9 : 5); }
   for (let i = 0; i < V * V; i++) if (wt[i] > 0) m.h[i] = raw[i] * (1 - top[i]) + sum[i] / wt[i] * top[i];
+  // spectators' mounds round the oval: hull-down banks, cut through at the wings, the ends and on the slants. The same from the north as from the south.
+  for (let z = 0; z <= N; z++) for (let x = 0; x <= N; x++) { const u = x * CELL - OVAL.x, v = Math.abs(z * CELL - OVAL.z), e = Math.hypot(u / OVAL.rx, v / OVAL.rz); if (e > 1.6 || e < 1) continue; const a = Math.atan2(v / OVAL.rz, u / OVAL.rx), gap = Math.min(Math.abs(a), Math.abs(a - Math.PI / 4), Math.abs(a - Math.PI / 2), Math.abs(a - Math.PI * 0.75), Math.abs(a - Math.PI)), i = z * V + x; if (m.buildings.some(b => Math.abs(b.x - x * CELL) < 17 && Math.abs(b.z - z * CELL) < 12)) continue; if (m.roads.some(r => r.kind === 'asphalt' && Math.abs(r.pts[0][0] - x * CELL) < 900 && along(x * CELL, z * CELL, r.pts) < r.w / 2 + 7)) continue; m.h[i] += 2.6 * smooth(1.06, 1.24, e) * smooth(1.56, 1.36, e) * smooth(0.12, 0.26, gap); }
   // still water lies flat
   const still = (cx: number, cz: number, R: number) => { const ids: number[] = []; let lo = 1e9; for (let z = Math.floor((cz - R) / CELL); z <= (cz + R) / CELL; z++) for (let x = Math.floor((cx - R) / CELL); x <= (cx + R) / CELL; x++) if (x > 0 && z > 0 && x < N && z < N && [0, 1, 2, 3].some(q => m.surf[(z - (q >> 1)) * N + x - (q & 1)] === S.WATER)) { ids.push(z * V + x); lo = Math.min(lo, m.h[z * V + x]); } for (const i of ids) { m.h[i] = lo; lock[i] = 1; } };
   for (const [x, z, r] of POOLS) still(x, z, r + 6); still(PIT[0] + 4, PIT[1], 24); still(916, 500, 28);
@@ -275,7 +288,7 @@ function plant(m: MB, fields: Field[], corner: (x: number, z: number, w: number,
   for (const [x, z, r, n] of [[430, 1180, 26, 20], [520, 1172, 22, 15], [650, 1160, 20, 12], [640, 890, 20, 12], [500, 880, 26, 18], [390, 990, 22, 16], [590, 1330, 24, 16], [470, 1350, 28, 20], [860, 1344, 24, 16], [930, 1330, 20, 12], [1100, 1330, 24, 16], [1180, 1360, 24, 16], [1290, 1120, 18, 10], [1300, 1240, 24, 16], [1530, 1220, 26, 18], [1600, 1180, 22, 14], [1650, 1140, 22, 14], [1540, 1460, 28, 20], [1610, 1430, 22, 14], [1270, 1560, 26, 18], [740, 1580, 26, 18], [830, 1700, 28, 20], [1200, 1700, 26, 18], [520, 1560, 28, 20], [960, 1690, 18, 9], [1130, 1650, 18, 9], [330, 1330, 26, 18], [320, 1060, 18, 9]] as const) { grove(x, z, r, n); grove(W - x, W - z, r, n); }
   // golf: pines between the fairways; pavilion side of the oval; the lake; street parks
   for (const [a, b] of [[[560, 684], [690, 688]], [[566, 622], [690, 632]], [[548, 584], [700, 578]], [[742, 590], [752, 700]]] as [P, P][]) line(a, b, 9, 3, 1); grove(610, 652, 70, 16, 1);
-  for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; if (Math.abs(Math.cos(a) - 1) > 0.25) tree(OVAL.x + Math.cos(a) * (OVAL.rx + 7), OVAL.z + Math.sin(a) * (OVAL.rz + 7), i % 3, 1.05); }
+  for (let i = 0; i < 28; i++) { const a = (i + 0.5) / 28 * TAU; if (Math.abs(Math.cos(a) - 1) > 0.25) tree(OVAL.x + Math.cos(a) * (OVAL.rx + 7), OVAL.z + Math.sin(a) * (OVAL.rz + 7), i % 3, 1.05); }
   grove(918, 502, 44, 26); grove(1100, 916, 34, 14); grove(936, 1140, 26, 10); grove(1588, 1034, 96, 40, 4); grove(1562, 900, 40, 22); grove(462, 1150, 34, 16);
   // back yards and nature strips
   for (const [x0, z0, x1, z1, n] of [[850, 780, 1190, 1268, 290], [840, 420, 1200, 640, 110], [850, 1430, 1210, 1620, 110], [1390, 540, 1560, 740, 40], [580, 1330, 780, 1470, 40], [580, 850, 720, 980, 30], [590, 1180, 790, 1230, 30]]) for (let i = 0; i < n; i++) { const x = rng.range(x0, x1), z = rng.range(z0, z1); if (Math.abs(z - C) > 34 || Math.abs(x - C) > 125) tree(x, z, rng.int(3), 0.85); }
@@ -300,13 +313,17 @@ function dress(m: MB, spine: P[], boundary: P[]) {
   for (const [x, z, w, d, n] of [[1010, 980, 26, 12, 4], [956, 1064, 50, 12, 6], [1064, 1064, 40, 12, 5], [962, 802, 46, 10, 5], [1084, 802, 46, 10, 5], [1014, 1262, 30, 4, 3], [614, 1010, 20, 4, 3]]) for (let i = 0; i < n; i++) prop(rng.pick(['car', 'car', 'ute', 'car', 'truck']), x + rng.range(-w / 2, w / 2), z + rng.pick([-1, 1]) * d / 2, rng.range(-0.08, 0.08));
   for (const x of [956, 966, 1076, 1086]) prop('pump', x, 790, 0);
   // oval, golf flags stay out; the scoreboard, goals and a playground's worth of clutter
-  prop('goal', OVAL.x - 51, OVAL.z, Math.PI / 2); prop('goal', OVAL.x + 51, OVAL.z, -Math.PI / 2); prop('bigeast_scoreboard', 478, 972, 0); prop('bigeast_memorial', 1100, 916, 0); prop('bigeast_mast', 486, 1158, 0.4); prop('bigeast_chimney', 1530, 1050, 0); prop('bigeast_chimney', 1528, 1000, 0);
+  for (const n of [-1, 1]) prop('bigeast_footyposts', OVAL.x + n * 53, OVAL.z, -n * Math.PI / 2); for (const a of [-1, 1]) for (const b of [-1, 1]) prop('bigeast_floodlight', OVAL.x + a * 37, OVAL.z + b * 46, Math.atan2(-a * 37, -b * 46)); for (const x of [-18, 18]) prop('bigeast_coaches', OVAL.x + x, OVAL.z + 47.5, Math.PI); prop('bigeast_scoreboard', 478, 972, 0); prop('bigeast_memorial', 1100, 916, 0); prop('bigeast_mast', 486, 1158, 0.4); prop('bigeast_chimney', 1530, 1050, 0); prop('bigeast_chimney', 1528, 1000, 0);
   // brickworks: pallets by the row; light industry: containers; goods yard and dairy
-  for (let i = 0; i < 18; i++) prop('bigeast_bricks', 1420 + (i % 6) * 5.5 + (i > 8 ? 62 : 0), (i % 3) * 3 + 1006 + (i % 2) * 36, 0); for (let i = 0; i < 12; i++) prop('container', 1412 + (i % 4) * 7.5, 1141 + (i >> 2) * 3.2, Math.PI / 2); for (let i = 0; i < 7; i++) prop('container', 1056 + i * 8, 1538 - (i % 2) * 3, Math.PI / 2);
-  for (const [x, z, r] of [[1494, 1042, 0.4], [1424, 1010, 1.2], [1368, 1144, 0.1], [1410, 1118, 1.6], [952, 1508, 0.2], [984, 1536, 1.5], [1060, 1546, 0.1], [1550, 1010, 0.8], [1600, 1072, 2]] as const) prop('truck', x, z, r); for (let i = 0; i < 10; i++) prop('pallet', 1350 + rng.range(0, 90), 1108 + rng.range(0, 70), rng.range(0, 3));
+  for (let i = 0; i < 18; i++) prop('bigeast_bricks', 1420 + (i % 6) * 5.5 + (i > 8 ? 62 : 0), (i % 3) * 3 + 1006 + (i % 2) * 36, 0); for (let i = 0; i < 12; i++) prop('container', 1412 + (i % 4) * 7.5, 1141 + (i >> 2) * 3.2, Math.PI / 2); for (let i = 0; i < 4; i++) prop('container', 1056 + (i % 2) * 3, 1561 + (i >> 1) * 7, 0);
+  // brewery: kegs, malt on pallets, a dray at the dock; fish shop: its sign, parked cars, lamps
+  for (const [x, z, r] of [[984, 1549, 0], [988, 1549, 0], [1025, 1548, 0.1], [1024, 1572, 1.6], [1092, 1541, 0], [1092, 1566, 0.1], [1088, 1531, 1.5], [1100, 1531, 1.5]] as const) prop('bigeast_kegs', x, z, r); for (const [x, z] of [[984, 1573], [1025, 1577], [1058, 1546], [1094, 1536]]) prop('pallet', x, z, x);
+  prop('bigeast_fishpole', 1028, 506, 0.15); for (const [x, z] of [[962, 512], [970, 512]]) prop('pump', x, z, 0); for (const [x, z] of [[950, 536], [1026, 540], [1104, 537], [950, 498], [1088, 498]]) prop('light', x, z, Math.PI / 2);
+  for (const [x, z, r] of [[1086, 512, 0], [1092, 512, 0.05], [1104, 512, 0], [1098, 524, 3.1], [946, 520, 1.5], [1036, 498, 0.1], [1078, 494, 0]] as const) prop(rng.pick(['car', 'car', 'ute']), x, z, r); for (const x of [1034, 1078]) prop('bin', x, 506, 0);
+  for (const [x, z, r] of [[1494, 1042, 0.4], [1424, 1010, 1.2], [1368, 1144, 0.1], [1410, 1118, 1.6], [1002, 1550, 1.5], [1086, 1562, 1.6], [1118, 502, 0.1], [1550, 1010, 0.8], [1600, 1072, 2]] as const) prop('truck', x, z, r); for (let i = 0; i < 10; i++) prop('pallet', 1350 + rng.range(0, 90), 1108 + rng.range(0, 70), rng.range(0, 3));
   // market garden tunnels, Larkrise lots still waiting for a slab
   for (let i = 0; i < 6; i++) prop('bigeast_tunnel', 1300 + i * 24, 1300 - i * 5, 0.2 * -1); for (let i = 0; i < 4; i++) prop('bigeast_tunnel', 1306 + i * 24, 1392 - i * 5, -0.2);
   for (const [x, z] of [[1430, 632], [1452, 656], [1476, 630], [1236, 372], [820, 398]]) { prop('pallet', x, z, x); prop('crate', x + 4, z + 3, z); } prop('sign', 1348, 640, 0.6); prop('sign', 984, 436, 0.2); prop('sign', 588, 1078, 0.4); prop('sign', 1462, 1076, 0); prop('sign', 1032, 1240, 0);
   for (const b of m.buildings) if ((b.kind === 'house' || b.kind === 'house2') && b.seed % 5 === 0) prop(b.seed % 2 ? 'clothesline' : 'letterbox', b.x + (b.rot % 2 ? (b.rot === 1 ? -1 : 1) * (b.seed % 2 ? 9 : -9) : 5), b.z + (b.rot % 2 ? 5 : (b.rot === 0 ? -1 : 1) * (b.seed % 2 ? 9 : -9)), b.rot * Math.PI / 2);
-  for (const b of m.buildings) if (b.kind === 'barn') { prop('bale', b.x + 14, b.z + 9, b.seed % 3); prop('ute', b.x - 14, b.z + 8, b.seed % 6); m.fence('wire', b.x - 20, b.z + 14, b.x + 20, b.z + 14); m.fence('wire', b.x + 20, b.z + 14, b.x + 20, b.z - 6); }
+  for (const b of m.buildings) if (b.kind === 'barn' && !(b.z > 1515 && b.z < 1600 && Math.abs(b.x - HOME0[0]) < 90)) { prop('bale', b.x + 14, b.z + 9, b.seed % 3); prop('ute', b.x - 14, b.z + 8, b.seed % 6); m.fence('wire', b.x - 20, b.z + 14, b.x + 20, b.z + 14); m.fence('wire', b.x + 20, b.z + 14, b.x + 20, b.z - 6); }
 }

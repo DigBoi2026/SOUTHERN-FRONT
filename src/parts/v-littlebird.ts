@@ -1,6 +1,7 @@
 // Little Bird (ours) and the Hunter-Killer (theirs).
 // The Little Bird is the smallest thing that flies: a glass egg with no doors, two crew you can see, a minigun either side and a tail like a kite's. Skids at y = 0.
 // The Hunter-Killer has nobody in it. A blunt iron skull with one red eye, two armoured fans on arms, two heavy lasers slung beneath and lamps to look for you with.
+import { swashplate } from '../render/airframe';
 import { Geo, MAT, type Model } from '../render/kit';
 import { BLACK, CORE, GLOW, GREY, GREY_D, GREY_L, IRON, LASER, ORANGE, RUST, RUST_LT, SOOT, TEAR, bar, blot, digits, disc, face, flip, foil, loft, oval, rod, rust, slab, solid, turned, type Ring, type V } from './v-tiger';
 export const budget = 8500;
@@ -105,7 +106,7 @@ function birdHull(r: R, pane: Geo): Geo {
 }
 
 function birdRotor(b: Geo): Geo {
-  const g = new Geo().mat(MAT.METAL, 0x5f6058).cyl(0, 0, 0, 0.17, 0.17, 0.1, 'y', 10).cyl(0, 0.09, 0, 0.1, 0.05, 0.1, 'y', 10).cyl(0, -0.16, 0, 0.055, 0.055, 0.26, 'y', 8).mat(MAT.METAL, 0x44453f).cyl(0, -0.2, 0, 0.18, 0.18, 0.04, 'y', 10);
+  const g = new Geo().mat(MAT.METAL, 0x5f6058).cyl(0, 0, 0, 0.17, 0.17, 0.1, 'y', 10).cyl(0, 0.09, 0, 0.1, 0.05, 0.1, 'y', 10).cyl(0, -0.16, 0, 0.055, 0.055, 0.26, 'y', 8);
   for (let i = 0; i < 6; i++) {
     g.push(0, 0, 0, 0, (i / 6) * PI * 2 + 0.26).mat(MAT.METAL, 0x55564f).box(0, 0, 0.32, 0.11, 0.05, 0.42);
     b.push(0, 0, 0, 0, (i / 6) * PI * 2 + 0.26).mat(MAT.RUBBER, 0x33342f); loft(b, [foil(0.5, 0.06, -0.12, 0, 0.04), foil(4.05, 0.06, -0.13, -0.1, 0.03)], false, false); b.mat(MAT.RUBBER, 0xa88a3a); loft(b, [foil(4.05, 0.06, -0.13, -0.1, 0.031), foil(4.28, 0.05, -0.13, -0.108, 0.02)]); b.pop(); g.pop();
@@ -122,7 +123,7 @@ function littlebird(r: R): Model {
   return {
     parts: [
       { name: 'hull', geo: birdHull(r, glass) }, { name: 'glass', geo: glass, parent: 'hull' },
-      { name: 'rotor', geo: hub, pivot: [0, HEAD_Y, MAST_Z], parent: 'hull' },
+      { name: 'rotor', geo: hub, pivot: [0, HEAD_Y, MAST_Z], parent: 'hull' }, { name: 'swash', geo: swashplate(0.18, 0.2), pivot: [0, HEAD_Y - 0.2, MAST_Z], parent: 'hull' },
       { name: 'blades', geo: blades, parent: 'rotor' },
       { name: 'tailrotor', geo: birdTailRotor(), pivot: [0.24, 2.12, -5.35], parent: 'hull' },
     ],

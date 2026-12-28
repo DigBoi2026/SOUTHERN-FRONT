@@ -7,9 +7,9 @@
 import * as THREE from 'three';
 import { Geo, MAT, type Model } from '../render/kit';
 import { Rng } from '../sim/core';
-import { models as STANDING } from './soldiers';
+import { ARM_TRIS, models as STANDING } from './soldiers';
 
-export const budget = 1200;
+export const budget = 3200;
 
 type V = [number, number, number];
 type Kind = 'rifle' | 'at' | 'at_b' | 'manpad' | 'engineer' | 'recon' | 'recon_b';
@@ -18,7 +18,7 @@ const { FABRIC, FLAT } = MAT;
 
 // the same numbers as the standing figure
 const HIP = 0.95, SHOULDER = 1.415, NECK = 1.49, SX = 0.185, LEAN = 0.028, HX = 0.088, THIGH = 0.452, SHIN = 0.428, UPPER = 0.285, FORE = 0.33, ANKLE = 0.075;
-const ARM_TRIS = 52;   // the arm is the last thing soldiers.ts adds to armR; everything before it is the weapon
+// the arm is the last thing soldiers.ts adds to armR; everything before it is the weapon
 const SKIN = [0xc58e6c, 0xd0a07e, 0xa9744f, 0x7a4e34, 0x5b3826];
 interface Look { camo: number[]; webDark: number; boot: number; dust: number; glove: number; }
 const AUS: Look = { camo: [0x83805c, 0x626a45, 0x9c9470, 0x6c573c], webDark: 0x514d36, boot: 0x6a4f35, dust: 0x86603f, glove: 0x4f4a38 };

@@ -103,36 +103,49 @@ function elbow(t: V, pole: V, l1 = 0.285, l2 = 0.33): V {
   const p = new THREE.Vector3(...pole).addScaledVector(dir, -new THREE.Vector3(...pole).dot(dir)).normalize(), e = dir.multiplyScalar(a).addScaledVector(p, h);
   return [e.x, e.y, e.z];
 }
-function arm(g: Geo, L: Look, hand: V, pole: V, seed: number, o: { skin: number; rolled?: boolean; gloves?: boolean; yaw?: number; pitch?: number }) {
-  const e = elbow(hand, pole), at = (k: number): V => [e[0] + (hand[0] - e[0]) * k, e[1] + (hand[1] - e[1]) * k, e[2] + (hand[2] - e[2]) * k];
-  const fore = o.rolled ? o.skin : L.camo, cloth = L.cloth ?? FABRIC;
-  loft(g, [
-    { c: [0, 0.052, -0.004], a: 0.03, b: 0.034, col: L.camo, mat: cloth }, { c: [e[0] * 0.12, -0.012, e[2] * 0.12], a: 0.068, b: 0.07, col: L.camo, mat: cloth },
-    { c: e, a: o.rolled ? 0.056 : 0.052, b: o.rolled ? 0.056 : 0.052, col: fore, mat: o.rolled ? FLAT : cloth }, { c: at(0.84), a: 0.034, b: 0.036 },
-  ], { seg: 6, seed, cap0: true });
-  // a closed fist
-  g.mat(o.gloves ? FABRIC : FLAT, o.gloves ? L.glove : o.skin);
-  bx(g, hand[0], hand[1], hand[2], 0.072, 0.092, 0.1, '', { tx: 0.8, tz: 0.85, ry: o.yaw ?? 0, rx: o.pitch ?? 0 });
+/** A gloved or bare hand closed round something: palm, four knuckled fingers, thumb. */
+function fist(g: Geo, h: V, ry: number, rx: number, col: number, mat: number) {
+  const dk = new THREE.Color(col).multiplyScalar(0.8).getHex(); g.push(h[0], h[1], h[2], rx, ry, 0); g.mat(mat, col); bx(g, 0, -0.01, -0.004, 0.056, 0.078, 0.088, '', { tx: 0.86, tz: 0.9 });
+  for (let i = 0; i < 4; i++) { g.mat(mat, i % 2 ? dk : col); bx(g, 0.002, 0.026 - i * 0.022, 0.04 - i * 0.003, 0.074 - i * 0.004, 0.019, 0.036, 'k', { tx: 0.94, tz: 0.85 }); }
+  g.mat(mat, dk); bx(g, -0.012, 0.044, 0.012, 0.026, 0.024, 0.062, 'b', { rx: -0.35, tx: 0.8 }); g.pop();
 }
+function arm(g: Geo, L: Look, hand: V, pole: V, seed: number, o: { skin: number; rolled?: boolean; gloves?: boolean; yaw?: number; pitch?: number }) {
+  const e = elbow(hand, pole), at = (k: number): V => [e[0] + (hand[0] - e[0]) * k, e[1] + (hand[1] - e[1]) * k, e[2] + (hand[2] - e[2]) * k], up = (k: number, y = 0): V => [e[0] * k, e[1] * k + y, e[2] * k];
+  const fore = o.rolled ? o.skin : L.camo, cloth = L.cloth ?? FABRIC, fm = o.rolled ? FLAT : cloth, cuff = L.camo.map(c => new THREE.Color(c).multiplyScalar(0.84).getHex());
+  // shoulder, upper arm with its folds above the elbow, a rolled or buttoned cuff, forearm that tapers to the wrist
+  loft(g, [
+    { c: [0, 0.058, -0.004], a: 0.028, b: 0.032, col: L.camo, mat: cloth }, { c: up(0.08, 0.018), a: 0.062, b: 0.066, col: L.camo, mat: cloth }, { c: up(0.24), a: 0.069, b: 0.07, col: L.camo, mat: cloth }, { c: up(0.52), a: 0.06, b: 0.062, col: L.camo, mat: cloth },
+    { c: up(0.74), a: 0.053, b: 0.054, col: cuff, mat: cloth }, { c: up(0.82), a: 0.061, b: 0.06, col: o.rolled ? cuff : L.camo, mat: cloth }, { c: up(0.97), a: o.rolled ? 0.059 : 0.055, b: o.rolled ? 0.058 : 0.055, col: fore, mat: fm },
+    { c: at(0.06), a: 0.046, b: 0.047, col: fore, mat: fm }, { c: at(0.27), a: 0.049, b: 0.05, col: fore, mat: fm }, { c: at(0.62), a: 0.039, b: 0.041, col: o.rolled ? fore : cuff, mat: fm }, { c: at(0.86), a: 0.031, b: 0.034 },
+  ], { seg: 8, seed, cap0: true });
+  fist(g, hand, o.yaw ?? 0, o.pitch ?? 0, o.gloves ? L.glove : o.skin, o.gloves ? FABRIC : FLAT);
+}
+/** Triangles arm() adds: soldier-poses.ts takes them off the end of armR to get at the weapon. */
+export const ARM_TRIS = (() => { const g = new Geo(); arm(g, AUS, [0.1, -0.09, 0.4], [-0.75, -1, -0.1], 1, { skin: SKIN[0], rolled: true, gloves: true }); return g.tris; })();
 
 /** Leg hanging from the hip, in three pieces. side: +1 left, -1 right. fwd plants the foot ahead or behind so nobody stands to attention. */
 function leg(L: Look, side: number, fwd: number, seed: number, pad: boolean): Limb {
   const s = side, mat = L.cloth ?? FABRIC, tint = L.camo.map(c => new THREE.Color(c).lerp(new THREE.Color(L.dust), 0.3).getHex());
   const kx = s * 0.025, kz = 0.045 + fwd * 0.6, ax = s * 0.055, az = fwd - 0.015, thigh = new Geo(), shin = new Geo().push(-kx, 0.45, -kz), foot = new Geo(), o = { seg: 6, seed, phase: Math.PI / 6 };
+  const dark = L.camo.map(c => new THREE.Color(c).multiplyScalar(0.8).getHex());
   loft(thigh, [
-    { c: [s * 0.0, 0.035, 0], a: 0.088, b: 0.1, col: L.camo, mat }, { c: [s * 0.012, -0.17, 0.012 + fwd * 0.2], a: 0.086, b: 0.094, col: L.camo, mat },
-    { c: [kx, -0.45, kz], a: 0.061, b: 0.066, col: L.camo, mat }, { c: [kx, -0.495, kz], a: 0.04, b: 0.044 },
-  ], { ...o, cap1: true });
+    { c: [0, 0.035, 0], a: 0.088, b: 0.1, col: L.camo, mat }, { c: [s * 0.006, -0.07, 0.004 + fwd * 0.08], a: 0.092, b: 0.104, col: L.camo, mat }, { c: [s * 0.013, -0.19, 0.012 + fwd * 0.22], a: 0.085, b: 0.095, col: L.camo, mat }, { c: [s * 0.019, -0.31, 0.028 + fwd * 0.4], a: 0.073, b: 0.08, col: dark, mat },
+    { c: [s * 0.022, -0.37, 0.036 + fwd * 0.49], a: 0.072, b: 0.076, col: L.camo, mat }, { c: [kx, -0.45, kz], a: 0.061, b: 0.066, col: L.camo, mat }, { c: [kx, -0.495, kz], a: 0.04, b: 0.044 },
+  ], { ...o, seg: 8, phase: Math.PI / 8, cap1: true });
+  // the pocket on the outside of the thigh, packed out, with its flap
+  thigh.mat(mat, L.camo[1]); bx(thigh, s * 0.092, -0.235, 0.014 + fwd * 0.28, 0.036, 0.15, 0.115, s > 0 ? 'r' : 'l', { tx: 0.8, tz: 0.92 }); thigh.mat(mat, dark[1]); bx(thigh, s * 0.096, -0.172, 0.014 + fwd * 0.26, 0.036, 0.038, 0.122, s > 0 ? 'r' : 'l');
   loft(shin, [
-    { c: [kx, -0.405, kz], a: 0.04, b: 0.044, col: L.camo, mat }, { c: [kx, -0.45, kz], a: 0.061, b: 0.066, col: L.camo, mat }, { c: [s * 0.037, -0.62, fwd * 0.75 - 0.012], a: 0.064, b: 0.07, col: tint, mat },
-    { c: [ax, -0.775, az], a: 0.052, b: 0.055, col: L.boot, mat }, { c: [ax, -0.875, az + 0.005], a: 0.047, b: 0.058 },
-  ], { ...o, cap0: true });
-  // boot: heel to toe, toes turned out a little, sole on the ground
-  foot.push(0, -0.075, 0, 0, s * 0.2, 0);
-  loft(foot, [{ c: [0, 0.03, -0.012], a: 0.044, b: 0.05, col: L.boot, mat }, { c: [0, 0.125, -0.008], a: 0.05, b: 0.055 }], { seg: 6, phase: Math.PI / 6 });
-  loft(foot, [{ c: [0, 0.052, -0.085], a: 0.043, b: 0.052, col: L.boot, mat }, { c: [0, 0.058, 0.03], a: 0.05, b: 0.058, col: new THREE.Color(L.boot).lerp(new THREE.Color(L.dust), 0.6).getHex(), mat }, { c: [0, 0.034, 0.185], a: 0.036, b: 0.034 }], { seg: 4, phase: Math.PI / 4, sq: 0.35, cap0: true, cap1: true });
+    { c: [kx, -0.405, kz], a: 0.04, b: 0.044, col: L.camo, mat }, { c: [kx, -0.45, kz], a: 0.061, b: 0.066, col: L.camo, mat }, { c: [s * 0.03, -0.52, fwd * 0.72 + 0.012], a: 0.057, b: 0.063, col: L.camo, mat }, { c: [s * 0.036, -0.62, fwd * 0.76 - 0.016], a: 0.064, b: 0.073, col: tint, mat }, { c: [s * 0.046, -0.7, fwd * 0.88 - 0.016], a: 0.062, b: 0.068, col: tint, mat }, { c: [s * 0.05, -0.745, fwd * 0.94 - 0.014], a: 0.065, b: 0.07, col: dark, mat },
+    { c: [s * 0.051, -0.762, fwd * 0.95 - 0.014], a: 0.051, b: 0.056, col: L.boot, mat }, { c: [ax, -0.875, az + 0.005], a: 0.046, b: 0.056 },
+  ], { ...o, seg: 8, phase: Math.PI / 8, cap0: true });
+  // boot: heel to toe, toes turned out a little, laced, with a sole that shows
+  const dusty = new THREE.Color(L.boot).lerp(new THREE.Color(L.dust), 0.6).getHex(), sole = new THREE.Color(L.boot).multiplyScalar(0.42).getHex(); foot.push(0, -0.075, 0, 0, s * 0.2, 0);
+  loft(foot, [{ c: [0, 0.03, -0.012], a: 0.046, b: 0.052, col: L.boot, mat }, { c: [0, 0.08, -0.012], a: 0.045, b: 0.051, col: L.boot, mat }, { c: [0, 0.13, -0.008], a: 0.05, b: 0.056 }], { seg: 8, phase: Math.PI / 8 });
+  loft(foot, [{ c: [0, 0.056, -0.088], a: 0.04, b: 0.044, col: L.boot, mat }, { c: [0, 0.064, -0.02], a: 0.047, b: 0.055, col: L.boot, mat }, { c: [0, 0.06, 0.05], a: 0.05, b: 0.05, col: dusty, mat }, { c: [0, 0.047, 0.13], a: 0.049, b: 0.036, col: dusty, mat }, { c: [0, 0.038, 0.185], a: 0.034, b: 0.024 }], { seg: 6, phase: Math.PI / 6, sq: 0.6, cap0: true, cap1: true });
+  foot.mat(FLAT, sole); bx(foot, 0, 0.012, 0.075, 0.098, 0.024, 0.2, '', { tz: 0.96 }); bx(foot, 0, 0.015, -0.068, 0.086, 0.03, 0.07, '');
+  foot.mat(FLAT, 0x3a3226); for (let i = 0; i < 3; i++) bx(foot, 0, 0.1 + i * 0.014 - i * i * 0.001, 0.058 - i * 0.017, 0.05, 0.007, 0.012, 'kb');
   foot.pop();
-  if (pad) { shin.mat(FABRIC, L.webDark); bx(shin, kx, -0.472, kz + 0.055, 0.1, 0.13, 0.055, 'k', { tx: 0.85, tz: 0.7 }); }
+  if (pad) { shin.mat(FABRIC, L.webDark); bx(shin, kx, -0.472, kz + 0.055, 0.1, 0.13, 0.055, 'k', { tx: 0.85, tz: 0.7 }); shin.mat(FLAT, 0x3b3a30); bx(shin, kx, -0.468, kz + 0.078, 0.07, 0.075, 0.03, 'k', { tx: 0.75, tz: 0.6 }); shin.mat(FABRIC, L.webDark); bx(shin, kx, -0.51, kz * 0.6 + 0.002, 0.128, 0.018, 0.138, 'tb'); }
   return { thigh, shin, foot, knee: [kx, -0.45, kz], ankle: [ax - kx, -0.425, az - kz] };
 }
 /** Geometry of one leg, with the knee relative to the hip and the ankle relative to the knee. */
@@ -147,11 +160,21 @@ const legParts = (l: ReturnType<typeof leg>, r: ReturnType<typeof leg>, hx: numb
 function torso(L: Look, k: Kind): Geo {
   const g = new Geo(), light = ghillie(k) || k === 'manpad_b';
   // shirt, belt and armour carrier are one continuous skin so the waist reads as a waist
+  const mid = light ? L.camo : L.web, crease = L.camo.map(c => new THREE.Color(c).multiplyScalar(0.82).getHex());
   loft(g, [
-    { c: [0, -0.1, 0], a: 0.105, b: 0.085, col: L.camo }, { c: [0, 0.03, 0], a: 0.165, b: 0.118, col: L.webDark }, { c: [0, 0.085, 0.002], a: 0.158, b: 0.115, col: L.camo },
-    { c: [0, 0.16, 0.012], a: 0.166, b: 0.12, col: light ? L.camo : L.web }, { c: [0, 0.375, 0.03], a: 0.186, b: 0.138, col: light ? L.camo : L.web },
-    { c: [0, 0.505, 0.018], a: 0.15, b: 0.092, col: L.camo }, { c: [0, 0.57, 0.034], a: 0.068, b: 0.07 },
-  ], { seg: 8, phase: Math.PI / 8, sq: 0.85, seed: 3 });
+    { c: [0, -0.1, 0], a: 0.105, b: 0.085, col: L.camo }, { c: [0, -0.04, 0], a: 0.15, b: 0.112, col: L.camo }, { c: [0, 0.03, 0], a: 0.165, b: 0.12, col: L.webDark }, { c: [0, 0.075, 0.002], a: 0.163, b: 0.118, col: crease }, { c: [0, 0.11, 0.004], a: 0.166, b: 0.122, col: L.camo },
+    { c: [0, 0.16, 0.012], a: 0.163, b: 0.119, col: mid }, { c: [0, 0.27, 0.022], a: 0.178, b: 0.131, col: mid }, { c: [0, 0.375, 0.03], a: 0.187, b: 0.138, col: mid }, { c: [0, 0.45, 0.026], a: 0.18, b: 0.12, col: L.camo },
+    { c: [0, 0.51, 0.018], a: 0.146, b: 0.09, col: L.camo }, { c: [0, 0.545, 0.026], a: 0.088, b: 0.076, col: crease }, { c: [0, 0.59, 0.034], a: 0.076, b: 0.076, col: crease }, { c: [0, 0.572, 0.034], a: 0.058, b: 0.06 },
+  ], { seg: 12, phase: Math.PI / 12, sq: 0.85, seed: 3 });
+  // straps over the shoulders, pouches round the belt, a water bottle, a grenade, a radio with its cable
+  g.mat(FABRIC, L.web); for (const q of [1, -1]) { bx(g, q * 0.105, 0.505, 0.02, 0.055, 0.03, 0.17, 'b', { rz: -q * 0.42 }); bx(g, q * 0.108, 0.435, 0.128, 0.05, 0.11, 0.024, 'kb', { rx: -0.42 }); }
+  g.mat(FABRIC, L.webDark); bx(g, 0.172, 0.02, 0.025, 0.05, 0.11, 0.09, 'r', { tx: 0.86 }); bx(g, -0.165, 0.045, 0.06, 0.05, 0.075, 0.07, 'l', { tx: 0.86 }); bx(g, 0.09, 0.0, -0.13, 0.11, 0.115, 0.06, 'f', { tz: 0.8 }); bx(g, 0, 0.045, 0.122, 0.05, 0.036, 0.016, 'k');
+  loft(g, [{ c: [-0.115, -0.045, -0.12], a: 0.04, b: 0.032, col: L.camo[1] }, { c: [-0.118, 0.055, -0.125], a: 0.044, b: 0.035, col: L.camo[1] }, { c: [-0.118, 0.07, -0.125], a: 0.02, b: 0.02, col: 0x23231f, mat: FLAT }, { c: [-0.118, 0.092, -0.125], a: 0.02, b: 0.02 }], { seg: 7, cap0: true, cap1: true });
+  if (!light) { loft(g, [{ c: [-0.142, 0.285, 0.12], a: 0.018, b: 0.018, col: 0x4c5236, mat: FLAT }, { c: [-0.142, 0.315, 0.122], a: 0.024, b: 0.024, col: 0x4c5236, mat: FLAT }, { c: [-0.142, 0.345, 0.122], a: 0.017, b: 0.017, col: 0x8a8676, mat: METAL }, { c: [-0.142, 0.366, 0.122], a: 0.01, b: 0.01 }], { seg: 6, cap1: true });
+    g.mat(FABRIC, L.webDark); bx(g, 0.142, 0.33, 0.112, 0.055, 0.11, 0.045, 'k'); g.mat(FLAT, 0x20211d); bx(g, 0.142, 0.4, 0.112, 0.042, 0.035, 0.034, 'kb'); rod(g, FLAT, 0x20211d, [0.155, 0.41, 0.105], [0.165, 0.56, 0.06], 0.006, 0.004);
+    for (const q of [1, -1]) { g.mat(FABRIC, L.web); bx(g, q * 0.178, 0.245, 0.02, 0.034, 0.17, 0.17, q > 0 ? 'r' : 'l', { tx: 0.8 }); } }
+  // name and flag tabs: a hint of colour at close quarters
+  g.mat(FLAT, 0x2e3a5e); bx(g, 0.05, 0.43, 0.151, 0.055, 0.03, 0.01, 'k', { rx: -0.35 });
   // front plate and magazine pouches: uneven, because somebody packed them
   g.mat(FABRIC, L.web); bx(g, 0, 0.35, 0.153, 0.25, 0.2, 0.06, 'kb', { tx: 0.74, tz: 0.7 });
   g.mat(FABRIC, L.webDark);
@@ -220,7 +243,10 @@ function head(L: Look, k: Kind, skin: number, r: Rand): Geo {
   const g = new Geo(), dark = new THREE.Color(skin).multiplyScalar(0.12).getHex(), shade = new THREE.Color(skin).multiplyScalar(0.72).getHex(), beard = k === 'engineer' || ghillie(k), hair = [0x2b211a, 0x4a3323, 0x6b4e33, 0x74432a][Math.floor(r() * 4)];
   // a few degrees of tilt onto the stock: he is looking at something
   g.push(0, 0, 0, 0.06, -0.05, tube(k) ? 0.07 : 0.05);
-  loft(g, [{ c: [0, -0.02, -0.02], a: 0.054, b: 0.056, col: shade, mat: FLAT }, { c: [0, 0.052, -0.012], a: 0.05, b: 0.054, col: shade, mat: FLAT }, { c: [0, 0.044, 0.03], a: 0.054, b: 0.075, col: beard ? hair : skin, mat: FLAT }, { c: [0, 0.1, 0.018], a: 0.076, b: 0.095, col: skin, mat: FLAT }, { c: [0, 0.215, 0.008], a: 0.078, b: 0.108 }], { seg: 6 });
+  const jaw = beard ? hair : new THREE.Color(skin).multiplyScalar(0.9).getHex(), lip = new THREE.Color(skin).lerp(new THREE.Color(0x7a3a30), 0.45).getHex(), brow = new THREE.Color(hair).multiplyScalar(0.8).getHex();
+  loft(g, [{ c: [0, -0.02, -0.02], a: 0.054, b: 0.056, col: shade, mat: FLAT }, { c: [0, 0.052, -0.012], a: 0.05, b: 0.054, col: shade, mat: FLAT }, { c: [0, 0.036, 0.034], a: 0.042, b: 0.062, col: jaw, mat: FLAT }, { c: [0, 0.056, 0.03], a: 0.058, b: 0.076, col: jaw, mat: FLAT }, { c: [0, 0.092, 0.02], a: 0.071, b: 0.089, col: beard ? hair : skin, mat: FLAT }, { c: [0, 0.112, 0.018], a: 0.0745, b: 0.0915, col: skin, mat: FLAT }, { c: [0, 0.145, 0.012], a: 0.078, b: 0.094, col: skin, mat: FLAT }, { c: [0, 0.172, 0.012], a: 0.08, b: 0.098, col: skin, mat: FLAT }, { c: [0, 0.215, 0.006], a: 0.078, b: 0.1 }], { seg: 10, phase: Math.PI / 10 });
+  g.mat(FLAT, lip); bx(g, 0, 0.081, 0.103, 0.036, 0.009, 0.012, 'k'); g.mat(FLAT, brow); for (const q of [1, -1]) bx(g, q * 0.031, 0.1755, 0.102, 0.034, 0.008, 0.014, 'k', { rz: -q * 0.12 });
+  for (const q of [1, -1]) { g.mat(FLAT, shade); bx(g, q * 0.081, 0.128, 0.0, 0.016, 0.05, 0.032, q > 0 ? 'r' : 'l', { tz: 1.2 }); g.mat(FLAT, skin); bx(g, q * 0.05, 0.118, 0.083, 0.03, 0.022, 0.026, 'k', { ry: q * 0.5, tx: 0.7, tz: 0.6 }); }
   g.mat(FLAT, skin).tri([-0.015, 0.118, 0.1], [0.015, 0.118, 0.1], [0, 0.122, 0.127]).tri([0.015, 0.118, 0.1], [0, 0.172, 0.096], [0, 0.122, 0.127]).tri([-0.015, 0.118, 0.1], [0, 0.122, 0.127], [0, 0.172, 0.096]);
   if (k === 'at') { g.mat(GLASS, 0x3d3a30); bx(g, 0, 0.158, 0.088, 0.142, 0.036, 0.036, 'k', { tz: 0.9 }); }  // ballistic glasses
   else { g.mat(FLAT, dark); for (const s of [1, -1]) g.quad([s * 0.031 - 0.014, 0.151, 0.1015], [s * 0.031 + 0.014, 0.151, 0.1015], [s * 0.031 + 0.014, 0.168, 0.1005], [s * 0.031 - 0.014, 0.168, 0.1005]); }
@@ -236,7 +262,10 @@ function head(L: Look, k: Kind, skin: number, r: Rand): Geo {
     loft(g, [{ c: [0, 0.185, -0.004], a: 0.08, b: 0.09, col: L.webDark }, { c: [0, 0.172, -0.004], a: 0.212, b: 0.222, col: L.helmet, tilt: 0.018 }, { c: [0, 0.205, -0.004], a: 0.128, b: 0.146, col: L.webDark, tilt: 0.01 }, { c: [0, 0.232, -0.004], a: 0.124, b: 0.142, col: L.helmet }, { c: [0, 0.3, -0.006], a: 0.082, b: 0.096 }], { seg: 8, seed: 4, cap1: true });
     g.mat(FABRIC, L.camo[2]); bx(g, 0, 0.022, -0.008, 0.17, 0.06, 0.16, 'b', { tx: 0.76, tz: 0.78 });  // sweat scarf
   } else {
-    loft(g, [{ c: [0, 0.2, 0.0], a: 0.075, b: 0.09, col: L.webDark, tilt: 0.022 }, { c: [0, 0.165, 0.0], a: 0.128, b: 0.148, col: L.helmet, tilt: 0.034 }, { c: [0, 0.235, -0.002], a: 0.126, b: 0.146, col: L.helmet, tilt: 0.004 }, { c: [0, 0.294, -0.005], a: 0.084, b: 0.1, col: L.helmet }, { c: [0, 0.313, -0.006], a: 0.03, b: 0.036 }], { seg: 8, seed: 4 + r() * 3, cap1: true });
+    loft(g, [{ c: [0, 0.2, 0.0], a: 0.075, b: 0.09, col: L.webDark, tilt: 0.022 }, { c: [0, 0.163, 0.0], a: 0.128, b: 0.148, col: L.webDark, tilt: 0.034 }, { c: [0, 0.174, 0.0], a: 0.131, b: 0.151, col: L.helmet, tilt: 0.032 }, { c: [0, 0.21, -0.001], a: 0.13, b: 0.15, col: L.helmet, tilt: 0.014 }, { c: [0, 0.245, -0.002], a: 0.121, b: 0.141, col: L.helmet, tilt: 0.004 }, { c: [0, 0.28, -0.004], a: 0.1, b: 0.118, col: L.helmet }, { c: [0, 0.304, -0.006], a: 0.066, b: 0.08, col: L.helmet }, { c: [0, 0.315, -0.006], a: 0.026, b: 0.032 }], { seg: 12, phase: Math.PI / 12, seed: 4 + r() * 3, cap1: true });
+    // rails, a battery box on the back, a strobe on top, and the strap down to the chin
+    g.mat(FLAT, 0x2f3029); for (const q of [1, -1]) { bx(g, q * 0.13, 0.196, 0.004, 0.012, 0.022, 0.12, q > 0 ? 'r' : 'l'); rod(g, FLAT, 0x34342b, [q * 0.092, 0.165, 0.045], [q * 0.046, 0.036, 0.082], 0.006, 0.006); rod(g, FLAT, 0x34342b, [q * 0.095, 0.16, -0.04], [q * 0.07, 0.075, 0.035], 0.006, 0.006); }
+    g.mat(FABRIC, L.webDark); bx(g, 0, 0.212, -0.152, 0.075, 0.05, 0.034, 'f', { tx: 0.85 }); g.mat(FLAT, 0x3b3c34); bx(g, 0.03, 0.312, -0.03, 0.026, 0.016, 0.04, 'b'); g.mat(FABRIC, L.web); bx(g, 0, 0.236, 0.139, 0.052, 0.018, 0.02, 'k', { rx: -0.3 });
     g.mat(FLAT, 0x2c2c27); bx(g, 0.108, 0.125, 0.0, 0.05, 0.085, 0.07, 'r', { tz: 0.75 }); bx(g, -0.108, 0.125, 0.0, 0.05, 0.085, 0.07, 'l', { tz: 0.75 }); // headset
     if (k === 'engineer') { g.mat(GLASS, 0x38362c); bx(g, 0, 0.252, 0.128, 0.17, 0.05, 0.05, 'k', { tz: 0.6 }); } // goggles pushed up
     else if (k === 'rifle') { g.mat(METAL, 0x2c2c27); bx(g, 0, 0.255, 0.142, 0.045, 0.05, 0.04, 'k', { tz: 0.6 }); }
@@ -249,7 +278,10 @@ function ef88(g: Geo, L: Look): number {
   g.mat(METAL, L.gun).profile([[0, -0.115], [0, 0.012], [0.12, 0.034], [0.47, 0.034], [0.5, -0.03], [0.3, -0.05], [0.16, -0.075]], 0, 0.052);
   g.mat(METAL, L.gunDark); bx(g, 0, -0.145, 0.165, 0.032, 0.17, 0.075, 't', { rx: 0.16 }); bx(g, 0, -0.1, 0.285, 0.036, 0.11, 0.05, 't', { rx: 0.22 });
   bx(g, 0, 0.082, 0.25, 0.046, 0.062, 0.13, 'b', { tz: 0.8 }); bx(g, 0, 0.045, 0.3, 0.022, 0.022, 0.36, 'b');
-  rod(g, METAL, L.gunDark, [0, 0, 0.49], [0, 0, 0.76], 0.014, 0.014, 4); rod(g, METAL, L.gunDark, [0, 0, 0.74], [0, 0, 0.82], 0.022, 0.02, 4, true);
+  // sight glass, folding fore-grip, charging handle, and a sling that hangs
+  g.mat(GLASS, 0x6a3d2a); bx(g, 0, 0.084, 0.319, 0.034, 0.042, 0.006, 'k'); g.mat(METAL, L.gunDark); bx(g, 0, -0.085, 0.43, 0.026, 0.085, 0.032, 't', { rx: 0.1 }); bx(g, 0.032, 0.02, 0.36, 0.02, 0.014, 0.03, 'r'); bx(g, 0, 0.06, 0.45, 0.012, 0.022, 0.012, 'b');
+  rod(g, FABRIC, L.webDark, [0.028, -0.04, 0.03], [0.036, -0.17, 0.24], 0.007, 0.007); rod(g, FABRIC, L.webDark, [0.036, -0.17, 0.24], [0.026, -0.02, 0.46], 0.007, 0.007);
+  rod(g, METAL, L.gunDark, [0, 0, 0.49], [0, 0, 0.76], 0.014, 0.014, 5); rod(g, METAL, L.gunDark, [0, 0, 0.74], [0, 0, 0.82], 0.022, 0.02, 4, true);
   return 0.82;
 }
 function carbine(g: Geo, L: Look, pact: boolean): number {
@@ -376,7 +408,8 @@ function militia(r: Rand): Model {
   hull.mat(FLAT, 0x7f7a5a); bx(hull, 0.185, 0.0, -0.07, 0.08, 0.17, 0.19, '', { tz: 0.9 }); hull.mat(FLAT, 0x6a6548); bx(hull, 0.192, 0.055, -0.07, 0.082, 0.07, 0.195, 'b');
 
   hd.push(0, 0, 0, 0.06, -0.05, 0.05); const F = FLAT, beard = new THREE.Color(skin).lerp(new THREE.Color([0x5a4636, 0x3a2a1e, 0x6b4a2e][Math.floor(r() * 3)]), 0.32).getHex();
-  loft(hd, [{ c: [0, -0.02, -0.02], a: 0.054, b: 0.056, col: shade, mat: F }, { c: [0, 0.052, -0.012], a: 0.05, b: 0.054, col: shade, mat: F }, { c: [0, 0.04, 0.032], a: 0.056, b: 0.078, col: beard, mat: F }, { c: [0, 0.1, 0.018], a: 0.077, b: 0.096, col: skin, mat: F }, { c: [0, 0.205, 0.004], a: 0.076, b: 0.096 }], { seg: 6 });
+  loft(hd, [{ c: [0, -0.02, -0.02], a: 0.054, b: 0.056, col: shade, mat: F }, { c: [0, 0.052, -0.012], a: 0.05, b: 0.054, col: shade, mat: F }, { c: [0, 0.038, 0.034], a: 0.044, b: 0.066, col: beard, mat: F }, { c: [0, 0.06, 0.03], a: 0.06, b: 0.079, col: beard, mat: F }, { c: [0, 0.1, 0.018], a: 0.074, b: 0.091, col: skin, mat: F }, { c: [0, 0.15, 0.012], a: 0.079, b: 0.094, col: skin, mat: F }, { c: [0, 0.205, 0.004], a: 0.076, b: 0.096 }], { seg: 10, phase: Math.PI / 10 });
+  for (const q of [1, -1]) { hd.mat(F, shade); bx(hd, q * 0.081, 0.128, 0, 0.016, 0.052, 0.034, q > 0 ? 'r' : 'l', { tz: 1.2 }); hd.mat(F, 0x4a3324); bx(hd, q * 0.031, 0.1755, 0.1, 0.034, 0.009, 0.014, 'k', { rz: -q * 0.12 }); }
   hd.mat(F, skin).tri([-0.015, 0.118, 0.1], [0.015, 0.118, 0.1], [0, 0.122, 0.127]).tri([0.015, 0.118, 0.1], [0, 0.172, 0.096], [0, 0.122, 0.127]).tri([-0.015, 0.118, 0.1], [0, 0.122, 0.127], [0, 0.172, 0.096]);
   hd.mat(F, 0x201812); for (const s of [1, -1]) hd.quad([s * 0.031 - 0.014, 0.151, 0.1015], [s * 0.031 + 0.014, 0.151, 0.1015], [s * 0.031 + 0.014, 0.168, 0.1005], [s * 0.031 - 0.014, 0.168, 0.1005]);
   // brim: both sides skinned; on the left (+X) it folds up against the crown

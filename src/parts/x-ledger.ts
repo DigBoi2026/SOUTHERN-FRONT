@@ -9,7 +9,7 @@ import { CELL, dist } from '../sim/core';
 interface St { /** houses that came down before the end, and the seconds of the first and last (-1 for none) */ fell: number; first: number; last: number; /** when the first substation came down */ sub: number; /** when the power went off (-1 while it is on), and how long earlier cuts lasted */ off: number; dark: number; /** trees that fire took */ burnt: number }
 
 /** The places people would ask after by name, most missed first. */
-const NAMED: [BuildingKind, string, string][] = [['school', 'school', 'schools'], ['church', 'church', 'churches'], ['hall', 'town hall', 'halls'], ['pavilion', 'cricket pavilion', 'pavilions'], ['station', 'railway station', 'railway stations'], ['pub', 'hotel', 'hotels'], ['servo', 'service station', 'service stations'], ['silo', 'grain silos', 'sets of grain silos'], ['tank', 'water tank', 'water tanks']];
+const NAMED: [BuildingKind, string, string][] = [['school', 'school', 'schools'], ['church', 'church', 'churches'], ['hall', 'town hall', 'halls'], ['pavilion', 'cricket pavilion', 'pavilions'], ['station', 'railway station', 'railway stations'], ['pub', 'hotel', 'hotels'], ['brewery', 'brewery', 'breweries'], ['chippy', 'fish and chip shop', 'fish and chip shops'], ['servo', 'service station', 'service stations'], ['silo', 'grain silos', 'sets of grain silos'], ['tank', 'water tank', 'water tanks']];
 const WORK: [BuildingKind, string, string][] = [['shop', 'shop', 'shops'], ['shed', 'industrial shed', 'industrial sheds'], ['barn', 'farm shed', 'farm sheds'], ['office', 'office block', 'office blocks']];
 const SCRUB = 4, WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 

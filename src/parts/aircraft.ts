@@ -336,6 +336,21 @@ function f35(): Model {
   return { parts: [{ name: 'hull', geo: g }], muzzles: [{ part: 'hull', at: [1.2, 0.75, 2.1] }], exhaust: [0, 0, -7.2] };
 }
 
+/** MQ-28 Ghost Bat: no cockpit, a chined body like a flattened dart, intakes tucked under the wing roots, swept wings and two canted tails. */
+function ghostBat(): Model {
+  const g = new Geo(), A = 0x868e94, B = 0xa3abb0, E = 0x596168;
+  const S = (z: number, w: number, top: number, ch: number, bot: number): V[] => half(z, [[0, top], [w * 0.42, top - (top - ch) * 0.16], [w * 0.8, top - (top - ch) * 0.6], [w, ch], [w * 0.82, ch - (ch - bot) * 0.6], [w * 0.45, bot + (ch - bot) * 0.05], [0, bot]]);
+  loft(g, [S(5.9, 0.04, 0.02, -0.02, -0.06), S(5.4, 0.3, 0.14, -0.02, -0.18), S(4.3, 0.62, 0.34, 0, -0.36), S(2.9, 0.86, 0.52, 0.03, -0.5), S(1.2, 1.02, 0.66, 0.06, -0.58), S(-0.8, 1.04, 0.7, 0.06, -0.58), S(-2.8, 0.9, 0.62, 0.05, -0.48), S(-4.4, 0.62, 0.48, 0.04, -0.34), S(-5.2, 0.46, 0.4, 0.03, -0.28)], { cap0: true, cap1: true, crease: 0.82, skin: (i, _j, c) => [MAT.FLAT, i < 1 ? E : c[1] < -0.05 ? B : A] });
+  g.mirror(() => { const I = (z: number, x0: number, x1: number, y0: number, y1: number, k = 0): V[] => [[x0, y1, z], [x1 - 0.2, y1, z - k], [x1, y1 - 0.22, z - k], [x1, y0 + 0.2, z - k * 0.8], [x1 - 0.2, y0, z - k * 0.6], [x0, y0, z]]; loft(g, [I(1.2, 0.7, 1.12, -0.36, 0.2), I(2.1, 0.68, 1.22, -0.46, 0.3, 0.4), I(2.1, 0.62, 1.3, -0.52, 0.36, 0.4), I(0.8, 0.55, 1.36, -0.54, 0.4), I(-2.4, 0.5, 1.14, -0.4, 0.34), I(-4.2, 0.4, 0.7, -0.2, 0.2)], { cap0: true, cap1: true, crease: 0.85, skin: (i, _j, c) => i === 0 ? [MAT.FLAT, 0x14161a] : i === 1 ? [MAT.FLAT, E] : [MAT.FLAT, c[1] < -0.2 ? B : A] }); });
+  const w = new Geo(); w.mirror(() => wing(w, [{ p: [0.9, 0.1, 1.3], c: 3.9, t: 0.3 }, { p: [1.4, 0.1, 0.8], c: 3.2, t: 0.26 }, { p: [3.9, 0.02, -1.7], c: 1.15, t: 0.07 }], (_i, j) => [MAT.FLAT, j === 0 || j === 7 ? E : j > 3 ? B : A])); g.add(w);
+  const wt = new Stencil(w, g, 'y', 1, 0.015), wb = new Stencil(w, g, 'y', -1, 0.015); g.mirror(() => { g.mat(MAT.FLAT, E); wt.line([1.5, -1.9], [3.7, -2.45], 0.04, 2); }); g.mat(MAT.FLAT, 0x24407c); wt.roundel(2.5, -0.9, 0.34); wb.roundel(-2.5, -0.9, 0.34);
+  g.mirror(() => { const N: V = [0.82, -0.57, 0]; wing(g, [{ p: [0.62, 0.3, -2.7], c: 2.3, t: 0.16, n: N }, { p: [2.05, 2.25, -4.5], c: 1.0, t: 0.06, n: N }], (_i, j) => [MAT.FLAT, j === 0 || j === 7 ? E : A]); });
+  g.mat(MAT.GLASS, 0x2a1c12).box(0, -0.4, 4.0, 0.3, 0.18, 0.5, { bevel: 0.06, taper: [1.2, 1.1] }).mat(MAT.FLAT, E).box(0, 0.7, 0.4, 0.05, 0.16, 0.6, { bevel: 0.02 });
+  for (const s of [-1, 1]) g.mat(MAT.FLAT, 0xd8d8d0).cyl(s * 1.9, -0.26, -0.5, 0.1, 0.1, 2.2, 'z', 8).cyl(s * 1.9, -0.26, 0.75, 0.1, 0.02, 0.3, 'z', 8).mat(MAT.FLAT, E).box(s * 1.9, -0.09, -0.5, 0.07, 0.2, 1.0);
+  nozzle(g, 0, 0.05, -5.1, 0.42, 0.7); navLights(g, 3.88, 0.03, -2.0, 0.08);
+  return { parts: [{ name: 'hull', geo: g }], muzzles: [{ part: 'hull', at: [1.9, -0.26, 0.9] }], exhaust: [0, 0.05, -5.9] };
+}
+
 /** A-10: straight wing, twin fans on the back, two fins, and a gun with an aeroplane round it. */
 function a10(): Model {
   const g = new Geo(), A = 0x5f676b, B = 0x7d868a, E = 0x474e52;
@@ -626,7 +641,7 @@ function missile(): Model {
 }
 
 export const models: Record<string, (r: () => number) => Model> = {
-  shrike, c17, transport_e: transportE, f35, a10, jet_e: jetE, bomber, drone,
+  shrike, c17, transport_e: transportE, ghostbat: ghostBat, f35, a10, jet_e: jetE, bomber, drone,
   canopy: () => parachute(9, 9, 24, 0x9a9d7c, 0x8b8f6d, 0xd8d5c4, 0xc9c6ac, 0.026),
   canopy_troop: () => parachute(5, 5, 20, 0x7f8762, 0x727a56, 0xcfccba, 0xb9b89c, 0.016),
   pallet, crate, bomb, rocket, shell, missile,

@@ -250,7 +250,7 @@ export function menuHTML(o: { hasReplay: boolean; campaignDone: number }): strin
 <header><h1 class="sh-mast">Southern<br>Front</h1><p class="sh-stand">Australia, 2035. The war is in the next suburb, and you have a handful of units to stop it.</p></header>
 <nav aria-label="Main menu"><div class="sh-features">
 ${feat('campaign', 'Campaign', done ? `${plural(done, 'mission')} done. Pick up where you left off.` : 'The people inside it, one mission at a time.')}
-${feat('play', 'Skirmish', 'Up to four commanders a side. Five points across two kilometres.')}
+${feat('play', 'Skirmish', 'Up to four commanders a side. Four points across two kilometres.')}
 </div><div class="sh-items">
 ${item('sandbox', 'Sandbox', 'Everything unlocked')}${item('spectate', 'Spectate', 'Watch the AI fight it out')}
 ${item('replay', 'Last replay', o.hasReplay ? 'See it from their side' : 'Play a match first', !o.hasReplay)}${item('howto', 'How to play', 'Controls on one page')}
@@ -264,7 +264,7 @@ export function setupHTML(s: Setup, maps: MapCard[]): string {
   const title = { skirmish: 'Skirmish', sandbox: 'Sandbox', spectate: 'Spectate' }[s.mode];
   const go = { skirmish: 'Start match', sandbox: 'Open sandbox', spectate: 'Watch match' }[s.mode];
   const sum = s.mode === 'sandbox' ? 'Unlimited points and no clock. Break what you like.'
-    : s.mode === 'spectate' ? 'Four AI commanders a side, 25 minutes at most.' : 'You and three AI allies against four. Five points, 25 minutes at most. You can change role mid-match.';
+    : s.mode === 'spectate' ? 'Four AI commanders a side, 25 minutes at most.' : 'You and three AI allies against four. Four points, 25 minutes at most. You can change role mid-match.';
   return page('setup', `<div class="sh-sheet">
 <header class="sh-head"><h1>${title}</h1>${btn('sh-back', 'back', 'Main menu')}</header>
 <div class="sh-body">${maps.length === 1 ? `<div class="sh-one"><img src="${esc(maps[0].thumb)}" alt="Map of ${esc(maps[0].name)}"><div><h2>${esc(maps[0].name)}</h2><i>${esc(maps[0].place)}. ${esc(TIME[maps[0].time] ?? maps[0].time)}.</i><p>${esc(maps[0].blurb)}</p></div></div>` : `<div class="sh-grounds" role="group" aria-label="Map">
@@ -309,14 +309,14 @@ ${body}
 
 // ---------------------------------------------------------------- settings
 export function settingsHTML(s: Settings): string {
-  type NumKey = 'master' | 'music' | 'sfx' | 'voice' | 'camSpeed' | 'shake'; type BoolKey = 'edgeScroll' | 'invertY' | 'subtitles' | 'colourblind' | 'details' | 'nukes';
+  type NumKey = 'master' | 'music' | 'sfx' | 'voice' | 'camSpeed' | 'shake'; type BoolKey = 'edgeScroll' | 'invertY' | 'subtitles' | 'colourblind' | 'details' | 'nukes' | 'gore';
   const slide = (k: NumKey, label: string, lo = 'Off', hi = 'Full', min = 0, max = 1) => `<div class="sh-row"><label for="sh-${k}">${label}</label><div class="sh-slide"><span>${lo}</span><input id="sh-${k}" type="range" data-set="${k}" min="${min}" max="${max}" step="0.05" value="${s[k]}"><span>${hi}</span></div></div>`;
   const flip = (k: BoolKey, label: string, note: string) => `<label class="sh-row"><span>${label}<small>${note}</small></span><input type="checkbox" role="switch" data-set="${k}"${s[k] ?? true ? ' checked' : ''}></label>`;
   const group = (name: string, inner: string) => `<fieldset class="sh-group"><legend>${name}</legend>${inner}</fieldset>`;
   const q = (['low', 'medium', 'high', 'ultra'] as const).map(v => `<label><input type="radio" name="sh-quality" data-set="quality" value="${v}"${s.quality === v ? ' checked' : ''}><span>${v[0].toUpperCase() + v.slice(1)}</span></label>`).join('');
   return page('settings', `<div class="sh-sheet"><header class="sh-head"><h1>Settings</h1>${btn('sh-back', 'back', 'Back')}</header><div class="sh-body">
-${group('Picture', `<div class="sh-row"><span id="sh-ql">Quality<small>Drops by itself if frames run short</small></span><div class="sh-radios" role="radiogroup" aria-labelledby="sh-ql">${q}</div></div>${slide('shake', 'Camera shake')}${flip('colourblind', 'Colourblind-safe teams', 'Swaps the green and orange for a clearer pair')}${flip('details', 'Battlefield details', 'Digging in, drifting smoke, thrown tracks and the rest. Takes effect next battle')}`)}
-${group('Battle', flip('nukes', 'Tactical nuclear strikes', 'Off removes them from every battle, for both sides. Takes effect next battle'))}
+${group('Picture', `<div class="sh-row"><span id="sh-ql">Quality<small>Drops by itself if frames run short</small></span><div class="sh-radios" role="radiogroup" aria-labelledby="sh-ql">${q}</div></div>${slide('shake', 'Camera shake')}${flip('colourblind', 'Colourblind-safe teams', 'Swaps the green and orange for a clearer pair')}${flip('gore', 'Blood and gore', 'Off: men simply fall')}${flip('details', 'Battlefield details', 'Digging in, drifting smoke, thrown tracks and the rest. Takes effect next battle')}`)}
+${group('Battle', flip('nukes', 'Last weapons', 'The Ghost Bat wing and the blackout pulse. Off removes them from every battle, for both sides. Takes effect next battle'))}
 ${group('Sound', slide('master', 'Everything') + slide('music', 'Music') + slide('sfx', 'Battle') + slide('voice', 'Radio voices') + flip('subtitles', 'Subtitles', 'Shows radio calls as text'))}
 ${group('Camera', slide('camSpeed', 'Move speed', 'Slow', 'Fast', 0.4, 2) + flip('edgeScroll', 'Scroll at screen edges', 'Push the pointer against the edge to move') + flip('invertY', 'Invert vertical look', 'Flips up and down when you turn the camera'))}
 </div><footer class="sh-foot">${primary('back', 'Done')}<p>Changes apply straight away and are saved.</p></footer></div>`, 'Settings');

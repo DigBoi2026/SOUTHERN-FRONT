@@ -9,7 +9,7 @@ export const PACT: Record<string, Twist> = {
   at: { range: 1.12, hp: 1.15, desc: 'Two armoured hunters with a rail lance. It arrives at once and reaches further than a Javelin, but only in a straight line: it cannot climb over a hill.' },
   recon: { squad: 1, dmg: 1.1, desc: 'A lone marksman with a long railgun. The slug arrives before the sound. Hard to spot, easy to kill.' },
   boxer: { sight: EDGE, range: 1.15, hp: 0.86, cost: 0.95, desc: 'Its rail repeater outranges a Boxer. Sees further too. Folds quickly.' },
-  apache: { speed: EDGE, range: 1.15, hp: 0.75, cost: 0.94, desc: 'A tilt-jet gunship: plasma for armour, a cutting beam for the rest. Faster than an Apache, easier to bring down.' },
+  apache: { speed: EDGE, range: 1.15, hp: 0.75, cost: 0.94, desc: 'A jump jet with four pods of guided missiles: they go in fours and take armour apart. A cutting beam for the rest. Faster than an Apache, easier to bring down.' },
   tiger: { speed: 1.2, range: 1.1, hp: 0.85, cost: 1, desc: 'A lean tilt-fan fighter that clears the sky, then turns its plasma on soft targets.' },
   littlebird: { speed: 0.8, hp: 1.4, dmg: 1.15, cost: 1.3, heavy: 'Twin plasma guns', desc: 'No pilot. It drifts in on two big fans, finds you with a red eye and burns you out.' },
   militia: { squad: 2, desc: 'Conscripts with one-shot railguns. Dirt cheap, two for one place. One hard volley, then a long recharge.' },
@@ -31,13 +31,15 @@ const GROUND: Record<Weapon['kind'], Look> = { bullet: ['rail', 'Needle railgun'
 const GATLING = new Set(['abrams', 'm1a1', 'bushmaster', 'uteaa']), SPIN: Look = ['laser', 'Gatling laser', 0, 'gatling'];
 /** Aircraft hold one beam on the target, or throw burning gas that has to get there. */
 const AIR: Record<Weapon['kind'], Look> = { bullet: ['laser', 'Cutting beam', 0, 'beam'], auto: ['laser', 'Cutting beam', 0, 'beam'], shell: ['laser', 'Plasma caster', 150, 'plasma'], missile: ['laser', 'Plasma caster', 150, 'plasma'], sam: ['laser', 'Sky beam', 2400, 'beam'] }, GAS: Look = ['laser', 'Plasma gun', 0, 'plasma'], GASSY = new Set(['tiger', 'littlebird']);
+/** The jump jet's pods. By the rules it is the plasma shot it had before: one hit, the same speed, no lobbing over hills. */
+const PODS: Look = ['laser', 'Missile pods', 150, 'ripple'];
 /** Seconds a tank's railgun takes to charge. It charges while it reloads, so only the first shot of a fight waits. */
 export const CHARGE = 1.1;
 export function energy(w: Weapon, d: UnitDef, kit = false): Weapon {
   const gun = w.kind === 'bullet' || w.kind === 'auto', air = d.cls === 'air';
   if (d.cls === 'inf' && !d.beast) { const [look, name, speed, fx] = SQUAD[w.kind]; return { ...w, look, name: d.crew ? 'Rail pistols' : name, speed, fx }; }
   if (!air && d.cls !== 'light' && d.cls !== 'heavy') { const [look, name, speed] = LOOK[w.kind]; return { ...w, look, name, speed }; }
-  const [look, name, speed, fx] = air ? (gun && GASSY.has(d.id) ? GAS : AIR[w.kind]) : gun && (kit ? w.kind === 'bullet' : GATLING.has(d.id)) ? SPIN : GROUND[w.kind];
+  const [look, name, speed, fx] = air ? (w.kind === 'missile' && d.id === 'apache' && !kit ? PODS : gun && GASSY.has(d.id) ? GAS : AIR[w.kind]) : gun && (kit ? w.kind === 'bullet' : GATLING.has(d.id)) ? SPIN : GROUND[w.kind];
   return { ...w, look, name, speed, fx, ...(fx === 'tank' ? { charge: CHARGE } : {}) };
 }
 function pact(d: UnitDef): UnitDef {

@@ -14,7 +14,7 @@ const HATCH: Record<string, [part: string, x: number, z: number, r: number, lift
 };
 /** Guns the models already carry at those hatches, taken off so that there is only one: x0, x1, y0, y1, z0, z1. */
 const STRIP: Record<string, number[][]> = { abrams: [[0.45, 0.75, 0.84, 1.3, -0.35, 1.2, 2], [0.65, 0.84, 1, 1.2, -0.12, 0.15]], as10: [[0.2, 1.3, 3.335, 4, 0.36, 2.4]] }; STRIP.m1a1 = STRIP.abrams;
-const POD: Record<string, [x: number, y: number, z: number, wing: number]> = { apache: [2.85, 1.25, 1.2, 0.5], apache_e: [2.45, 1.3, -0.9, 0.5], blackhawk: [2.5, 1.3, 0.6, 1.5], blackhawk_e: [3.2, 2.1, 1, 1.6], tiger: [2.5, 1.49, 0.3, 0.3], tiger_e: [2.9, 1.64, -0.25, 0.3], littlebird: [1.85, 0.54, 0.18, 0.4], littlebird_e: [1.0, 1.21, -0.6, 0.3] };
+const POD: Record<string, [x: number, y: number, z: number, wing: number]> = { apache: [2.85, 1.25, 1.2, 0.5], apache_e: [3.57, 1.7, -0.5, 0.4], blackhawk: [2.5, 1.3, 0.6, 1.5], blackhawk_e: [3.2, 2.1, 1, 1.6], tiger: [2.5, 1.49, 0.3, 0.3], tiger_e: [2.9, 1.64, -0.25, 0.3], littlebird: [1.85, 0.54, 0.18, 0.4], littlebird_e: [1.0, 1.21, -0.6, 0.3] };
 /** Highest surface of a part over a point. */
 function top(g: Geo, x: number, z: number): number {
   let hi = -Infinity; const p = g.pos; for (let i = 0; i < p.length; i += 9) { const ax = p[i], az = p[i + 2], bx = p[i + 3], bz = p[i + 5], cx = p[i + 6], cz = p[i + 8], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 0.02) continue; const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue; hi = Math.max(hi, u * p[i + 1] + v * p[i + 4] + (1 - u - v) * p[i + 7]); } return hi;

@@ -20,7 +20,7 @@ const SOAK_UP = 1 / 150, SOAK_DOWN = 1 / 420, FILL_UP = 1 / 60, FILL_DOWN = 1 / 
 /** Eave height in metres of each building, and whether the roof is iron. Office blocks and tanks keep their water to themselves. */
 const ROOF: Partial<Record<BuildingKind, { eave: number; tin: boolean }>> = {
   shed: { eave: 6.1, tin: true }, barn: { eave: 3.1, tin: true }, pavilion: { eave: 2.8, tin: true }, school: { eave: 3.3, tin: true }, shop: { eave: 3.9, tin: true }, servo: { eave: 3.7, tin: true },
-  station: { eave: 3.2, tin: true }, pub: { eave: 6.9, tin: true }, hall: { eave: 9, tin: true }, house: { eave: 2.7, tin: false }, house2: { eave: 5.8, tin: false },
+  station: { eave: 3.2, tin: true }, brewery: { eave: 7.6, tin: true }, chippy: { eave: 4.1, tin: false }, pub: { eave: 6.9, tin: true }, hall: { eave: 9, tin: true }, house: { eave: 2.7, tin: false }, house2: { eave: 5.8, tin: false },
 };
 
 // ---------------------------------------------------------------- where the water lies

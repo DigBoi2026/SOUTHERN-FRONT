@@ -4,6 +4,7 @@
  * People are pictograms with a helmet. Parachute = arrives by air, dots = where the rounds land, pin = a team ping.
  * Every icon wraps itself in currentColor and uses no ids, so any number can sit on one page.
  */
+import { VEHICLES } from './v-icons';
 type Pt = readonly [number, number];
 const n = (v: number) => String(Math.round(v * 100) / 100);
 const icon = (...parts: string[]) => `<g fill="currentColor">${parts.join('')}</g>`;
@@ -150,6 +151,7 @@ const JET = mirror([[0, -15], [1.8, -10], [2.4, -5], [11, 3], [11, 6], [3, 5.4],
 
 const BOMBER = mirror([[0, -8.6], [1.7, -6.4], [1.9, -3], [15.4, 2.6], [15.4, 5.2], [1.9, 2], [1.6, 4.8], [5.4, 6.6], [5.4, 8.6], [0, 7.6]]);
 
+const BAT = mirror([[0, -12], [1.7, -7], [2.4, -2], [11.6, 6], [11.6, 8.6], [2.6, 6.6], [6.4, 12.4], [4.6, 12.8], [1.4, 9.8]]);
 const UAV = mirror([[0, -13], [1.6, -11], [1.8, -4], [14.6, -2.6], [14.6, 0], [1.8, 2], [1.4, 7.6], [6, 11.6], [6, 13.8], [0, 11]]);
 
 const supports: Record<string, string> = {
@@ -165,6 +167,7 @@ const supports: Record<string, string> = {
   s_lance: icon(f('M13.4 1H18.6L20 23H12Z'), l('M1.6 25H9.4M22.6 25H30.4', 2.6), f(burst(16, 25.4, 5.6, 8)), l('M6 29.6H26', 2)),
   s_heavyarty: icon(f(at(SHELL, 6, 9.6, 0.86, 180) + at(SHELL, 16, 12, 0.98, 180) + at(SHELL, 26, 9.6, 0.86, 180)), f('M1.4 30L3 25L1.6 21.4L6.6 23.4L9 20.8L11.4 25L16 23.4L20.6 25L23 20.8L25.4 23.4L30.4 21.4L29 25L30.6 30Z')),
   s_rockets: icon(f(at(ROCKET, 6.4, 10, 0.82) + at(ROCKET, 16, 10, 0.92) + at(ROCKET, 25.6, 10, 0.82)), f(`M2 21.4H30V30H2Z${o(7, 25.7, 2)}${o(16, 25.7, 2)}${o(25, 25.7, 2)}`)),
+  s_ghostbat: icon(f(at(BAT, 16, 9, 0.8) + at(BAT, 7.4, 21.4, 0.62) + at(BAT, 24.6, 21.4, 0.62))),
   s_gunrun: icon(l('M16 2V15M5 9.4H27M12 14.6H20', 3.2), l('M11.6 5V9M20.4 5V9', 3), l('M16 18V20.4M16 22.4V24.8M16 26.8V29.2', 2.6), l('M4 30H28', 2.2)),
   s_ion: icon(l('M7 1V16M16 1V21M25 1V14', 3), f(burst(7, 21, 5, 8) + burst(16, 26, 5.6, 8) + burst(25, 19, 5, 8))),
   s_shrikerun: icon(f(at(UAV, 9.6, 8.4, 0.62) + at(UAV, 22.4, 11.4, 0.62)), l('M9.6 17V24M22.4 20V24', 2.2), f(burst(9.6, 27, 4.4, 7) + burst(22.4, 27, 4.4, 7))),
@@ -248,4 +251,4 @@ const interfaceIcons: Record<string, string> = {
   replay: icon(l('M8.2 9.2A10.8 10.8 0 1 1 5.4 18.4', 3.4), f('M3 2.6V14H14.4Z'), f('M13 11.4L21.6 16.6L13 21.8Z')),
 };
 
-export const ICONS: Record<string, string> = { ...units, ...abilities, ...missions, ...supports, ...orders, ...interfaceIcons };
+export const ICONS: Record<string, string> = { ...units, ...VEHICLES, ...abilities, ...missions, ...supports, ...orders, ...interfaceIcons };

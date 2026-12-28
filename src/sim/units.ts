@@ -3,8 +3,8 @@ import type { Role } from './core';
 export type ArmourClass = 'inf' | 'light' | 'heavy' | 'air' | 'struct';
 export type WeaponKind = 'bullet' | 'auto' | 'shell' | 'missile' | 'sam';
 
-/** tank: charged railgun. repeater, needle: smaller railguns. lance, sky: single long shots at vehicles and at aircraft. gatling: spinning laser. beam: one laser held on the target. plasma: bolts of burning gas. whip: a squad's handheld railguns. */
-export type PactFx = 'tank' | 'repeater' | 'needle' | 'lance' | 'sky' | 'gatling' | 'beam' | 'plasma' | 'whip';
+/** tank: charged railgun. repeater, needle: smaller railguns. lance, sky: single long shots at vehicles and at aircraft. gatling: spinning laser. beam: one laser held on the target. plasma: bolts of burning gas. whip: a squad's handheld railguns. ripple: one volley, drawn as four small guided missiles. */
+export type PactFx = 'tank' | 'repeater' | 'needle' | 'lance' | 'sky' | 'gatling' | 'beam' | 'plasma' | 'whip' | 'ripple';
 
 export interface Weapon {
   name: string; kind: WeaponKind; dmg: number; reload: number; range: number; minRange?: number;
@@ -123,7 +123,7 @@ export const UNITS: Record<string, UnitDef> = {
     weapons: [{ ...mg(5, 85, 0.3), name: 'Cab machine gun' }], abilities: ['dome', 'smoke'], roles: ['support'], drop: 'heavy', desc: 'Throws a shield dome over whoever is near it. Kill it first, get inside the dome, or shoot the dome until it bursts.' },
   hercules: { id: 'hercules', name: 'M88A2 Hercules', enemyName: 'Recovery Tractor', short: 'REC', cls: 'heavy', cost: 350, hp: 1300, speed: 12, turn: 1.3, radius: 4.4, sight: 80, armour: [0.7, 0.9, 1.2],
     weapons: [{ ...mg(4, 70, 0.2), name: '.50 cal' }], abilities: ['overdrive', 'smoke'], roles: ['support'], repair: 34, drop: 'heavy', desc: 'Repairs and recovers armour. Drives through fences and small buildings.' },
-  apache: { id: 'apache', name: 'AH-64E Apache', enemyName: 'Kestrel Gunship', short: 'APH', cls: 'air', cost: 700, hp: 775, speed: 27, turn: 1.9, radius: 5, sight: 135, armour: [1, 1, 1],
+  apache: { id: 'apache', name: 'AH-64E Apache', enemyName: 'Kestrel Jump Jet', short: 'APH', cls: 'air', cost: 700, hp: 775, speed: 27, turn: 1.9, radius: 5, sight: 135, armour: [1, 1, 1],
     weapons: [{ name: 'Hellfire', kind: 'missile', dmg: 225, reload: 6, range: 150, speed: 90, acc: 0.95, vs: { inf: 0.15, light: 1, heavy: 1, air: 0.3, struct: 0.5 }, mount: 'free' }, { name: '30 mm chain gun', kind: 'auto', dmg: 13, reload: 0.5, range: 110, speed: 0, acc: 0.75, vs: { inf: 0.9, light: 0.7, heavy: 0.1, air: 0.8, struct: 0.15 }, mount: 'free' }],
     abilities: ['rocketrun', 'flares'], roles: ['air'], drop: 'fly', desc: 'Hunts armour anywhere. Avoid air defence.' },
   blackhawk: { id: 'blackhawk', name: 'UH-60M Black Hawk', enemyName: 'Heron Transport', short: 'UH60', shelved: true, cls: 'air', cost: 350, hp: 520, speed: 31, turn: 2.1, radius: 5, sight: 120, armour: [1, 1, 1],
@@ -196,7 +196,7 @@ export const FIRE_MISSIONS: Record<MissionType, FireMission> = {
 export const STRIKE_DMG = 1.5;
 for (const m of Object.values(FIRE_MISSIONS)) if (m.dmg > 0) { m.cd *= 3; m.aim += 3; m.dmg *= STRIKE_DMG; }
 
-export type SupportId = 'lowpass' | 'cessna' | 'bushfire' | 'buster' | 'fuelair' | 'seastrike' | 'drone' | 'smoke' | 'supplies' | 'airborne' | 'repair' | 'arty' | 'gunships' | 'precision' | 'rod' | 'lance' | 'heavyarty' | 'rockets' | 'gunrun' | 'carpet' | 'ion' | 'shrikerun' | 'emp' | 'nuke';
+export type SupportId = 'lowpass' | 'cessna' | 'bushfire' | 'buster' | 'fuelair' | 'seastrike' | 'drone' | 'smoke' | 'supplies' | 'airborne' | 'repair' | 'arty' | 'gunships' | 'precision' | 'rod' | 'lance' | 'heavyarty' | 'rockets' | 'gunrun' | 'carpet' | 'ion' | 'shrikerun' | 'emp' | 'ghostbat' | 'nuke';
 export interface SupportDef { id: SupportId; name: string; cost: number; delay: number; radius: number; tier: 0 | 1 | 2 | 3; line?: boolean; /** metres of line it covers, 180 if not given */ len?: number; /** the one side that has it */ only?: 0 | 1; cd: number; desc: string; hostile: boolean; /** the Pact's own version of a job both sides do */ /** the figures below are final: no surcharge for being hostile */ set?: boolean; /** kept for the story missions, not on the menu */ shelved?: boolean; pact?: { name: string; desc: string; /** its price, when the job is a bigger one */ cost?: number }; }
 export const SUPPORT: Record<SupportId, SupportDef> = {
   drone:     { id: 'drone', name: 'Recon drone', cost: 3, delay: 4, radius: 95, tier: 0, cd: 15, hostile: false, desc: 'Watches a wide area for a minute. Unarmed.', pact: { name: 'Shrike drone', cost: 6, desc: 'Armed. Circles high for 45 seconds and shows you the area. It locks on to the dearest target for three seconds, then drops a rail dart. Smoke or a building breaks the lock.' } },
@@ -222,13 +222,14 @@ export const SUPPORT: Record<SupportId, SupportDef> = {
   shrikerun:     { id: 'shrikerun', name: 'Shrike run', cost: 9, delay: 3, radius: 9, tier: 1, only: 1, line: true, len: 140, cd: 15, hostile: true, desc: 'Drag a line. Six seconds later two Shrike drones burn 140 metres of it with a cutting beam. Lead what moves.' },
   carpet:    { id: 'carpet', shelved: true, name: 'Carpet strike', cost: 20, delay: 11, radius: 26, tier: 2, only: 0, line: true, len: 200, cd: 30, hostile: true, desc: 'Drag a line. Heavy bombs scattered along 200 metres of it.' },
   emp:       { id: 'emp', name: 'Blackout pulse', cost: 180, delay: 18, radius: 230, tier: 3, only: 1, cd: 180, hostile: true, set: true, desc: 'The last word. Enemy aircraft fall, enemy vehicles sit dead for half a minute, and nobody on their side can call support for 45 seconds. Paid from the shared team fund.' },
-  nuke:      { id: 'nuke', name: 'Tactical nuclear strike', cost: 180, delay: 22, radius: 120, tier: 3, only: 0, set: true, cd: 180, hostile: true, desc: 'Allied release required. Paid from the shared team fund.' },
+  ghostbat:  { id: 'ghostbat', name: 'Ghost Bat wing', cost: 180, delay: 10, radius: 170, tier: 3, only: 0, cd: 180, hostile: true, set: true, desc: 'The last word. Twelve uncrewed jets own the sky for 40 seconds and hunt the dearest enemies they can see, three missiles each. Kill the air defence first. Smoke, houses and trees hide what is under them. Paid from the shared team fund.' },
+  nuke:      { id: 'nuke', shelved: true, name: 'Tactical nuclear strike', cost: 180, delay: 22, radius: 120, tier: 3, only: 0, set: true, cd: 180, hostile: true, desc: 'Allied release required. Paid from the shared team fund.' },
 };
 for (const s of Object.values(SUPPORT)) if (s.hostile && !s.set) { s.cost = Math.round(s.cost * 1.6); s.cd *= 3; s.delay += 3; }
 /** Each side's answer to the other: [Australia, Pact]. */
 export const PAIRED: Record<'barrage' | 'point' | 'heavy' | 'run' | 'line', [SupportId, SupportId]> = { barrage: ['arty', 'ion'], point: ['precision', 'rod'], heavy: ['heavyarty', 'rockets'], run: ['gunrun', 'shrikerun'], line: ['carpet', 'lance'] };
-/** Each side's last weapon: Australia's bomb, the Pact's pulse. Both are paid for by the whole team and share one long wait. */
-export const FINAL: [SupportId, SupportId] = ['nuke', 'emp']; export const isFinal = (id: string) => id === 'nuke' || id === 'emp';
+/** Each side's last weapon: Australia's Ghost Bats, the Pact's pulse. The nuclear strike is only in the story now. Both are paid for by the whole team and share one long wait. */
+export const FINAL: [SupportId, SupportId] = ['ghostbat', 'emp']; export const isFinal = (id: string) => id === 'nuke' || id === 'emp' || id === 'ghostbat';
 /** A support as one side knows it. */
 export const supportAs = (id: SupportId, team: number): { name: string; desc: string } => (team === 1 && SUPPORT[id].pact) || SUPPORT[id];
 /** What one side pays for a support. */

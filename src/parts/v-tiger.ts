@@ -2,7 +2,7 @@
 // The Tiger is an old airframe kept flying: chalked paint, rust round the fasteners, soot down the boom. Wheels at y = 0.
 // The Harrier is the Meridian Pact's interceptor: an arrowhead with its two tilting fans tucked behind the barbs and a long laser for a point.
 import { Geo, MAT, type Model } from '../render/kit';
-import { airman, panel, stores } from '../render/airframe';
+import { airman, panel, stores, swashplate } from '../render/airframe';
 export const budget = 8500;
 
 export type V = [number, number, number];
@@ -247,7 +247,7 @@ function tigerGun(): Geo {
 
 /** Hub and grips stay; the blades are a part of their own so they can blur, and snap off. */
 function tigerRotor(b: Geo): Geo {
-  const g = new Geo().mat(MAT.METAL, 0x5f6058).cyl(0, 0, 0, 0.27, 0.27, 0.12, 'y', 12).cyl(0, 0.12, 0, 0.2, 0.1, 0.14, 'y', 12).cyl(0, -0.32, 0, 0.11, 0.14, 0.52, 'y', 10).mat(MAT.METAL, 0x44453f).cyl(0, -0.3, 0, 0.29, 0.29, 0.06, 'y', 12);
+  const g = new Geo().mat(MAT.METAL, 0x5f6058).cyl(0, 0, 0, 0.27, 0.27, 0.12, 'y', 12).cyl(0, 0.12, 0, 0.2, 0.1, 0.14, 'y', 12).cyl(0, -0.32, 0, 0.11, 0.14, 0.52, 'y', 10);
   for (let i = 0; i < 4; i++) {
     g.push(0, 0, 0, 0, Math.PI / 4 + (i * Math.PI) / 2);
     g.mat(MAT.METAL, 0x55564f).box(0, 0, 0.5, 0.24, 0.1, 0.62, { taper: [0.8, 1] }); g.mat(MAT.FLAT, 0x3a3c34).cyl(0, 0, 1.0, 0.1, 0.07, 0.5, 'z', 8);
@@ -277,7 +277,7 @@ function tiger(r: R): Model {
     parts: [
       { name: 'hull', geo: h },
       { name: 'gun', geo: tigerGun(), pivot: [0, 0.74, 4.55], parent: 'hull' },
-      { name: 'rotor', geo: hub, pivot: [0, HEAD_Y, MAST_Z], parent: 'hull' },
+      { name: 'rotor', geo: hub, pivot: [0, HEAD_Y, MAST_Z], parent: 'hull' }, { name: 'swash', geo: swashplate(0.29, 0.26), pivot: [0, HEAD_Y - 0.3, MAST_Z], parent: 'hull' },
       { name: 'blades', geo: blades, parent: 'rotor' },
       { name: 'glass', geo: glass, parent: 'hull' },
       { name: 'stores', geo: stores('tiger'), parent: 'hull' },

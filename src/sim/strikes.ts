@@ -3,7 +3,7 @@
 import { CELL, N, SIZE, cellOf, clamp, dist, idx, lerp, type Team } from './core';
 import { KINDS } from './maps';
 import { STRIKE_DMG, SUPPORT, type SupportId } from './units';
-import type { Shell, Strike, Unit, World } from './world';
+import type { Shell, Strike, Unit, World } from './world'; import { drop } from './ghostbat';
 
 /** The rounds these supports use. The renderer draws them itself and must not treat them as ordinary shells. */
 export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'cessna', 'sea', 'pass', 'napalm']);
@@ -93,6 +93,6 @@ function spread(w: World, c: number, o: { until: number; owner: number; team: Te
 export function pulse(w: World, s: Strike) {
   const T = s.team, R = s.r; w.zone('emp', s.x, s.z, R, 1.5, T, s.owner); let n = 0;
   for (const u of [...w.list]) { if (u.state === 'dead' || u.def.cls === 'inf' && !u.def.beast && !u.def.pact || dist(u.x, u.z, s.x, s.z) > R) continue; const foe = u.team !== T; if (u.def.cls === 'inf') { if (foe) { u.sup = 1; u.stun = w.time + 5; } continue; } if (foe) n++; if (foe && u.def.cls === 'air' && u.lift < 0.5 && !w.mission) { w.strikeHurt(u, 99999, s.owner, s.id, 'electromagnetic pulse'); continue; } if (foe) (s.hurtIds ??= []).includes(u.id) || (s.hurtIds!.push(u.id), s.hit++); u.emp = Math.max(u.emp, w.mission ? (foe ? 16 : 8) : foe ? PULSE.foe : PULSE.own); }
-  if (!w.mission) { for (const z of w.zones) if (z.kind === 'drone' && z.team !== T && dist(z.x, z.z, s.x, s.z) < R + z.r) z.t = Math.min(z.t, w.time + 0.2); for (const b of w.bees) if (b.team !== T && dist(b.x, b.z, s.x, s.z) < R) b.die = Math.min(b.die, w.time); for (const c of w.cmds) if (c.team !== T) for (const id of Object.keys(SUPPORT) as SupportId[]) c.supCd[id] = Math.max(c.supCd[id] ?? 0, PULSE.mute); if (w.powered) { w.powered = false; w.note({ t: 'power', on: false }); } w.moment('A pulse goes off high over the front. Everything electric stops.', 6); }
+  if (!w.mission) { for (const z of w.zones) if (z.kind === 'drone' && z.team !== T && dist(z.x, z.z, s.x, s.z) < R + z.r) z.t = Math.min(z.t, w.time + 0.2); for (const b of w.bees) if (b.team !== T && dist(b.x, b.z, s.x, s.z) < R) b.die = Math.min(b.die, w.time); drop(w, T, s.x, s.z, R); for (const c of w.cmds) if (c.team !== T) for (const id of Object.keys(SUPPORT) as SupportId[]) c.supCd[id] = Math.max(c.supCd[id] ?? 0, PULSE.mute); if (w.powered) { w.powered = false; w.note({ t: 'power', on: false }); } w.moment('A pulse goes off high over the front. Everything electric stops.', 6); }
   w.award(s.owner, n * 12, null, s.x, s.z, 'Pulse'); w.note({ t: 'boom', x: s.x, y: w.ground(s.x, s.z) + 40, z: s.z, size: 'air', r: 10 });
 }

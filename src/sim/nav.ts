@@ -15,7 +15,7 @@ export class Nav {
   private heap: number[] = []; private hf = new Float32Array(N * N);
   constructor(public map: MapData, public treeD: Float32Array) {
     this.held = new Uint8Array(map.buildings.length); map.buildings.forEach((b, id) => { for (const c of footprint(b)) this.bld[c] = id; });
-    for (const f of map.fences) { const L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), n = Math.max(1, Math.ceil(L / 1.5)); for (let i = f.k === 'wire' ? 0 : 2; i <= (f.k === 'wire' ? n : n - 2); i++) { const x = cellOf(f.x0 + ((f.x1 - f.x0) * i) / n), z = cellOf(f.z0 + ((f.z1 - f.z0) * i) / n), c = idx(x, z); if (this.bld[c] < 0 && map.surf[c] !== S.ASPHALT && map.surf[c] !== S.DIRT && map.surf[c] !== S.CONCRETE) this.fence[c] = Math.max(this.fence[c], f.k === 'wire' ? 1.5 : 2.2); } }
+    for (const f of map.fences) { const L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), n = Math.max(1, Math.ceil(L / 1.5)); for (let i = f.k === 'wire' ? 0 : 2; i <= (f.k === 'wire' ? n : n - 2); i++) { const x = cellOf(f.x0 + ((f.x1 - f.x0) * i) / n), z = cellOf(f.z0 + ((f.z1 - f.z0) * i) / n), c = idx(x, z); if (this.bld[c] < 0 && map.surf[c] !== S.ASPHALT && map.surf[c] !== S.DIRT && (map.surf[c] !== S.CONCRETE || f.k === 'brick')) this.fence[c] = Math.max(this.fence[c], f.k === 'wire' ? 1.5 : f.k === 'brick' ? 4 : 2.2); } }
     for (let i = 0; i < N * N; i++) this.recell(i, false);
   }
   recell(i: number, rubble: boolean) {
@@ -120,7 +120,7 @@ export const heightAt = (h: Float32Array, x: number, z: number): number => {
 /** Problems that would make a map unfair or unplayable. Empty = good. */
 export function validateMap(m: MapData): string[] {
   const err: string[] = [], nav = new Nav(m, m.treeD), len = (p: [number, number][] | null, a: { x: number; z: number }) => { if (!p) return Infinity; let L = 0, q: [number, number] = [a.x, a.z]; for (const s of p) { L += Math.hypot(s[0] - q[0], s[1] - q[1]); q = s; } return L; };
-  const big = m.n > 200, area = big ? 10 : 1; if (m.points.length !== (big ? 5 : 3)) err.push(`needs exactly ${big ? 5 : 3} command points`);
+  const big = m.n > 200, area = big ? 10 : 1; if (big ? m.points.length !== 4 && m.points.length !== 5 : m.points.length !== 3) err.push(`needs ${big ? '4 or 5' : 'exactly 3'} command points`);
   for (const p of m.points) for (const c of p.circles) for (const k of [0, 1] as NavKind[]) {
     if (!nav.passable(k, c.x, c.z)) err.push(`${p.name} circle ${c.x},${c.z} centre is blocked for ${k ? 'vehicles' : 'infantry'}`);
     for (const [i, b] of m.bases.entries()) if (!nav.path(k, b.x, b.z, c.x, c.z)) err.push(`base ${i} cannot reach ${p.name} (${k ? 'vehicles' : 'infantry'})`);

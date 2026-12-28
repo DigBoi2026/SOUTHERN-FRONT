@@ -2,6 +2,7 @@ import { PART } from '../parts';
 import { VOICE, type VoiceLine } from './voice'; import { Nco } from './nco'; import { PACT_VOICE } from './pact-voice';
 import { UNITS, type Weapon } from '../sim/units';
 import { hovers } from '../sim/sides';
+import { RIPPLE } from '../render/jets';
 import { SIZE, dist } from '../sim/core'; import { whips } from '../render/pactfire';
 import type { Ev, World } from '../sim/world';
 import type { Settings } from '../ui/types';
@@ -41,6 +42,7 @@ export class Audio {
       case 'whip': if (near < 240) for (const t of whips(wp.reload)) this.play('rail_whip', 0.44, { ...p, ref: 42, gap: 0.03, delay: t }); break;
       case 'gatling': if (near < 260) this.play('gatling', 0.46, { ...p, ref: 44, gap: 0.05, steady: true }); break;
       case 'beam': if (near < 260) { this.play('beam_hold', 0.42, { ...p, ref: 52, gap: 0.05, steady: true, rate: wp.kind === 'sam' ? 0.7 : 1 }); if (hit) this.play('laser_hit', 0.3, { ...at, ref: 32, gap: 0.12, delay: 0.1 }); } break;
+      case 'ripple': for (let i = 0; i < RIPPLE.n; i++) this.play('missile', 0.42, { ...p, ref: 60, gap: 0.05, delay: i * RIPPLE.gap, rate: 1.22 + (i % 2) * 0.1 }); break;
       case 'plasma': { const one = wp.speed > 0; this.play(one ? 'plasma_big' : 'plasma', one ? 0.8 : 0.55, { ...p, ref: one ? 70 : 55, gap: 0.07 }); this.play('plasma_hit', one ? 0.6 : 0.4, { ...at, ref: 42, gap: 0.12, delay: far / 150 }); break; }
     }
   }
