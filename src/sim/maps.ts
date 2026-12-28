@@ -2,10 +2,13 @@ import { CELL, N, SIZE, setGrid, Rng, clamp, fbm, idx, smooth, cellOf, dist } fr
 
 export const S = { GRASS: 0, DIRT: 1, ASPHALT: 2, CONCRETE: 3, WATER: 4, CROP: 5, SAND: 6, BALLAST: 7, LAWN: 8 } as const;
 
-export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank' | 'brewery' | 'chippy' | 'stadium' | 'gym';
+export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank' | 'brewery' | 'chippy' | 'stadium' | 'gym' | 'copse';
+/** Things infantry can hold that are not buildings: a thick stand of trees. No bricks, glass, people or power in it, and it burns. */
+export const wood = (k: BuildingKind) => k === 'copse';
 interface KindInfo { name: string; w: number; d: number; h: number; hp: number; cap: number; fuel: number; }
 export const KINDS: Record<BuildingKind, KindInfo> = {
   house:      { name: 'Brick veneer house', w: 15, d: 11, h: 5.5, hp: 620, cap: 1, fuel: 1 },
+  copse:      { name: 'Stand of gums', w: 20, d: 16, h: 7, hp: 520, cap: 2, fuel: 2 },
   house2:     { name: 'Two-storey house', w: 13, d: 11, h: 8.5, hp: 760, cap: 2, fuel: 1 },
   shop:       { name: 'Shop', w: 11, d: 14, h: 6, hp: 800, cap: 1, fuel: 0.7 },
   pub:        { name: 'Railway Hotel', w: 20, d: 15, h: 10, hp: 1300, cap: 3, fuel: 1 },

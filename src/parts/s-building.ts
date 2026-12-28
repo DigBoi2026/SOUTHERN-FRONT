@@ -35,6 +35,14 @@ float bd_stripe(float x, float w, float f){
 }
 /** 1 while a feature of the given size is resolved, 0 once it is smaller than a pixel. */
 float bd_fade(float size, vec2 f){ return 1.0 - smoothstep(0.3 * size, 1.1 * size, max(f.x, f.y)); }
+/** Rectangle of half size h round the origin, its edge softened by the pixel footprint. */
+float bd_box(vec2 p, vec2 h, vec2 f){ vec2 e = max(f, vec2(0.004)), a = 1.0 - smoothstep(h - e, h + e, abs(p)); return a.x * a.y; }
+/** One mended or painted-over rectangle in some cells of a grid. x = how much of it covers this spot, y = a random number for it. Gone before it is small enough to flicker. */
+vec2 bd_panel(vec2 c, vec2 g, float odds, float k, vec2 f){
+  vec2 i = floor(c / g), q = (fract(c / g) - 0.5) * g; float r = bd_h2(i + k); if (r > odds) return vec2(0.0);
+  vec2 ab = vec2(bd_h1(r * 9170.0 + k), bd_h1(r * 4310.0 + k + 3.0)), h = g * mix(vec2(0.13), vec2(0.34), ab);
+  return vec2(bd_box(q - (ab.yx - 0.5) * (g - 2.0 * h) * 0.8, h, f) * bd_fade(min(h.x, h.y) * 1.4, f), bd_h1(r * 7700.0 + 5.0));
+}
 float bd_lum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 /** Centre of the brick that covers p on an upright wall. */
 vec3 bd_snap(vec3 p){
@@ -168,6 +176,14 @@ BdSurf bd_brick(vec3 col, vec2 c, vec2 f, float seed, float damage, float wall){
     if (row == 3.0) mo = mix(mo, vec3(0.035), bed * 0.85 * near);         // damp-proof course
     if (row == 4.0 && mod(cl, 5.0) < 0.5) { float wp = perp * near * step(0.12, fract(v)); mo = mix(mo, vec3(0.012), wp); hgt -= wp * 0.006; }
     float salt = smoothstep(0.62, 0.85, bd_fbm(c * vec2(0.8, 1.3) + seed * 91.0)) * (1.0 - smoothstep(0.4, 2.2, c.y)); br = mix(br, vec3(0.42, 0.40, 0.37), salt * 0.45);
+    vec2 bc = (vec2(cl - 0.5 * mod(row, 2.0), row) + 0.5) * BD_BRICK;                  // whole bricks only, so a mend has a toothed edge
+    vec2 mend = bd_panel(bc, vec2(3.3, 1.9), 0.13, floor(seed * 613.0) + 5.0, fb * 0.02);
+    br = mix(br, br * (mend.y < 0.5 ? vec3(1.24, 1.06, 0.96) : vec3(0.70, 0.74, 0.82)), mend.x * 0.6 * bd_fade(0.8, f)); mo = mix(mo, mo * 1.18, mend.x * bd_fade(0.8, f));
+    br = mix(br, vec3(0.36, 0.33, 0.28), step(abs(r2 - 0.505), 0.005) * 0.6 * near);   // the odd salvaged cream brick
+    float wet = smoothstep(0.4, 0.9, bd_h1(seed * 881.0 + 9.0)), tl = 0.32 + 0.55 * bd_n2(vec2(c.x * 0.8 + seed * 57.0, 3.0));   // rising damp and the crust it leaves
+    br *= 1.0 - 0.26 * wet * (1.0 - smoothstep(tl - 0.16, tl + 0.04, c.y));
+    float crust = (1.0 - smoothstep(0.02, 0.11 + f.y, abs(c.y - tl - 0.03))) * smoothstep(0.35, 0.7, bd_n2(c * vec2(5.0, 9.0) + 31.0)) * bd_fade(0.3, f); br = mix(br, vec3(0.44, 0.42, 0.39), crust * wet * 0.5);
+    mo = mix(mo, vec3(0.085, 0.105, 0.045), 0.55 * wet * (1.0 - smoothstep(0.05, 0.45, c.y)) * near);     // moss in the lowest joints
   }
   vec3 a = mix(br, mo, m);
   if (damage > 0.02) {                                                              // cracks climb the joints like a staircase
@@ -194,7 +210,11 @@ BdSurf bd_glass(vec3 vcol, vec2 cn, float id, vec3 lp, vec2 f, float damage, flo
   float drop = mix(-0.5, 0.75, bd_h1(id * 151.0 + 5.0)), cloth = step(0.5, sty) * smoothstep(-f.y, f.y, cn.y - drop - 0.004);
   float slat = mix(0.5, abs(fract(cn.y / 0.05) - 0.5) * 2.0, bd_fade(0.03, f));
   vec3 fab = mix(vec3(0.30, 0.285, 0.25), vec3(0.20, 0.23, 0.25), step(0.8, sty));
-  al = mix(al, fab * (0.42 + 0.3 * slat), cloth * 0.8);
+  float hung = step(0.93, sty); fab = mix(fab, mix(vec3(0.27, 0.13, 0.10), vec3(0.12, 0.20, 0.24), k), hung);    // a bedsheet or beach towel for a curtain
+  al = mix(al, fab * (0.42 + 0.3 * mix(slat, 0.5 + 0.5 * sin(cn.x * 34.0) * bd_fade(0.18, f), hung)), cloth * 0.8);
+  float px = max(max(f.x, f.y), 0.002), note = bd_h1(id * 733.0 + 9.0);
+  if (note < 0.10) { float tp = abs(abs(cn.x) * 0.72 - abs(cn.y)) * 0.81; al = mix(al, vec3(0.30, 0.275, 0.21), (1.0 - smoothstep(0.02, 0.022 + px, tp)) * min(1.0, 0.02 / px) * 0.7); }          // masking tape, against the blast
+  else if (note > 0.93) { vec2 q = cn - vec2((k - 0.5) * 0.4, -0.12); float pg = bd_box(q, vec2(0.105, 0.148), f) * bd_fade(0.2, f); al = mix(al, mix(vec3(0.40, 0.39, 0.35), vec3(0.35, 0.16, 0.08), bd_box(q - vec2(0.0, 0.02), vec2(0.05, 0.045), f)), pg * 0.85); }     // a child's drawing stuck inside
   BdSurf s = BdSurf(al, 0.07, 0.0, vec3(0.0), 0.0);
   // broken: star-shaped holes on a loose grid so shopfronts fail pane by pane, with splinters left round the edge
   float t = clamp((damage - 0.06 - b * 0.5) / 0.32, 0.0, 1.0), hole = 0.0;
@@ -248,7 +268,11 @@ BdSurf bd_surface(int mat, vec3 vcol, vec2 uv, vec3 lp, vec3 ln, float seed, flo
   f = max(f, vec2(0.0005 + viewDist * 0.00035));
   float wall = wallFace ? 1.0 : 0.0, sh = floor(seed * 977.0);
   float big = bd_fbm(c * 0.45 + sh), fineK = bd_fade(0.02, f), midK = bd_fade(0.12, f);
-  vec3 col = vcol; vec3 al = col; float rough = 0.85, metal = 0.0, hgt = 0.0; vec3 emi = vec3(0.0);
+  vec3 col = vcol;
+  if (mat == 10 || mat == 11 || mat == 14 || mat == 17) { float t = bd_h1(sh + 21.0) - 0.5, u = bd_h1(sh + 22.0) - 0.5; col *= (1.0 + t * 0.17) * vec3(1.0 + u * 0.08, 1.0, 1.0 - u * 0.09); }      // no two houses in a street took the same paint
+  else if (mat == 12 || mat == 13) { float t = bd_h1(sh + 23.0) - 0.5, u = bd_h1(sh + 24.0); col = mix(col, vec3(bd_lum(col)) * 1.08, u * 0.24) * (1.0 + t * 0.20); }                               // roofs fade at their own rate
+  else if (mat == 16 || mat == 20) col *= 1.0 + (bd_h1(sh + 25.0) - 0.5) * 0.14;
+  vec3 al = col; float rough = 0.85, metal = 0.0, hgt = 0.0; vec3 emi = vec3(0.0);
   float grime = 1.0, sootK = 1.0, chipK = 1.0;
 
   if (mat == 15) {
@@ -268,9 +292,13 @@ BdSurf bd_surface(int mat, vec3 vcol, vec2 uv, vec3 lp, vec3 ln, float seed, flo
     float v = c.y / 0.18, row = floor(v), r = bd_h2(vec2(row, sh)), fv = f.y / 0.18, lip = bd_stripe(v + 0.085, 0.085, fv);
     float joint = bd_stripe(c.x / 4.2 + r, 0.0011, f.x / 4.2) * midK;
     al = col * (1.0 + (r - 0.5) * 0.12 * midK);
+    float bid = bd_h2(vec2(floor(c.x / 4.2 + r) + 17.0, row + sh)); al = mix(al, bid > 0.985 ? vec3(0.33, 0.25, 0.21) : col * 1.13, step(0.955, bid) * 0.7 * midK * wall);      // a board replaced: primed pink, or painted from a newer tin
+    float low = wall * (1.0 - smoothstep(0.3, 1.5, lp.y)), tired = bd_h1(sh + 31.0) * 0.035 + low * 0.05;
     float grain = bd_n2(vec2(c.x * 3.0, c.y * 85.0) + row * 13.0); al *= 1.0 + (grain - 0.5) * 0.13 * fineK;
-    float peel = smoothstep(0.80 - damage * 0.34, 0.85 - damage * 0.28, bd_n2(vec2(c.x * 2.1, c.y * 7.0) + sh) * 0.6 + bd_n2(vec2(c.x * 9.0, c.y * 26.0)) * 0.4) * midK;
+    float peel = smoothstep(0.80 - tired - damage * 0.34, 0.85 - tired - damage * 0.28, bd_n2(vec2(c.x * 2.1, c.y * 7.0) + sh) * 0.6 + bd_n2(vec2(c.x * 9.0, c.y * 26.0)) * 0.4) * midK;
     al = mix(al, vec3(0.20, 0.175, 0.145) * (0.7 + 0.6 * grain), peel);
+    vec2 nq = vec2((fract(c.x / 0.6) - 0.5) * 0.6, (fract(v) - 0.30) * 0.18); float nk = step(0.55, bd_h2(vec2(floor(c.x / 0.6), row + 90.0))) * bd_fade(0.03, f) * wall;      // nails weeping rust
+    al = mix(al, vec3(0.21, 0.085, 0.035), nk * (1.0 - smoothstep(0.004, 0.012, abs(nq.x))) * smoothstep(-0.055, -0.005, nq.y) * (1.0 - smoothstep(0.003, 0.008, nq.y)) * 0.55);
     al *= (1.0 - 0.72 * lip) * (1.0 - 0.8 * joint) * (0.93 + 0.1 * mix(0.5, fract(v), midK));
     hgt = (1.0 - fract(v)) * 0.014 * (1.0 - bd_stripe(v + 0.085, 0.085, fv + 0.05)) * midK - joint * 0.004 - peel * 0.0007 + grain * 0.0006 * fineK; rough = mix(0.62, 0.9, peel);
   } else if (mat == 12) {                                                             // 76 mm corrugations, sheets lapped, screws on the battens
@@ -284,6 +312,10 @@ BdSurf bd_surface(int mat, vec3 vcol, vec2 uv, vec3 lp, vec3 ln, float seed, flo
     float age = bd_h1(sh + 4.0), rn = bd_fbm(vec2(c.x * 1.6, c.y * 0.55) + sh) + 0.10 * bd_stripe(c.y / 3.6, 0.10, f.y / 3.6 + 0.12);
     float rust = smoothstep(0.80 - age * 0.18 - damage * 0.16, 0.92 - age * 0.12 - damage * 0.12, rn + (bd_n2(c * 17.0) - 0.5) * 0.16);
     al = mix(al, mix(vec3(0.17, 0.055, 0.02), vec3(0.27, 0.115, 0.045), bd_n2(c * 6.0)), rust * 0.9);
+    float odd = bd_h2(vec2(sheetN + 5.0, sh + 41.0)); al = mix(al, odd > 0.985 ? vec3(0.42, 0.43, 0.43) * (1.0 + 0.2 * w * ribK) : al * (odd > 0.965 ? 0.76 : 1.2), step(0.945, odd) * 0.6 * bd_fade(0.6, f));    // one sheet from another job
+    vec2 pt = bd_panel(c, vec2(4.6, 3.4), 0.09, sh + 43.0, f); al = mix(al, vec3(0.36, 0.365, 0.36) * (0.86 + 0.28 * pt.y) * (1.0 + 0.2 * w * ribK), pt.x * 0.45);                                              // a patch screwed over a leak
+    float dr = bd_h2(vec2(floor(x / 3.0), floor(c.y / 0.9) + sh)), run = 0.10 + 0.24 * dr;                                                                                                                                         // rust running down from the screws
+    al = mix(al, vec3(0.20, 0.075, 0.03), step(0.5 - 0.3 * age, dr) * (1.0 - smoothstep(0.004, 0.013, abs(sc.x))) * smoothstep(-run, -0.01, sc.y) * (1.0 - smoothstep(0.0, 0.006, sc.y)) * bd_fade(0.035, f) * (0.25 + 0.4 * age));
     al *= (1.0 - 0.55 * lap) * (1.0 - 0.6 * scr);
     metal = mix(0.28, 0.6, zinc) * (1.0 - rust); rough = mix(0.44, 0.9, rust); hgt = (w * 0.0075 + scr * 0.004) * ribK + lap * 0.002 * ribK;
     if (damage > 0.1) hgt += (bd_n2(c * 1.7 + sh) - 0.5) * 0.10 * smoothstep(0.1, 0.8, damage);           // buckled sheets
@@ -293,6 +325,8 @@ BdSurf bd_surface(int mat, vec3 vcol, vec2 uv, vec3 lp, vec3 ln, float seed, flo
     float lip = bd_stripe(q.y + 0.08, 0.08, f.y / 0.34), wv = cos(q.x * 12.5663706), jt = bd_stripe(q.x + 0.018, 0.036, f.x / 0.30);
     float ribK = bd_fade(0.11, f);
     al = col * (1.0 + (r - 0.5) * 0.36 * tk) * (1.0 + 0.27 * wv * ribK); al = mix(al, col * vec3(0.6, 0.58, 0.6), step(0.94, r) * 0.6 * tk);
+    vec2 nt = bd_panel((vec2(cl, row) + 0.5) * vec2(0.30, 0.34), vec2(3.0, 2.8), 0.16, sh + 47.0, vec2(0.0)); al = mix(al, col * (nt.y < 0.6 ? vec3(1.34, 1.24, 1.16) : vec3(0.74, 0.76, 0.8)), nt.x * 0.55 * bd_fade(0.9, f));   // tiles replaced after a hailstorm, never quite the colour
+    float moss = smoothstep(0.52, 0.72, bd_n2(c * 0.7 + sh + 9.0)) * smoothstep(0.35, 0.95, 1.0 - fract(q.y)) * smoothstep(0.4, 0.7, bd_n2(c * 11.0 + 3.0)) * step(0.45, bd_h1(sh + 48.0)); al = mix(al, vec3(0.075, 0.095, 0.04), moss * 0.45 * midK);   // moss under the laps
     float lich = smoothstep(0.60, 0.78, bd_fbm(c * 1.3 + sh)) * smoothstep(0.35, 0.65, bd_n2(c * 19.0)); al = mix(al, vec3(0.20, 0.20, 0.15), lich * 0.5 * midK);
     al *= (1.0 - 0.52 * lip) * (1.0 - 0.45 * jt) * (1.0 + (bd_n2(c * 70.0) - 0.5) * 0.18 * fineK);
     hgt = ((1.0 - fract(q.y)) * 0.022 * (1.0 - bd_stripe(q.y + 0.10, 0.10, f.y / 0.34 + 0.05)) + (r - 0.5) * 0.004) * tk + wv * 0.012 * ribK - jt * 0.004 * ribK;
@@ -303,7 +337,10 @@ BdSurf bd_surface(int mat, vec3 vcol, vec2 uv, vec3 lp, vec3 ln, float seed, flo
     float pr = bd_h2(floor(q) + sh); al = col * (0.86 + 0.3 * big) * (1.0 + (pr - 0.5) * 0.12 * wall);
     vec2 th = abs(abs(fract(q) - 0.5) - vec2(0.25, 0.25)) * pn; float tie = (1.0 - smoothstep(0.014, 0.014 + max(f.x, 0.004), length(th))) * wall * midK;
     float bug = smoothstep(0.87, 0.93, bd_n2(c * 48.0)) * fineK, ag = bd_n2(c * 80.0);
-    al *= (1.0 - 0.4 * seam) * (1.0 - 0.6 * tie) * (1.0 - 0.45 * bug) * (1.0 + (ag - 0.5) * 0.16 * fineK); hgt = -seam * 0.004 * midK - tie * 0.008 - bug * 0.002 + ag * 0.0008 * fineK; rough = 0.9;
+    al *= (1.0 - 0.4 * seam) * (1.0 - 0.6 * tie) * (1.0 - 0.45 * bug) * (1.0 + (ag - 0.5) * 0.16 * fineK); 
+    vec2 wq = vec2(abs(abs(fract(q.x) - 0.5) - 0.25) * pn.x, (0.5 - fract(q.y * 2.0)) * 0.6); float weep = step(0.72, bd_h2(floor(q * 2.0) + sh + 51.0)) * step(0.0, wq.y) * (1.0 - smoothstep(0.004, 0.022, wq.x)) * (1.0 - smoothstep(0.04, 0.27, wq.y)) * bd_fade(0.05, f) * wall; al = mix(al, vec3(0.24, 0.12, 0.06), weep * 0.4);   // ties rusting inside
+    vec2 bf = bd_panel(vec2(c.x + sh, c.y - 0.1), vec2(5.6, 2.3), 0.17, sh + 53.0, f); al = mix(al, vec3(bd_lum(col)) * mix(vec3(1.18, 1.16, 1.1), vec3(0.80, 0.83, 0.85), step(0.5, bf.y)), bf.x * wall * step(c.y, 2.4) * 0.55);   // tags rolled over in whatever grey the council had
+    hgt = -seam * 0.004 * midK - tie * 0.008 - bug * 0.002 + ag * 0.0008 * fineK; rough = 0.9;
   } else if (mat == 16) {                                                             // 140 mm boards, centred on the piece so posts stay whole
     vec2 fu = max(abs(ux) + abs(uy), vec2(0.0005 + viewDist * 0.00035)); float x = uv.x / 0.14 + 0.5, bd = floor(x), r = bd_h2(vec2(bd, sh + 1.0));
     float gap = bd_stripe(x + 0.02, 0.04, fu.x / 0.14) * mix(1.0, smoothstep(0.06, 0.09, abs(uv.y)), wall), g0 = bd_n2(vec2(uv.x * 38.0 + r * 50.0 + bd_n2(uv * vec2(3.0, 1.1)) * 3.0, uv.y * 1.7)), g1 = bd_n2(vec2(uv.x * 160.0, uv.y * 6.0));
@@ -311,6 +348,9 @@ BdSurf bd_surface(int mat, vec3 vcol, vec2 uv, vec3 lp, vec3 ln, float seed, flo
     al = mix(al, vec3(bd_lum(al)) * vec3(1.12, 1.07, 1.0), 0.22 + 0.3 * big); hgt = -gap * 0.005 * bd_fade(0.05, fu) + g0 * 0.0012 * gk; rough = 0.82; chipK = 0.4;
   } else if (mat == 17) {                                                             // trowelled render over brick
     float tw = bd_n2(c * vec2(5.0, 7.0) + sh), gr = bd_n2(c * 130.0); al = col * (0.92 + 0.16 * big) * (1.0 + (tw - 0.5) * 0.08 * midK + (gr - 0.5) * 0.12 * bd_fade(0.01, f));
+
+    vec2 pr = bd_panel(vec2(c.x + sh, c.y), vec2(3.7, 2.6), 0.15, sh + 57.0, f); al = mix(al, col * (pr.y < 0.5 ? vec3(1.10, 1.09, 1.07) : vec3(0.86, 0.87, 0.90)), pr.x * wall * 0.6);   // filled and never painted to match
+    if (max(f.x, f.y) < 0.02) al *= 1.0 - 0.38 * bd_crack(c + 7.0, 0.10, f, seed) * wall;             // hairlines
     hgt = tw * 0.004 * midK + gr * 0.0008 * bd_fade(0.01, f); rough = 0.9;
   } else if (mat == 18) {                                                             // coursed bluestone, random lengths, rock faced
     float v = c.y / 0.29, row = floor(v), r0 = bd_h2(vec2(row, sh + 2.0)), len = mix(0.42, 0.74, r0), x = c.x / len + r0 * 9.0, cl = floor(x), sp = 0.32 + 0.36 * bd_h2(vec2(cl, row + 40.0)), fx = fract(x);
@@ -326,7 +366,7 @@ BdSurf bd_surface(int mat, vec3 vcol, vec2 uv, vec3 lp, vec3 ln, float seed, flo
     al *= 1.0 - 0.6 * smoothstep(0.25, 0.9, damage) * (0.5 + big); sootK = 1.15; chipK = 0.5; grime = 0.0;
   } else if (mat == 20) {                                                             // painted steel
     float r = bd_n2(c * 6.0 + sh) * 0.65 + bd_n2(c * 31.0) * 0.35, ch = smoothstep(0.88 - damage * 0.34, 0.91 - damage * 0.32, r) * midK;
-    al = col * (0.95 + 0.1 * big); al = mix(al, mix(vec3(0.16, 0.052, 0.02), vec3(0.24, 0.22, 0.20), step(0.6, bd_n2(c * 13.0))), ch); metal = mix(0.22, 0.35, ch); rough = mix(0.40, 0.8, ch); hgt = -ch * 0.0008; chipK = 0.2; grime = 0.6;
+    al = col * (0.95 + 0.1 * big); al = mix(al, vec3(bd_lum(al)) * 1.15, 0.26 * smoothstep(0.4, 0.75, big) * bd_h1(sh + 61.0)); /* paint gone chalky in the sun */ al = mix(al, mix(vec3(0.16, 0.052, 0.02), vec3(0.24, 0.22, 0.20), step(0.6, bd_n2(c * 13.0))), ch); metal = mix(0.22, 0.35, ch); rough = mix(0.40, 0.8, ch); hgt = -ch * 0.0008; chipK = 0.2; grime = 0.6;
   } else if (mat == 21) {                                                             // signs glow a little after dark
     al = col * (0.97 + 0.06 * big); rough = 0.45; emi = col * night * 0.35 * step(damage, 0.3 + 0.4 * bd_h1(sh + 8.0)); chipK = 0.35; grime = 0.4; sootK = 0.8;
   } else if (mat == 22) {                                                             // broken brick, concrete and dust

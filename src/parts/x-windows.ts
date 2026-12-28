@@ -17,7 +17,7 @@ interface St { /** four bits per building, one per side */ mask: number[]; log: 
 
 const Q = Math.PI / 2;
 /** Kinds with no glass worth the name. */
-const BLIND = new Set(['silo', 'tank', 'substation', 'barn', 'shed']);
+const BLIND = new Set(['silo', 'tank', 'substation', 'barn', 'shed', 'copse']);
 /** Kinds where somebody hung curtains. */
 const HOMES = new Set(['house', 'house2', 'flats', 'pub']);
 /** How far glass breaks, in metres. 0 for blasts too small to matter. */

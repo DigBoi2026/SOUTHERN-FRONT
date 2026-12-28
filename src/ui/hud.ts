@@ -3,7 +3,7 @@ import { PART } from '../parts';
 import { CELL, N, SIZE, clamp, dist, type Role, ROLES } from '../sim/core';
 import { RAMP } from '../sim/pace'; import { batch, teamDef } from '../sim/sides';
 import { ABILITIES, ABILITY_KEY, BUY_ORDER, FIRE_MISSIONS, SUPPORT, TIER_TIME, UNITS, SURCHARGE, isFinal, priceFor, supportAs, supportCost, type AbilityId, type MissionType, type SupportId } from '../sim/units';
-import { KINDS, S, brief } from '../sim/maps';
+import { KINDS, S, brief, wood } from '../sim/maps';
 import type { Ev, Strike, Unit, World, PingKind } from '../sim/world';
 import { DECISIONS } from '../decisions';
 import type { Game } from '../game';
@@ -90,7 +90,7 @@ export class Hud {
   /** Its level, and what comes next, for the card's tooltip. */
   private level(u: Unit): string { const k = kitOf(u.def); if (!k) return '.'; return u.rank >= 3 ? `. Top level: ${k.name.toLowerCase()} fitted.` : `. Level ${u.rank}, ${Math.floor(100 * clamp(u.xp / levelAt(u.def, u.rank + 1), 0, 1))}% of the way to ${u.rank === 2 ? `the top level: ${k.name.toLowerCase()}` : `level ${u.rank + 1}`}.`; }
   /** One or two words on a unit's card: what it is doing if that matters, else its short name. */
-  private word(u: Unit): string { return u.state === 'disabled' ? (u.recover > 0 ? `Repairing ${Math.round(u.recover * 100)}%` : 'A repair crew can fix this') : u.state === 'drop' ? 'Drop' : u.state === 'embarked' ? 'Aboard' : u.orders[0]?.k === 'assault' && u.hold ? 'Fighting' : u.state === 'garrison' ? 'Inside' : u.holdFire ? 'Hold fire' : u.post ? 'In place' : u.def.short; }
+  private word(u: Unit): string { return u.state === 'disabled' ? (u.recover > 0 ? `Repairing ${Math.round(u.recover * 100)}%` : 'A repair crew can fix this') : u.state === 'drop' ? 'Drop' : u.state === 'embarked' ? 'Aboard' : u.orders[0]?.k === 'assault' && u.hold ? 'Fighting' : u.state === 'garrison' ? (wood(this.g.w!.buildings[u.bld].kind) ? 'In the trees' : 'Inside') : u.holdFire ? 'Hold fire' : u.post ? 'In place' : u.def.short; }
   private resources(w: World) { const g = this.g, q = w.cmds[g.me], pend = Math.round(q.pending.reduce((s, p) => s + p.amt, 0)); const inc = q.incoming[0]; this.set('h-res', `<div class="h-nums">${pend > 0 ? `<small>+${pend} returning</small>` : ''}${pend <= 0 && !w.mission && !w.rules.sandbox && w.tier < 3 ? `<small>+${RAMP.steps[w.tier + 1]} in ${mmss(TIER_TIME[w.tier + 1] - w.time)}</small>` : ''}<div title="Reinforcement points">${ico('rp')}${Math.floor(q.rp)}</div><div title="Command points">${ico('cp')}${Math.floor(q.cp)}</div></div><div class="h-two"><button class="h-big" data-h="panel" data-v="buy">${inc ? `Drop in ${Math.ceil(inc.t)} s` : 'Reinforce'}<kbd>B</kbd></button></div>`); }
   /** The fire support strip at the top right: one small button for each call, its name and what it does beside it on hover. Tab folds it down to its heading. */
   private bar(w: World) {

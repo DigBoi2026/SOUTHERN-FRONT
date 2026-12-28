@@ -5,7 +5,7 @@ const dist2 = (a: number[], b: number[]) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) *
 export type NavKind = 0 | 1 | 2 | 3 | 4; // 0 infantry, 1 vehicle, 2 vehicle keeping to roads, 3 goes through small buildings and fences, 4 goes through fences
 const KINDS_N = [0, 1, 2, 3, 4] as NavKind[];
 /** Buildings the heaviest vehicles can drive through. */
-export const FLIMSY = new Set<BuildingKind>(['house', 'house2', 'shop', 'pavilion']);
+export const FLIMSY = new Set<BuildingKind>(['house', 'house2', 'shop', 'pavilion', 'copse']);
 export class Nav {
   cost: Float32Array[] = KINDS_N.map(() => new Float32Array(N * N)); // 0 = blocked
   /** what a standing fence costs a vehicle that is not built to go through it */ fence = new Uint8Array(N * N); /** buildings with somebody inside: nobody drives through those */ held: Uint8Array;

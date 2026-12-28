@@ -41,7 +41,36 @@ vec2 tr_rot(vec2 p, float c, float s) { return vec2(c * p.x - s * p.y, s * p.x +
 // 1 while a pattern of this frequency (cycles per metre) is resolved by the pixel, 0 once it is not.
 float tr_seen(float px, float freq) { return 1.0 - smoothstep(0.22, 0.75, px * freq); }
 `;
-export const TERRAIN_GLSL: string = TERRAIN_NOISE + /* glsl */ `
+/** Wind over open ground, shared by the ground, the grass, the native plants and the trees so that one gust moves all of them together.
+ * Needs `uniform sampler2D uCloud; uniform vec2 uWind; uniform float uTime;` declared before it. gu_gust: 0 still .. 1 in the middle of a gust.
+ * Two gust fields take turns, each drifting downwind for its own 18 seconds, so the pattern never tears when the wind goes round. */
+export const GUST_GLSL: string = /* glsl */ `
+float gu_gust(vec2 p) {
+  float v = length(uWind);
+  vec2 d = uWind / max(v, 0.0001);
+  vec2 across = vec2(-d.y, d.x) * 16.0;
+  float sum = 0.0;
+  // Some country is more sheltered than other country, which also hides that the cloud picture repeats.
+  float lee = (texture2D(uCloud, p * 0.0009 + 0.13).x - 0.5) * 0.16;
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float c = uTime / 18.0 + 0.5 * fi;
+    float k = fract(c);
+    float n = floor(c);
+    vec2 q = p - d * (k - 0.5) * 150.0;
+    vec2 o = vec2(fract(n * 0.618 + 0.37 * fi), fract(n * 0.414 + 0.71 * fi));
+    float g = 0.5 * (texture2D(uCloud, (q + across) * 0.0034 + o).x + texture2D(uCloud, (q - across) * 0.0034 + o).x);
+    sum += (1.0 - abs(2.0 * k - 1.0)) * smoothstep(0.50, 0.67, g + lee);
+  }
+  return sum * smoothstep(0.02, 0.20, v);
+}
+// Where each kind of native grass has taken hold. x: below 0.44 wallaby grass, above 0.60 kangaroo grass. y: how tall and lush.
+vec2 gu_patch(vec2 p) {
+  float b = texture2D(uCloud, p * 0.0009 + 0.57).x;
+  return vec2(texture2D(uCloud, p * 0.0047 + 0.31 + b * 0.8).x, texture2D(uCloud, p * 0.0121 + 0.77 - b * 1.3).x);
+}
+`;
+export const TERRAIN_GLSL: string = TERRAIN_NOISE + '\nuniform vec2 uWind;\n' + GUST_GLSL + /* glsl */ `
 struct TrSurf { vec3 albedo; float rough; float height; };
 struct TrMix { vec3 col; float rough; float height; float sum; };
 // Alternating bands, one pair per unit of u. fw = pixel width in u.
@@ -121,6 +150,10 @@ TrSurf tr_surface(vec3 wp, vec3 n, vec4 a, vec4 b, vec4 c, float viewDist, float
     blade = mix(0.5, tr_noise(vec2(p.x * 14.0 + n3.x * 5.0, p.y * 4.8 + n3.y * 3.0)).x, sb);
   }
 
+  // A gust lays the blades over and shows their pale undersides: soft light bands that roll downwind.
+  vec3 sway = vec3(1.0);
+  if (wGrass + b.y > 0.004) { sway = vec3(0.975, 0.977, 0.982) + gu_gust(p) * vec3(0.135, 0.125, 0.090); }
+
   if (wGrass > 0.004) {
     // North faces (towards -z) cook first.
     float dry = dryness + (n0.x - 0.5) * 0.62 + (n1.x - 0.5) * 0.52 + (n2.x - 0.5) * 0.26 - n.z * 0.35;
@@ -135,6 +168,14 @@ TrSurf tr_surface(vec3 wp, vec3 n, vec4 a, vec4 b, vec4 c, float viewDist, float
     // Violet-grey in the hollows between tussocks, never plain black.
     col *= mix(vec3(0.66, 0.67, 0.80), vec3(1.18, 1.16, 1.06), tuft);
     col *= 0.74 + 0.36 * blade + 0.16 * n5.y;
+    // The same drifts of kangaroo and wallaby grass that the blades grow in, so near and far agree.
+    vec2 kinds = gu_patch(p);
+    col = mix(col, col * vec3(1.12, 0.86, 0.72), smoothstep(0.57, 0.68, kinds.x) * 0.55);
+    col = mix(col, vec3(0.395, 0.335, 0.200), (1.0 - smoothstep(0.36, 0.46, kinds.x)) * dry * 0.22);
+    // Lush and thin patches, then dead stalks catching the light close up.
+    col *= mix(vec3(1.07, 1.02, 0.92), vec3(0.92, 0.97, 0.94), smoothstep(0.38, 0.66, kinds.y));
+    col = mix(col, vec3(0.480, 0.415, 0.290), smoothstep(0.70, 0.86, n5.w * 0.7 + n3.z * 0.3) * dry * 0.30);
+    col *= sway;
     float bare = smoothstep(0.57, 0.70, n2.w * 0.60 + n3.w * 0.28 + n4.w * 0.12) * (0.25 + 0.55 * dry);
     col = mix(col, earth * (0.80 + 0.35 * grit), bare);
     float h = mix(0.018 + 0.058 * tuft + 0.012 * blade, 0.012 + 0.014 * grit, bare);
@@ -244,6 +285,7 @@ TrSurf tr_surface(vec3 wp, vec3 n, vec4 a, vec4 b, vec4 c, float viewDist, float
     float shade = mix(ears, 0.45 + 0.35 * blade, laid * 0.7);
     col *= mix(vec3(0.50, 0.46, 0.50), vec3(1.26, 1.25, 1.20), shade) * (0.92 + 0.16 * n5.x);
     col = mix(col, earth * 0.82, tram * 0.72);
+    col *= mix(sway, vec3(1.0), tram);
     float h = mix(0.030 + 0.080 * shade, 0.012 + 0.010 * grit, tram);
     tr_lay(m, b.y, col, 0.90, h, 0.35 + 0.6 * shade * (1.0 - tram), sharp);
   }

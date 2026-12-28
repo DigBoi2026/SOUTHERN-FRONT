@@ -92,7 +92,7 @@ function drape(g: Geo, k: Clump, f: Leafage, r: R) {
 }
 
 // ---------- the trees ----------
-interface Tree { limbs: Limb[]; clumps: Clump[]; bark: BarkFn; leaf: Leafage; flare: number; }
+interface Tree { limbs: Limb[]; clumps: Clump[]; bark: BarkFn; leaf: Leafage; flare: number; /** limbs that died long ago: bare silver wood */ dead?: Limb[]; /** a hole where a limb came away: place, way it faces, size */ hollows?: [V, number, number][]; /** clumps of mistletoe hanging in the crown */ mistletoe?: V[]; /** strips of shed bark caught in a fork: place, length */ ribbons?: [V, number][]; }
 
 /** Mottled smooth bark: cream with salmon and olive-grey patches where last year's bark has let go. */
 const spotted: BarkFn = (y, _a, o, q) => { const c = q < 0.42 ? 0xcfc4ad : q < 0.62 ? 0xbca58c : q < 0.82 ? 0x9c9a88 : 0x857d6e; return y < 0.5 ? blend(c, 0x6e6152, 0.7) : o === 2 ? blend(c, 0xb5a48c, 0.5) : c; };
@@ -103,6 +103,19 @@ const pencil: BarkFn = (_y, _a, _o, q) => (q < 0.5 ? 0x5e5044 : 0x74655a);
 /** Charcoal, with ash grey on the high side and a little scorched rust where the bark split. */
 const charred: BarkFn = (y, _a, o, q) => { const c = q < 0.55 ? 0x1b1816 : q < 0.8 ? 0x292422 : q < 0.92 ? 0x3d3733 : 0x54301c; return blend(c, 0x4a4541, clamp01((y - 6) / 12) * (o === 2 ? 0.7 : 0.45)); };
 
+/** Silver-grey wood of a limb that died years ago. */
+const silver: BarkFn = (_y, _a, _o, q) => (q < 0.5 ? 0x9c958a : q < 0.8 ? 0x857e73 : 0xaea79a);
+const MISTLETOE = [0x8c8650, 0x99804c, 0x7e8250];
+/** A bare forked spar on the side of a tree. */
+function deadLimb(t: Tree, from: V, az: number, el: number, len: number, r: number, q: R) {
+  const l = limb(from, az, el, len, r, r * 0.3, 1, 5, 3, 0.25, q), m = along(l, 0.6); (t.dead ??= []).push(l, limb(m.p, az + 0.9, el + 0.35, len * 0.4, m.r * 0.8, 0.008, 2, 3, 2, 0.2, q));
+}
+/** Hollow: a dark hole inside a swollen lip of healed bark. */
+function hollow(g: Geo, [p, az, size]: [V, number, number], burnt: boolean) {
+  const o: V = [Math.sin(az), 0, Math.cos(az)], s: V = [o[2], 0, -o[0]], at = (a: number, k: number, out: number): V => { const e = add(add(p, s, Math.cos(a) * size * k), o, out); return [e[0], e[1] + Math.sin(a) * size * 1.5 * k, e[2]]; }, n = 6, lip = burnt ? 0x2c2623 : 0x8f7f6b, dark = 0x15110e;
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU, b = ((i + 1) / n) * TAU, A = at(a, 1, 0.05), B = at(b, 1, 0.05), C = at(a, 1.5, -0.05), D = at(b, 1.5, -0.05); triC(g, [add(p, o, 0.03), A, B], [o, o, o], [dark, dark, dark]); triC(g, [C, D, B], [o, o, o], [lip, lip, dark]); triC(g, [C, B, A], [o, o, o], [lip, dark, dark]); }
+}
+
 function forkOut(t: Tree, parent: Limb, at: number, az: number, el: number, len: number, r: number, lift: number, q: R, cl: { r: number; h: number; n: number }, twigs = 2) {
   const s = along(parent, at), l = limb(s.p, az, el, len, Math.min(r, s.r * 0.95), r * 0.42, 1, 5, 3, lift, q); t.limbs.push(l);
   for (let i = 0; i < twigs; i++) {
@@ -111,8 +124,10 @@ function forkOut(t: Tree, parent: Limb, at: number, az: number, el: number, len:
   }
 }
 
-/** Spotted / lemon gum: a pale pole, clean for half its height, with a high broken crown. */
-function tall(): Tree {
+/** Spotted / lemon gum: a pale pole, clean for half its height, with a high broken crown.
+ * Shape 1 lost its top and carries on from two side limbs round a hollow; shape 2 leans away under a one-sided crown with mistletoe in it. */
+function tall(v = 0): Tree {
+  if (v) return tallAlt(v);
   const q = seeded(41), t: Tree = { limbs: [], clumps: [], bark: spotted, flare: 0.5, leaf: { crown: [0.2, 9.6, 0], hue: [0x9ba088, 0xa5a68a, 0x929c88], dark: 0x646d5c, tip: 0xb8977a, size: 1.6 } };
   const k: Limb = { pts: [[0, -0.5, 0], [0, 0.5, 0], [0.06, 2.6, 0.03], [-0.06, 5.2, 0.12], [0.1, 7.7, 0.06], [0.38, 10, -0.1], [0.3, 12.2, -0.32], [0.62, 14.2, -0.2]], rad: [0.56, 0.4, 0.345, 0.315, 0.28, 0.215, 0.13, 0.05], seg: 7, order: 0 }; t.limbs.push(k);
   const c = { r: 1.3, h: 0.7, n: 9 };
@@ -127,8 +142,26 @@ function tall(): Tree {
   return t;
 }
 
-/** River red gum: short massive bole that forks low into elbowed limbs under a wide, layered crown. */
-function spreading(): Tree {
+function tallAlt(v: number): Tree {
+  const q = seeded(v === 1 ? 52 : 67), base = tall(), t: Tree = { ...base, limbs: [], clumps: [], leaf: { ...base.leaf, crown: v === 1 ? [0, 9.4, 0] : [1.4, 9.8, 0.3], hue: v === 1 ? [0xa1a184, 0x9a9c80, 0xaaa786] : [0x929f8c, 0x9ba48c, 0x8c998c] } }, c = { r: 1.35, h: 0.72, n: 9 };
+  if (v === 1) {
+    const k: Limb = { pts: [[0, -0.5, 0], [0, 0.5, 0], [-0.1, 2.6, 0.05], [0.08, 5, -0.08], [0, 7.2, 0.1], [0.1, 8.8, 0.12]], rad: [0.6, 0.44, 0.38, 0.34, 0.29, 0.2], seg: 7, order: 0 };
+    const a: Limb = { pts: [[0, 6.9, 0.1], [1, 8.6, 0.5], [1.3, 10.7, 0.5], [1.9, 12.6, 0.7]], rad: [0.21, 0.17, 0.11, 0.04], seg: 6, order: 1 }, b: Limb = { pts: [[0, 6.3, 0.1], [-0.9, 7.8, -0.5], [-1.2, 9.6, -0.6], [-1.6, 11.3, -1.1]], rad: [0.19, 0.15, 0.1, 0.04], seg: 6, order: 1 };
+    t.limbs.push(k, a, b); forkOut(t, a, 0.55, 0.3, 0.45, 2.9, 0.09, 0.3, q, c); forkOut(t, a, 0.78, 2.3, 0.5, 2.6, 0.08, 0.3, q, c); forkOut(t, b, 0.5, 5.4, 0.45, 3, 0.09, 0.3, q, c); forkOut(t, b, 0.75, 3.6, 0.5, 2.5, 0.08, 0.3, q, c);
+    t.clumps.push({ c: [1.9, 12.8, 0.7], r: 1.35, h: 0.9, n: 11 }, { c: [-1.6, 11.5, -1.1], r: 1.3, h: 0.9, n: 11 });
+    t.dead = [{ pts: [[0.1, 8.7, 0.12], [0.18, 10, 0.05], [0.02, 11.2, -0.1]], rad: [0.19, 0.12, 0.03], seg: 5, order: 1 }]; t.hollows = [[[0.1, 7.7, 0.36], 0.1, 0.13]]; t.ribbons = [[[0.3, 7.3, 0.3], 1.8], [[-0.35, 6.9, -0.05], 1.3]];
+  } else {
+    const k: Limb = { pts: [[0, -0.5, 0], [0.02, 0.5, 0], [0.3, 2.7, 0.06], [0.52, 5.3, 0.02], [0.95, 7.9, 0.2], [1.05, 10.2, 0.05], [1.5, 12.3, 0.2], [1.6, 13.8, 0.35]], rad: [0.54, 0.39, 0.33, 0.3, 0.26, 0.19, 0.11, 0.04], seg: 7, order: 0 }; t.limbs.push(k);
+    forkOut(t, k, 0.52, 1.5, 0.5, 4.6, 0.15, 0.45, q, c, 3); forkOut(t, k, 0.64, 0.3, 0.55, 4.2, 0.13, 0.4, q, c, 3); forkOut(t, k, 0.72, 2.7, 0.6, 3.9, 0.12, 0.35, q, c); forkOut(t, k, 0.82, 4.9, 0.8, 2.6, 0.08, 0.3, q, c); forkOut(t, k, 0.88, 1.2, 0.6, 2.8, 0.07, 0.3, q, c);
+    t.clumps.push({ c: [1.6, 14, 0.35], r: 1.3, h: 0.9, n: 11 }); deadLimb(t, [0.48, 4.9, 0.02], 4.6, 0.55, 1.9, 0.1, q); const e = t.limbs[1].pts; t.mistletoe = [e[2]]; t.ribbons = [[[0.95, 7.7, 0.4], 2]];
+  }
+  return t;
+}
+
+/** River red gum: short massive bole that forks low into elbowed limbs under a wide, layered crown.
+ * Shape 1 is stag-headed, its middle limb long dead and a hollow in the bole; shape 2 is a pair of low arms with mistletoe. */
+function spreading(v = 0): Tree {
+  if (v) return spreadingAlt(v);
   const q = seeded(77), t: Tree = { limbs: [], clumps: [], bark: redgum, flare: 0.55, leaf: { crown: [0, 5.6, 0], hue: [0x8e957e, 0x999b80, 0x85917f], dark: 0x566050, tip: 0xa88b6c, size: 1.95 } };
   const k: Limb = { pts: [[0, -0.5, 0], [0, 0.45, 0], [0.05, 1.6, 0.04], [0.08, 2.5, 0.02], [0.05, 3.3, 0], [0, 4, 0]], rad: [1, 0.78, 0.67, 0.6, 0.4, 0], seg: 8, order: 0 };
   const a: Limb = { pts: [[0.05, 2.2, 0], [1.1, 4.2, 0.5], [1.7, 6.1, 0.6], [3, 7.8, 1.2], [3.5, 9.6, 1.1]], rad: [0.5, 0.4, 0.3, 0.2, 0.09], seg: 6, order: 1 };
@@ -142,8 +175,26 @@ function spreading(): Tree {
   return t;
 }
 
-/** Young gum: whippy double leader, foliage carried most of the way down. */
-function young(): Tree {
+function spreadingAlt(v: number): Tree {
+  const q = seeded(v === 1 ? 88 : 93), base = spreading(), t: Tree = { ...base, limbs: [], clumps: [], leaf: { ...base.leaf, hue: v === 1 ? [0x96987a, 0xa09e80, 0x8c927a] : [0x84937f, 0x8d9a80, 0x7f8d80] } }, f = { r: 1.65, h: 0.8, n: 10 };
+  const k: Limb = { pts: [[0, -0.5, 0], [0, 0.45, 0], [v === 1 ? -0.1 : 0.12, 1.5, 0.04], [0, 2.4, 0.02], [0, 3.1, 0], [0, 3.7, 0]], rad: [1.05, 0.82, 0.7, 0.62, 0.42, 0], seg: 8, order: 0 };
+  if (v === 1) {
+    const a: Limb = { pts: [[0.05, 2.1, 0], [1.2, 3.9, 0.7], [2, 5.7, 0.8], [3.1, 7.1, 1.6], [3.7, 8.7, 1.5]], rad: [0.5, 0.4, 0.29, 0.19, 0.08], seg: 6, order: 1 }, b: Limb = { pts: [[-0.05, 2, 0], [-1.1, 4, 0.3], [-1.5, 6, 0.2], [-2.8, 7.8, 0.6], [-2.9, 9.6, 0.3]], rad: [0.5, 0.39, 0.29, 0.19, 0.08], seg: 6, order: 1 };
+    t.limbs.push(k, a, b); forkOut(t, a, 0.45, 2.7, 0.25, 4.4, 0.18, 0.3, q, f); forkOut(t, a, 0.72, 0.5, 0.3, 3.6, 0.13, 0.2, q, f); forkOut(t, b, 0.45, 5.9, 0.25, 4.5, 0.18, 0.25, q, f); forkOut(t, b, 0.72, 3.9, 0.35, 3.8, 0.13, 0.2, q, f);
+    t.dead = [{ pts: [[0, 2.5, -0.05], [-0.1, 5, -0.7], [0.4, 7.2, -1.1], [0.1, 9.3, -1.9], [0.5, 10.9, -2]], rad: [0.42, 0.31, 0.22, 0.12, 0.02], seg: 5, order: 1 }]; deadLimb(t, [0.4, 7.2, -1.1], 1.9, 0.6, 2.4, 0.12, q); deadLimb(t, [-0.05, 5.4, -0.75], 4.4, 0.5, 2.2, 0.12, q); t.hollows = [[[-0.03, 1.75, 0.68], 0, 0.17]];
+    for (const l of [a, b]) { const e = l.pts[4]; t.clumps.push({ c: [e[0], e[1] + 0.2, e[2]], r: 1.75, h: 1, n: 11 }); }
+  } else {
+    const a: Limb = { pts: [[0.05, 1.9, 0], [1.5, 3.5, 0.2], [2.7, 4.9, 0.7], [4, 6.2, 0.6], [4.6, 7.9, 0.9]], rad: [0.52, 0.42, 0.31, 0.2, 0.08], seg: 6, order: 1 }, b: Limb = { pts: [[-0.05, 2.2, 0], [-0.8, 4.3, -0.3], [-0.7, 6.5, -0.9], [-1.6, 8.4, -0.9], [-1.5, 10.3, -1.4]], rad: [0.52, 0.41, 0.3, 0.19, 0.08], seg: 6, order: 1 };
+    t.limbs.push(k, a, b); forkOut(t, a, 0.42, 3, 0.35, 3.9, 0.17, 0.3, q, f); forkOut(t, a, 0.68, 0.3, 0.35, 3.6, 0.13, 0.2, q, f); forkOut(t, b, 0.4, 5.1, 0.25, 4.8, 0.18, 0.25, q, f); forkOut(t, b, 0.62, 0.9, 0.35, 3.6, 0.14, 0.2, q, f); forkOut(t, b, 0.8, 3.2, 0.4, 3.2, 0.1, 0.2, q, f);
+    for (const l of [a, b]) { const e = l.pts[4]; t.clumps.push({ c: [e[0], e[1] + 0.2, e[2]], r: 1.75, h: 1, n: 11 }); } t.mistletoe = [t.limbs[3].pts[2], t.limbs[9].pts[2]]; deadLimb(t, [-0.1, 3, 0], 2.2, 0.35, 2, 0.12, q);
+  }
+  return t;
+}
+
+/** Young gum: whippy double leader, foliage carried most of the way down.
+ * Shape 1 is three stems from one old root; shape 2 is drawn up thin, bare below, with last year's dead twigs still on. */
+function young(v = 0): Tree {
+  if (v) return youngAlt(v);
   const q = seeded(19), t: Tree = { limbs: [], clumps: [], bark: sapling, flare: 0.25, leaf: { crown: [0, 4.4, 0], hue: [0x9ca58f, 0x93a393, 0xa6a88c], dark: 0x68745f, tip: 0xbc8f74, size: 1.25 } };
   const k: Limb = { pts: [[0, -0.4, 0], [0, 0.3, 0], [0.1, 2, 0.05], [0.02, 3.9, -0.1], [0.28, 6, -0.12], [0.18, 7.9, 0.05]], rad: [0.23, 0.16, 0.13, 0.1, 0.065, 0.02], seg: 6, order: 0 }; t.limbs.push(k);
   const c = { r: 0.95, h: 0.62, n: 10 };
@@ -153,13 +204,28 @@ function young(): Tree {
   return t;
 }
 
+function youngAlt(v: number): Tree {
+  const q = seeded(v === 1 ? 23 : 29), base = young(), t: Tree = { ...base, limbs: [], clumps: [], leaf: { ...base.leaf, hue: v === 1 ? [0x98a08a, 0xa3a68c, 0x9da58e] : [0x94a08f, 0x98a48f, 0x9ba28b] } }, c = { r: 0.95, h: 0.62, n: 10 };
+  if (v === 1) {
+    for (const [az, H, lean] of [[0.4, 7.2, 0.17], [2.6, 6.2, 0.24], [4.6, 5.2, 0.27]]) { const x = Math.sin(az), z = Math.cos(az), at = (h: number, w: number): V => [x * (0.12 + h * lean * w), h, z * (0.12 + h * lean * w)], s: Limb = { pts: [[x * 0.1, -0.4, z * 0.1], [x * 0.12, 0.3, z * 0.12], at(H * 0.33, 1.1), at(H * 0.68, 0.9), at(H, 0.85)], rad: [0.17, 0.12, 0.095, 0.06, 0.015], seg: 5, order: 0 }; t.limbs.push(s); forkOut(t, s, 0.6, az + 0.7, 0.75, 1.9, 0.05, 0.3, q, c, 1); forkOut(t, s, 0.78, az - 0.9, 0.8, 1.7, 0.04, 0.3, q, c, 1); t.clumps.push({ c: at(H, 0.85), r: 0.95, h: 0.75, n: 11 }); }
+  } else {
+    const k: Limb = { pts: [[0, -0.4, 0], [0, 0.3, 0], [-0.08, 2.2, 0.05], [0.1, 4.4, 0.02], [-0.02, 6.6, 0.12], [0.2, 8.5, 0.06]], rad: [0.2, 0.14, 0.115, 0.09, 0.06, 0.018], seg: 6, order: 0 }; t.limbs.push(k);
+    forkOut(t, k, 0.66, 1.4, 0.85, 2.1, 0.05, 0.3, q, c); forkOut(t, k, 0.74, 3.7, 0.9, 1.9, 0.045, 0.3, q, c); forkOut(t, k, 0.82, 5.7, 0.9, 1.6, 0.04, 0.3, q, c); t.clumps.push({ c: [0.2, 8.5, 0], r: 1, h: 0.85, n: 13 }); for (const [y, az] of [[2.4, 0.8], [3.2, 3.1], [3.9, 5]]) deadLimb(t, [0, y, 0.04], az, 0.35, 0.9, 0.03, q);
+  }
+  return t;
+}
+
 const one = (hull: Geo): Model => ({ parts: [{ name: 'hull', geo: hull }] });
 function build(t: Tree, r: R, burnt = false): Model {
   const g = new Geo().mat(MAT.BARK), q = seeded(5);
   for (const l of t.limbs) tube(g, l, burnt ? charred : t.bark, q, l.order ? 0 : t.flare);
   // with the leaves gone the fine wood shows: thin curled twigs off every limb
   if (burnt) for (const l of t.limbs) if (l.order) for (const at of l.order === 1 ? [0.45, 0.68, 0.88] : [0.55]) { const s = along(l, at), e = sub(l.pts[l.pts.length - 1], l.pts[0]); tube(g, limb(s.p, Math.atan2(e[0], e[2]) + (q() < 0.5 ? -1 : 1) * (0.6 + q() * 0.8), 0.5 + q() * 0.5, 0.6 + q() * 0.8, Math.min(0.035, s.r * 0.6), 0, 2, 3, 2, 0.5, q), charred, q); }
-  if (!burnt) { g.mat(MAT.LEAF); for (const k of t.clumps) drape(g, k, t.leaf, r); }
+  for (const l of t.dead ?? []) tube(g, l, burnt ? charred : silver, q); for (const h of t.hollows ?? []) hollow(g, h, burnt);
+  if (!burnt) {
+    for (const [p, L] of t.ribbons ?? []) for (let i = 0; i < 3; i++) { const a = q() * TAU, w = 0.05 + q() * 0.04, x = p[0] + Math.sin(a) * 0.12, z = p[2] + Math.cos(a) * 0.12, l = L * (0.6 + q() * 0.4), n: V = [Math.sin(a), 0.2, Math.cos(a)], e: V = [x + Math.sin(a) * 0.25, p[1] - l, z + Math.cos(a) * 0.25], c = q() < 0.5 ? 0x8a6a4e : 0x6f5644; triC(g, [[x - w, p[1], z], e, [x + w, p[1], z]], [n, n, n], [c, shade(c, 1.25), c]); }
+    g.mat(MAT.LEAF); for (const k of t.clumps) drape(g, k, t.leaf, r); for (const m of t.mistletoe ?? []) drape(g, { c: [m[0], m[1] - 0.55, m[2]], r: 0.5, h: 0.75, n: 9 }, { crown: m, hue: MISTLETOE, dark: 0x55502f, tip: 0xa8623c, size: 0.95 }, r);
+  }
   return one(g);
 }
 
@@ -205,14 +271,17 @@ function scrub(r: R, burnt: boolean): Model {
   return one(g);
 }
 
-/** Solid blades (the ground cover shader has no leaf texture): eight straight, two seed stalks bent over. */
+/** Solid blades (the ground cover shader has no leaf texture): eight straight ones and two stalks, each a thin stem with a seed head.
+ * uv is not a texture place here: x is the number of the blade, y how far (m) the corner lies to the side of the blade's middle line. Blade n always points
+ * n * 2.39996 radians round, so the grass shader can turn this one tuft into tussock, kangaroo grass, wallaby grass or dead stalks. */
 function tuft(r: R): Model {
   const g = new Geo().mat(MAT.BARK), up: V = [0, 1, 0];
   for (let i = 0; i < 10; i++) {
-    const az = i * 2.39996 + r() * 0.5, o: V = [Math.sin(az), 0, Math.cos(az)], s: V = [o[2], 0, -o[0]], bent = i >= 8, w = 0.021 + r() * 0.01, b = add([0, 0, 0], o, 0.02 + r() * 0.08), h = bent ? 0.4 + r() * 0.06 : 0.36 + (i % 3) * 0.08 + r() * 0.08, lean = bent ? 0.3 + r() * 0.06 : 0.07 + (i % 4) * 0.05 + r() * 0.05;
-    const n = norm(add(o, up, 1.4)), L = add(b, s, -w), Q = add(b, s, w), tip = add(add(b, o, lean), up, h), lo = 0x8c7a48, hi = r() < 0.4 ? 0xcdb67c : 0xb9a468;
-    if (!bent) { triC(g, [L, Q, tip], [n, n, n], [lo, lo, hi]); continue; }
-    const m = add(add(b, o, lean * 0.35), up, h * 1.12), m0 = add(m, s, -w * 0.4), m1 = add(m, s, w * 0.4); triC(g, [L, Q, m1], [n, n, n], [lo, lo, hi]); triC(g, [L, m1, m0], [n, n, n], [lo, hi, hi]); triC(g, [m0, m1, tip], [n, n, n], [hi, hi, hi]);
+    const az = i * 2.39996, o: V = [Math.sin(az), 0, Math.cos(az)], s: V = [o[2], 0, -o[0]], stalk = i >= 8, w = 0.021 + r() * 0.01, b = add([0, 0, 0], o, 0.02 + r() * 0.08), h = stalk ? 0.46 + r() * 0.06 : 0.36 + (i % 3) * 0.08 + r() * 0.08, lean = stalk ? 0.2 + r() * 0.06 : 0.07 + (i % 4) * 0.05 + r() * 0.05;
+    const n = norm(add(o, up, 1.4)), lo = 0x8c7a48, hi = r() < 0.4 ? 0xcdb67c : 0xb9a468, tip = add(add(b, o, lean), up, h);
+    if (!stalk) { triC(g, [add(b, s, -w), add(b, s, w), tip], [n, n, n], [lo, lo, hi], [[i, -w], [i, w], [i, 0]]); continue; }
+    const neck = add(add(b, o, lean * 0.4), up, h * 0.94), mid = mixV(neck, tip, 0.45), m0 = add(mid, s, -0.022), m1 = add(mid, s, 0.022);
+    triC(g, [add(b, s, -0.007), add(b, s, 0.007), neck], [n, n, n], [lo, lo, hi], [[i, -0.007], [i, 0.007], [i, 0]]); triC(g, [neck, m1, tip], [n, n, n], [hi, hi, hi], [[i, 0], [i, 0.022], [i, 0]]); triC(g, [neck, tip, m0], [n, n, n], [hi, hi, hi], [[i, 0], [i, 0], [i, -0.022]]);
   }
   return one(g);
 }
@@ -238,6 +307,9 @@ function stump(): Model {
 export const models: Record<string, (r: () => number) => Model> = {
   gum0: r => build(tall(), r), gum1: r => build(spreading(), r), gum2: r => build(young(), r),
   gum0_burnt: r => build(tall(), r, true), gum1_burnt: r => build(spreading(), r, true), gum2_burnt: r => build(young(), r, true),
+  // two other shapes of each gum, picked by tree number when the map is drawn; each has its own burnt twin
+  gum0b: r => build(tall(1), r), gum0c: r => build(tall(2), r), gum1b: r => build(spreading(1), r), gum1c: r => build(spreading(2), r), gum2b: r => build(young(1), r), gum2c: r => build(young(2), r),
+  gum0b_burnt: r => build(tall(1), r, true), gum0c_burnt: r => build(tall(2), r, true), gum1b_burnt: r => build(spreading(1), r, true), gum1c_burnt: r => build(spreading(2), r, true), gum2b_burnt: r => build(young(1), r, true), gum2c_burnt: r => build(young(2), r, true),
   cypress, cypress_burnt: cypressBurnt,
   scrub: r => scrub(r, false), scrub_burnt: r => scrub(r, true),
   grass_tuft: tuft, stump,

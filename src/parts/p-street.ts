@@ -1,6 +1,7 @@
 // Street and paddock furniture: everything a council, a power company or a cocky leaves standing beside the road.
 // Props are drawn as civilian objects, so plain colours use FLAT and METAL rather than camouflaged PAINT.
 import { Geo, MAT, type Model } from '../render/kit';
+import { text } from './d-bigeast';
 export const budget = 700;
 
 type V = [number, number, number];
@@ -39,6 +40,7 @@ function pole(r: R): Model {
   g.mat(MAT.METAL, GALV).cyl(0, 10.03, 0, 0.145, 0.05, 0.08, 'y', 9);                                // tin cap keeps the rot out
   g.mat(MAT.METAL, GALV).cyl(0, 0.5, 0, 0.215, 0.21, 0.14, 'y', 9);                               // ground-line reinforcing band
   g.mat(MAT.FLAT, 0xd9c23a).box(0, 1.95, 0.175, 0.13, 0.2, 0.02);                                // asset tag
+  g.mat(MAT.FLAT, 0xe4dfcf).box(0.01, 1.5, 0.186, 0.21, 0.29, 0.008, { rz: 0.05 }).color(0x4a4c50).box(0.01, 1.55, 0.192, 0.12, 0.11, 0.006, { rz: 0.05 }).box(0.0, 1.42, 0.192, 0.15, 0.02, 0.006); g.color(0xcfc4a2).box(-0.02, 1.13, 0.188, 0.16, 0.1, 0.006, { rz: -0.2 });      // garage sale notice, and the corner of an older one
   g.mat(MAT.METAL, 0x4a4d4e).box(0.185, 1.35, 0, 0.05, 2.7, 0.06);                                  // earth cable guard
   g.mat(MAT.FLAT, shade(0x85735c, tone)).box(0, ARM, 0.17, 2.6, 0.15, 0.11);                         // crossarm
   g.mat(MAT.METAL, GALV);
@@ -72,6 +74,9 @@ function light(): Model {
   g.cyl(0, 0.75, 0, 0.115, 0.108, 1.25, 'y', 10, false).cyl(0, 4.44, 0, 0.09, 0.055, 6.13, 'y', 10, false).cyl(0, 1.4, 0, 0.108, 0.09, 0.05, 'y', 10, false);
   g.mat(MAT.FLAT, 0x82888a).box(0, 0.8, 0.108, 0.12, 0.42, 0.03);                                 // access door
   g.mat(MAT.FLAT, 0xd9c23a).box(0, 1.75, 0.092, 0.08, 0.12, 0.012);
+  g.mat(MAT.FLAT, 0xc8543a).box(0.03, 1.38, 0.106, 0.1, 0.07, 0.006, { rz: 0.2 }).color(0x3f7f95).box(-0.03, 1.24, 0.107, 0.08, 0.08, 0.006, { rz: -0.3 });    // band stickers
+  g.mat(MAT.METAL, GALV).box(0, 5.6, 0.36, 0.035, 0.035, 0.7).box(0, 4.45, 0.36, 0.035, 0.035, 0.7);
+  for (const s of [0, Math.PI]) { g.push(0, 5.02, 0.38, 0, Math.PI / 2 + s).mat(MAT.FLAT, 0x9a4a34).quad([-0.29, -0.55, 0.004], [0.29, -0.55, 0.004], [0.29, 0.56, 0.004], [-0.29, 0.56, 0.004]).color(0xd9b45a).quad([-0.29, -0.55, 0.007], [0.29, -0.55, 0.007], [0.29, -0.3, 0.007], [-0.29, -0.3, 0.007]); text(g, 'TARRIN', 0, 0.3, 0.008, 0.021, 0xeadfc4); text(g, 'SHOW', 0, 0.1, 0.008, 0.028, 0xeadfc4); g.pop(); }    // council banner, faded
   g.mat(MAT.METAL, GALV); pipe(g, [[0, 7.4, 0], [0.1, 7.82, 0], [0.42, 8.08, 0], [0.95, 8.18, 0], [1.62, 8.22, 0]], 0.042, 7);
   g.mat(MAT.FLAT, 0x73797b).box(1.95, 8.23, 0, 0.78, 0.12, 0.32, { bevel: 0.03, taper: [0.86, 0.7] });   // LED head
   g.mat(MAT.LIGHT, 0xffd9a0).box(1.98, 8.14, 0, 0.54, 0.08, 0.23, { taper: [1.12, 1.15] });
@@ -107,6 +112,7 @@ function bin(r: R): Model {
   const g = new Geo(), body = 0x2f4636;
   g.push(-0.4, 0, 0, 0, (r() - 0.5) * 0.16); wheelie(g, body, 0xb3271f, 0); g.pop();                   // red: landfill
   g.push(0.42, 0, 0.05, 0, 0.12 + r() * 0.16); wheelie(g, body, 0xf0bd16, 0.17); g.pop();                // yellow: recycling, overfull as usual
+  text(g.push(-0.4, 0, 0, 0, 0), '14', 0, 0.8, 0.345, 0.03, 0xe6e4da); g.pop();                         // house number in white paint
   g.mat(MAT.FLAT, 0xa98558).push(0.42, 0, 0.05, 0, 0.2).box(0.05, 1.03, 0.2, 0.36, 0.1, 0.22, { rz: 0.12 }).pop();
   return one(g);
 }

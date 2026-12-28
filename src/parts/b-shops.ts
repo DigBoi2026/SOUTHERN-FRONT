@@ -1,5 +1,6 @@
 // Suburban strip shop and the corner Railway Hotel.
 import { Geo, MAT, type BuildingModel, type Rand } from '../render/kit';
+import { text } from './d-bigeast';
 
 type V = [number, number, number];
 type P2 = [number, number];
@@ -70,6 +71,11 @@ const TRADES: readonly Trade[] = [
   { logo: 'bottle', bg: 0x1f5b43, fg: 0xf0c84a, ac: 0xf2ede0 },
   { logo: 'loaf', bg: 0xc4603f, fg: 0xf3dfae, ac: 0x6a2f22 },
 ];
+/** What each trade paints along the edge of its awning. The striped awnings carry theirs on the window instead. */
+const WORDS: Record<Logo, string> = { cone: 'MILK BAR', fish: 'FRESH FISH', cross: 'CHEMIST', cup: 'COFFEE', pole: 'BARBER', bolt: 'ELECTRICAL', bottle: 'BOTTLE SHOP', loaf: 'BAKERY' };
+/** Signs painted on the side walls long before these tenants, laid on as tinted brickwork so the courses run through the paint. */
+const GHOSTS = [['TARRIN', 'FLOUR'], ['VELLA', 'BOOTS'], ['GOANNA', 'TEA'], ['PERCH', 'TOBACCO'], ['HALLORAN', 'SADDLERY']] as const;
+const blend = (a: number, b: number, t: number) => [16, 8, 0].reduce((o, s) => o | (Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s), 0);
 /** Logo about 1 unit high, centred on the origin, in the plane z. */
 function logo(g: Geo, t: Trade, z: number, s: number, fg = t.fg, ac = t.ac) {
   g.push(0, 0, z, 0, 0, 0, s).mat(MAT.SIGN, fg);
@@ -167,7 +173,7 @@ function shop({ w, d, h }: Size, r: Rand): BuildingModel {
     // painted valance: stripes for the milk bar and the barber, a colour band for everyone else
     g.push(0, 0, D + OUT);
     if (t.logo === 'cone' || t.logo === 'pole') { const n = Math.round((b - a) / 0.42), c = (b - a) / n; g.color(t.fg); for (let i = 0; i < n; i += 2) rect(g, a + i * c, AY - 0.06, a + (i + 1) * c, AY + 0.4, 0.025); }
-    else { g.color(t.ac); rect(g, a, AY - 0.06, b, AY + 0.06, 0.025); g.color(t.fg); rect(g, cx - uw * 0.22, AY + 0.14, cx + uw * 0.22, AY + 0.3, 0.025); }
+    else { g.color(t.ac); rect(g, a, AY - 0.06, b, AY + 0.06, 0.025); text(g, WORDS[t.logo], cx, AY + 0.345, 0.025, uw < 6 ? 0.05 : 0.054, t.fg, MAT.SIGN); }
     g.pop();
     // tie rods clear of the painted panel
     g.mat(MAT.METAL, 0x4c5052); for (const x of [x0 + 0.24, x1 - 0.24]) { rod(g, [x, 5.0, D], [x, AY + 0.3, D + OUT - 0.12], 0.028); g.box(x, 5.0, D + 0.03, 0.18, 0.18, 0.06); }
@@ -245,8 +251,34 @@ function shop({ w, d, h }: Size, r: Rand): BuildingModel {
   const lids = [0xc8392f, 0xe3b92f, 0x2f7d4a];
   for (let i = 0; i < 2 + (r() < 0.5 ? 1 : 0); i++) { const x = rs * (2.7 + i * 0.72); g.mat(MAT.PMETAL, 0x2f4a3c).box(x, 0.5, 0.42, 0.55, 0.95, 0.62, { taper: [1.12, 1.12] }).mat(MAT.FLAT, lids[i]).box(x, 1.02, 0.44, 0.66, 0.08, 0.76); }
   const crates = [0x2f62a8, 0xb83a30, 0x2f62a8, 0xd9a52e]; for (let i = 0; i < 4; i++) g.mat(MAT.FLAT, crates[(i + first) % 4]).box(rs * 0.05 + (i % 2) * 0.02, 0.15 + i * 0.29, 0.3, 0.36, 0.27, 0.36, { ry: i * 0.12 });
+  // painted out: somebody's tag, and the owner's opinion of it
+  g.mat(MAT.BRICK, blend(brick, 0xb9b6aa, 0.55)); const tx = rs * -4.75; rect(g, tx - 0.55, 0.7, tx + 0.45, 1.95, 0.012); rect(g, tx - 0.2, 0.55, tx + 0.6, 1.5, 0.014);
+  g.mat(MAT.FLAT, 0x9c7b52).box(rs * -0.62, 0.3, 0.38, 0.5, 0.36, 0.42, { ry: 0.2 }).color(0xb08e62).box(rs * -0.6, 0.6, 0.36, 0.42, 0.24, 0.36, { ry: -0.15 });      // flattened cartons
   g.pop();
+
+  // extras, picked from what the shop already is so nothing above moves
+  const own = (first + shape * 2 + (twin ? 1 : 0)) % 5, ghost = GHOSTS[own], paper = blend(brick, 0xe6dcc0, 0.42), ink = blend(brick, own % 2 ? 0x2c3a4c : 0x4a2420, 0.5);
+  for (const s of [-1, 1]) {
+    g.push(s * W, 0, 0, 0, (s * Math.PI) / 2); const gx = s * 1.5;
+    if (own !== 3 || s > 0) { g.mat(MAT.BRICK, paper); rect(g, gx - 1.9, 2.72, gx + 1.9, 4.22, 0.01); g.color(ink); for (const y of [2.8, 4.1]) rect(g, gx - 1.8, y, gx + 1.8, y + 0.045, 0.016); text(g, ghost[0], gx, 3.98, 0.017, 0.105, ink, MAT.BRICK); text(g, ghost[1], gx, 3.32, 0.017, 0.075, ink, MAT.BRICK); }
+    g.mat(MAT.PMETAL, 0x9a9f9d).box(s * -1.2, 2.35, 0.03, 4.6, 0.045, 0.045).box(s * -3.4, 3.2, 0.03, 0.045, 1.7, 0.045);                                             // conduit
+    if (s === (own % 2 ? 1 : -1)) { g.mat(MAT.PMETAL, 0xd4d1c6).box(s * 3.1, 2.75, 0.24, 0.85, 0.6, 0.34); g.mat(MAT.FLAT, 0x3a3e40); disc(g, s * 3.1 - 0.1, 2.75, 0.22, 0.415, 9); g.mat(MAT.METAL, 0x6d7072).box(s * 3.1, 2.42, 0.2, 0.7, 0.04, 0.4); }   // side condenser
+    g.pop();
+  }
+  g.push(0, 0, D);
+  if (shape === 1 || shape === 2) { g.mat(MAT.RENDER, blend(paint, 0x6a5a48, 0.35)); text(g, String([1912, 1926, 1934, 1908, 1951][own]), 0, shape === 1 ? 5.88 : 6.02, 0.02, 0.062, blend(paint, 0x4a3e34, 0.5), MAT.RENDER); }       // the year it went up
+  g.mat(MAT.PMETAL, 0xdedcd2).box(own % 2 ? W - 0.5 : -W + 0.5, AY - 0.12, 0.16, 0.12, 0.12, 0.26).mat(MAT.FLAT, 0x16181a).box(own % 2 ? W - 0.5 : -W + 0.5, AY - 0.13, 0.3, 0.07, 0.07, 0.03);                                                 // camera under the awning
+  g.mat(MAT.PMETAL, 0xc23a2c).box(own % 2 ? -W + 0.2 : W - 0.2, 2.5, 0.05, 0.2, 0.28, 0.1);                                                                       // alarm bell box
+  g.mat(MAT.FLAT, 0xe9e6da); rect(g, W - 0.29, 1.35, W - 0.09, 1.65, 0.015); g.color(0x5a5e62); for (let i = 0; i < 4; i++) rect(g, W - 0.26, 1.59 - i * 0.06, W - 0.12 - (i % 2) * 0.03, 1.61 - i * 0.06, 0.02);                    // opening hours
+  g.pop();
+  onRoof(-W * 0.3, 1.1, () => { if (own < 3) g.mat(MAT.FLAT, 0x9c3b22).sphere(0, 0.1, 0, 0.15, 0.1, 0.1, 7, 5); else g.mat(MAT.FLAT, 0xb9c94a).sphere(0, 0.05, 0, 0.05, 0.05, 0.05, 5, 4).color(0xd8d4c8).box(0.7, 0.03, 0.4, 0.36, 0.05, 0.36, { ry: 0.5 }); });             // the ball nobody climbed up for
   return { geo: g, windows };
+}
+
+/** Who trades in the shop these numbers build, and where along its front, for anything that hangs a sign on it. Reads the numbers in the order shop() does. */
+export function tenants(w: number, r: Rand): { logo: string; x: number; w: number }[] {
+  for (let i = 0; i < 4; i++) r(); const twin = r() < 0.45, first = Math.floor(r() * TRADES.length); if (!twin) return [{ logo: TRADES[first].logo, x: 0, w }];
+  return [{ logo: TRADES[first].logo, x: -w / 4, w: w / 2 }, { logo: TRADES[(first + 1 + Math.floor(r() * (TRADES.length - 1))) % TRADES.length].logo, x: w / 4, w: w / 2 }];
 }
 
 // ---------------------------------------------------------------- pub

@@ -3,7 +3,7 @@ import { Geo, MAT, type Model } from '../render/kit';
 export const budget = 3000;
 const one = (geo: Geo): Model => ({ parts: [{ name: 'hull', geo }] });
 const GALV = 0x9aa0a0, STEEL = 0x5b5f60, CONC = 0xa8a499, WHITE = 0xecebe4, BLACK = 0x1b1c1d, GREEN = 0x1f5a3c, BRICK = 0x9a4f38;
-const FONT: Record<string, string> = { A: '75755', B: '75657', C: '74447', D: '65556', E: '74647', F: '74644', G: '74557', H: '55755', I: '72227', K: '55655', L: '44447', M: '57755', N: '75555', O: '75557', P: '75744', R: '75655', S: '74717', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', '.': '00002' };
+const FONT: Record<string, string> = { A: '75755', B: '75657', C: '74447', D: '65556', E: '74647', F: '74644', G: '74557', H: '55755', I: '72227', K: '55655', L: '44447', M: '57755', N: '75555', O: '75557', P: '75744', R: '75655', S: '74717', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', J: '11157', Q: '75571', X: '55255', Z: '71247', '-': '00700', '&': '25257', '/': '11244', ':': '02020', '.': '00002' };
 /** Block letters centred on x with the top at y, facing +Z. px is one dot in metres. */
 export function text(g: Geo, s: string, x: number, y: number, z: number, px: number, color: number, mat: number = MAT.FLAT) {
   g.mat(mat, color); let cx = x - (s.length * 4 - 1) * px / 2;
@@ -39,13 +39,16 @@ function scoreboard(): Model {
   const g = new Geo(); g.mat(MAT.METAL, STEEL); for (const x of [-3.6, 0, 3.6]) g.box(x, 1.2, -0.2, 0.16, 3.6, 0.16);
   g.mat(MAT.PMETAL, 0x24304a).box(0, 4.4, 0, 9, 3.6, 0.3).mat(MAT.PMETAL, 0x24304a).box(0, 6.35, 0, 9.4, 0.3, 0.9); text(g, 'TARRIN OVAL', 0, 6, 0.16, 0.12, WHITE);
   g.mat(MAT.FLAT, WHITE).box(0, 5.22, 0.155, 8.6, 0.04, 0.02); text(g, 'HOME', -2.5, 4.9, 0.16, 0.15, WHITE); text(g, 'AWAY', -2.5, 3.8, 0.16, 0.15, WHITE); g.mat(MAT.FLAT, BLACK).box(2, 4.53, 0.155, 4.4, 0.96, 0.02).box(2, 3.43, 0.155, 4.4, 0.96, 0.02); text(g, '9.7.61', 2, 4.9, 0.17, 0.15, 0xe8c64a); text(g, '9.4.58', 2, 3.8, 0.17, 0.15, 0xe8c64a);
+  for (const [x, c, s] of [[-2.95, 0xd8d2be, 'VELLA FRUIT'], [0, 0x2a5a48, 'TARRIN TYRES'], [2.95, 0x8a3a2c, 'PERCH HARDWARE']] as const) { g.mat(MAT.FLAT, c).box(x, 2.86, 0.1, 2.8, 0.5, 0.05); text(g, s, x, 2.96, 0.13, 0.044, x < 0 ? 0x5a2f22 : WHITE); }   // sponsors along the foot
   g.mat(MAT.TIMBER, 0x7b6a55).box(0, 2.5, 0.6, 9, 0.1, 1.1); return one(g);
 }
 /** Granite obelisk in the park off Main Street. */
 function memorial(): Model {
   const g = new Geo(); g.mat(MAT.FLAT, 0x9b978c).box(0, 0, 0, 6.4, 0.5, 6.4).mat(MAT.FLAT, 0xaaa69b).box(0, 0.4, 0, 4.6, 0.32, 4.6).mat(MAT.FLAT, 0x8c8a86).box(0, 1.35, 0, 1.9, 1.7, 1.9, { bevel: 0.06 }).box(0, 2.3, 0, 2.2, 0.22, 2.2);
   g.box(0, 5, 0, 1.25, 5.3, 1.25, { taper: [0.62, 0.62] }).box(0, 8, 0, 0.78, 0.7, 0.78, { taper: [0.05, 0.05] }); for (let q = 0; q < 4; q++) { g.push(0, 0, 0, 0, q * Math.PI / 2).mat(MAT.METAL, 0x5a4a2a).box(0, 1.4, 0.955, 1.3, 1, 0.03); g.mat(MAT.METAL, 0xc7a552); for (let i = 0; i < 6; i++) g.box(0, 1.75 - i * 0.13, 0.975, 0.95 - (i * 3 % 4) * 0.09, 0.035, 0.01); g.pop(); }
-  text(g, 'LEST WE FORGET', 0, 0.78, 0.99, 0.022, 0xd9bb6a); g.mat(MAT.FLAT, WHITE).cyl(4.4, 4.5, 0, 0.07, 0.04, 9, 'y', 8).mat(MAT.FLAT, 0x6b5138).box(-4.4, 0.46, 0, 0.45, 0.07, 1.9).mat(MAT.METAL, STEEL); for (const z of [-0.7, 0.7]) g.box(-4.4, 0.2, z, 0.4, 0.5, 0.07); return one(g);
+  text(g, 'LEST WE FORGET', 0, 0.78, 0.99, 0.022, 0xd9bb6a);
+  for (const [x, z, k] of [[-0.55, 1.35, 1], [0.5, 1.4, 0.8]]) { g.push(x, 0.62, z, -1.15).mat(MAT.FLAT, 0x3f5a34); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; g.box(Math.cos(a) * 0.24 * k, Math.sin(a) * 0.24 * k, 0, 0.17, 0.1, 0.06, { rz: a + 1.57 }); } g.color(0xb3271f); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.4; g.box(Math.cos(a) * 0.24 * k, Math.sin(a) * 0.24 * k, 0.045, 0.09, 0.09, 0.03, { rz: a }); } g.pop(); }   // wreaths, poppies in them
+  g.mat(MAT.FLAT, WHITE).cyl(4.4, 4.5, 0, 0.07, 0.04, 9, 'y', 8).mat(MAT.FLAT, 0x6b5138).box(-4.4, 0.46, 0, 0.45, 0.07, 1.9).mat(MAT.METAL, STEEL); for (const z of [-0.7, 0.7]) g.box(-4.4, 0.2, z, 0.4, 0.5, 0.07); return one(g);
 }
 /** Fired bricks on pallets, two high, strapped. */
 function bricks(r: () => number): Model {

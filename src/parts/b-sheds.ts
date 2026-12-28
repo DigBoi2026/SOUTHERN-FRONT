@@ -316,6 +316,13 @@ function shed({ w, d, h }: Size, r: Rand): BuildingModel {
   g.mat(MAT.PMETAL, 0xb03328); g.push(dx[0] + 2.45, F, zF); bx(g, 0, 0.32, 1.0, 1.65, 0, 0.2, 'k'); g.pop();   // hose reel cabinet
   g.push(hw, F, mz, 0, Math.PI / 2); g.mat(MAT.PMETAL, 0x9ea3a2); bx(g, 3.0, 3.9, 0.7, 2.2, 0, 0.3, 'k'); bx(g, 3.35, 3.45, 2.2, eave - F, 0, 0.1, 'kb'); g.pop();   // switchboard and conduit
 
+  // signs of long use: a tenant painted out on the side wall, patched dents, a cage of gas and a smokers' chair
+  const sk = (k: number) => [16, 8, 0].reduce((o, q) => o | (Math.min(255, Math.round(((skin >> q) & 255) * k)) << q), 0), wm = tilt ? MAT.CONCRETE : MAT.CORRUGATED;
+  g.push(hw, F, mz, 0, Math.PI / 2); g.mat(wm, sk(1.13)); plate(g, -3.6, 1.9, 3.2, 4.6, 0.01); g.color(sk(0.93)); for (const [a, b] of [[-3.2, -2.5], [-2.2, -1.5], [-1.2, -0.9], [-0.6, 0.1], [0.4, 1.4]]) plate(g, a, b, 3.5, 4.3, 0.016); g.pop();
+  g.push(-hw, F, mz, 0, -Math.PI / 2); g.mat(MAT.PMETAL, sk(0.86)); plate(g, 1.9, 3.1, 1.35, 2.5, 0.015); g.mat(MAT.METAL, 0x6d7072); for (const x of [1.96, 3.0]) for (const y of [1.42, 2.4]) plate(g, x, x + 0.04, y, y + 0.04, 0.02); g.pop();
+  g.push(4.6, F, zB - 0.6, 0, Math.PI); g.mat(MAT.METAL, 0x5d6468); for (const x of [-0.9, 0.9]) for (const z of [-0.35, 0.35]) bx(g, x - 0.025, x + 0.025, 0, 1.5, z - 0.025, z + 0.025, 'tb'); for (const y of [0.05, 1.45]) bx(g, -0.92, 0.92, y, y + 0.04, -0.37, 0.37); g.mat(MAT.PMETAL, 0xc9cdca); for (const [x, c] of [[-0.6, 0xc9cdca], [-0.2, 0x2f6b4a], [0.2, 0x2f6b4a], [0.6, 0xb03328]] as const) g.color(c).cyl(x, 0.62, 0, 0.15, 0.15, 1.05, 'y', 7); g.pop();
+  g.mat(MAT.FLAT, 0xd8d4c8).box(-3.4, F + 0.42, zB - 0.75, 0.46, 0.05, 0.44).box(-3.4, F + 0.7, zB - 0.54, 0.46, 0.5, 0.05); for (const x of [-3.6, -3.2]) for (const z of [-0.93, -0.57]) g.box(x, F + 0.2, zB + z, 0.05, 0.42, 0.05); g.mat(MAT.FLAT, 0x6d4a34).cyl(-2.95, F + 0.12, zB - 0.7, 0.11, 0.13, 0.24, 'y', 7);
+
   // firing positions ------------------------------------------------------------
   const P = F, H2 = Math.PI / 2;
   windows.push([acx + aF[0].x0 + 0.85, P + 3.35, az1, 0], [acx + 2.2, P + 3.35, az1, 0], [acx - 1.9, P + 0.9, az1, 0], [dx[openI] - 1.2, P + 1.0, zF, 0], [dx[openI] + 1.2, P + 1.0, zF, 0]);
@@ -329,6 +336,7 @@ function shed({ w, d, h }: Size, r: Rand): BuildingModel {
   else { const ww = textW(name, 0.13) + 0.7; g.mat(MAT.SIGN, WHITE); bx(g, scx - ww / 2, scx + ww / 2, sy - 0.42, sy + 0.42, saw ? zF : sz - 0.22, sz); if (!saw) { g.mat(MAT.METAL, STEEL); for (const q of [-1, 1]) bx(g, scx + q * ww * 0.35 - 0.05, scx + q * ww * 0.35 + 0.05, sy - 0.75, sy - 0.42, zF, sz - 0.05, 'kt'); }
     text(g, name, scx, sy, sz + 0.015, 0.56, trimHue, 0.13); }
   dx.forEach((x, i) => { const nx = f * (x - dw / 2 - 0.55), n = String(f > 0 ? i + 1 : 3 - i); g.mat(MAT.SIGN, YELLOW); plate(g, nx - 0.24, nx + 0.24, 2.6, 3.2, zF + 0.02); text(g, n, nx, 2.9, zF + 0.035, 0.42, 0x1d1d1d); });
+  { const x = f * (hw - 0.55); g.mat(MAT.PMETAL, WHITE); plate(g, x - 0.38, x + 0.38, 1.75, 2.75, zF + 0.03); g.color(0x1f5f9c); plate(g, x - 0.34, x + 0.34, 2.38, 2.7, zF + 0.036); text(g, 'STOP', x, 2.54, zF + 0.042, 0.16, WHITE); g.mat(MAT.PMETAL, 0x2b2d2f); for (let i = 0; i < 4; i++) plate(g, x - 0.3, x + 0.3 - (i * 3 % 4) * 0.07, 2.22 - i * 0.11, 2.27 - i * 0.11, zF + 0.036); }   // site rules
   return { geo: g, windows };
 }
 

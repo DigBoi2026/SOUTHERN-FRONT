@@ -212,6 +212,7 @@ export function make(): MapData {
   for (const [x, z, w, d] of [[1030, 514, 172, 58], [1004, 1560, 52, 34], [1078, 1552, 60, 44], [388, 1020, 22, 44]]) for (let c = -d / 2; c < d / 2; c += CELL) for (let a = -w / 2; a < w / 2; a += CELL) m.taken[Math.floor((z + c) / CELL) * N + Math.floor((x + a) / CELL)] = 1;   // no trees through the asphalt
   // boundary fence round the oval, open at both ends, both wings and on the slants
   for (let i = 0; i < 48; i++) { if (i % 6 === 0 || i % 12 === 1 || i % 12 === 11) continue; const f = (k: number): P => [OVAL.x + Math.cos(k / 48 * TAU) * (OVAL.rx + 1.5), OVAL.z + Math.sin(k / 48 * TAU) * (OVAL.rz + 1.5)], [a, b] = [f(i), f(i + 1)]; m.fence('picket', a[0], a[1], b[0], b[1]); }
+  for (const [x, z, r] of WOODS) m.b2('copse', x, z, r);
   shape(m, cutS, cutN);
   plant(m, FIELDS, corner);
   dress(m, spine, boundary);
@@ -268,6 +269,8 @@ function shape(m: MB, cutS: P[], cutN: P[]) {
   } if (!moved) break; }
 }
 
+/** Thick stands of gums a squad can hold, on the ways in to the points. Each has a twin turned about the centre, and none is near the oval: the grandstand and the gym are what there is to hold there. */
+const WOODS: [number, number, number][] = [[874, 1358, 0], [1096, 1366, 0], [626, 1326, 0], [1322, 1104, 0]];
 /** Creek gums, windbreaks, orchards, bush on the hills. Thick enough to hide in, never across a road. */
 function plant(m: MB, fields: Field[], corner: (x: number, z: number, w: number, d: number, a: number, u: number, v: number) => P) {
   const { rng } = m, clearing = (x: number, z: number) => dist(x, z, BASE0[0], BASE0[1]) < 74 || dist(x, z, W - BASE0[0], W - BASE0[1]) < 74;
@@ -295,6 +298,8 @@ function plant(m: MB, fields: Field[], corner: (x: number, z: number, w: number,
   grove(918, 502, 44, 26); grove(1100, 916, 34, 14); grove(936, 1140, 26, 10); grove(1588, 1034, 96, 40, 4); grove(1562, 900, 40, 22); grove(462, 1150, 34, 16);
   // back yards and nature strips
   for (const [x0, z0, x1, z1, n] of [[850, 780, 1190, 1268, 290], [840, 420, 1200, 640, 110], [850, 1430, 1210, 1620, 110], [1390, 540, 1560, 740, 40], [580, 1330, 780, 1470, 40], [580, 850, 720, 980, 30], [590, 1180, 790, 1230, 30]]) for (let i = 0; i < n; i++) { const x = rng.range(x0, x1), z = rng.range(z0, z1); if (Math.abs(z - C) > 34 || Math.abs(x - C) > 125) tree(x, z, rng.int(3), 0.85); }
+  // the stands: a ring of big gums, a few inside, wattle between them. The same trees for both sides
+  for (const b of m.buildings) if (b.kind === 'copse' && b.z > C) for (let i = 0; i < 13; i++) { const wat = i % 4 === 3, a = i * 2.4, q = i < 4 ? 0.34 : 0.86, w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d, x = Math.cos(a) * w * 0.5 * q, z = Math.sin(a) * d * 0.5 * q, s = wat ? 0.8 : rng.range(0.85, 1.15), r = rng.range(0, 6.28); for (const k of [1, -1]) m.trees.push({ x: k > 0 ? b.x + x : W - b.x - x, z: k > 0 ? b.z + z : W - b.z - z, k: wat ? 4 : i % 3, s, r }); }
   for (let i = 0; i < 220; i++) tree(rng.range(10, W - 10), rng.range(10, W - 10), rng.int(3), 1.1);                         // lone paddock gums
 }
 

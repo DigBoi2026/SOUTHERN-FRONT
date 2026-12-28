@@ -1,6 +1,7 @@
 // Outer-Melbourne houses: the 1970s-80s brick veneer and the 1990s-2000s two-storey.
 // A house is described by its front profile (Seg[]): walls, slabs and the hipped roof are all derived from it.
 import { Geo, MAT, type BuildingModel, type Rand } from '../render/kit';
+import { text } from './d-bigeast';
 
 type P2 = [number, number];
 type P3 = [number, number, number];
@@ -344,6 +345,34 @@ class House {
     bar(0.14, -a, -h, -a + t, h); bar(0.14, -a, -h, a, -h + t);
     g.pop().pop();
   }
+  /** A pair of 45 kg gas bottles chained to the wall, with the changeover regulator. */
+  gasBottles(x: number, z: number, yaw: number): void {
+    const g = this.g; this.on(x, z, yaw, () => {
+      g.mat(MAT.CONCRETE, 0x9b968b).box(0, 0.0, 0.3, 1.0, 0.16, 0.5); g.mat(MAT.PMETAL, 0xc6cac8); for (const s of [-1, 1]) g.cyl(s * 0.22, 0.66, 0.28, 0.185, 0.185, 1.15, 'y', 7, false).cyl(s * 0.22, 1.29, 0.28, 0.185, 0.06, 0.12, 'y', 7);
+      g.mat(MAT.METAL, 0x9a5b38).box(0, 1.55, 0.06, 0.5, 0.03, 0.03); g.mat(MAT.METAL, 0x55585a).box(0, 0.95, 0.475, 0.84, 0.03, 0.02);
+    });
+  }
+  /** Slimline rainwater tank off the back downpipe. */
+  rainTank(x: number, z: number, yaw: number, col: number): void {
+    const g = this.g; this.on(x, z, yaw, () => { g.mat(MAT.CONCRETE, 0x9b968b).box(0, 0, 0.45, 2.1, 0.16, 0.8); g.mat(MAT.CORRUGATED, col).box(0, 0.98, 0.45, 1.9, 1.8, 0.62, { bevel: 0.12 }); g.mat(MAT.METAL, 0x6d7072).box(0.7, 0.3, 0.79, 0.06, 0.06, 0.1); g.mat(MAT.PMETAL, this.look.trim).box(-0.75, 2.1, 0.3, 0.09, 0.5, 0.09); });
+  }
+  hoseReel(x: number, z: number, yaw: number): void { const g = this.g; this.on(x, z, yaw, () => { g.mat(MAT.FLAT, 0x3f6b46).cyl(0, 0.85, 0.09, 0.19, 0.19, 0.12, 'z', 9); g.mat(MAT.FLAT, 0xb9bcae).cyl(0, 0.85, 0.16, 0.07, 0.07, 0.03, 'z', 6); g.mat(MAT.METAL, 0xb08a4a).box(0, 0.45, 0.05, 0.04, 0.16, 0.08); }); }
+  pot(x: number, y: number, z: number, s: number, leaf: number): void { this.g.mat(MAT.FLAT, 0xa65f3e).cyl(x, y + 0.17 * s, z, 0.12 * s, 0.17 * s, 0.34 * s, 'y', 7).mat(MAT.LEAF, leaf).sphere(x, y + 0.52 * s, z, 0.24 * s, 0.26 * s, 0.24 * s, 6, 4); }
+  /** Lid up, gas bottle underneath, nobody coming back for the snags. */
+  barbecue(x: number, y: number, z: number, ry: number): void { const g = this.g.push(x, y, z, 0, ry); g.mat(MAT.TIMBER, 0x7a5a3e).box(0, 0.42, 0, 1.0, 0.5, 0.5).mat(MAT.PMETAL, 0x2a2c2e).box(0, 0.8, 0, 1.05, 0.2, 0.56).box(0, 1.05, -0.26, 1.0, 0.42, 0.06, { rx: -0.25 }).mat(MAT.METAL, 0x9a9d9c).box(0, 0.91, 0.02, 0.92, 0.02, 0.42); g.pop(); }
+  /** Tarp over a hole in the roof, held down with bricks and an old tyre. Lies on the back slope of the main roof. */
+  tarp(cx: number, col: number): void {
+    const { r, y, p } = this.roofs[0], g = this.g.push(cx, y, r.z0, Math.atan(p), BACK, 0); g.mat(MAT.FLAT, col).box(0, 0.09, -1.75, 2.7, 0.03, 2.1, { ry: 0.05 }).color(shade(col, 0.82)).box(0.3, 0.11, -1.75, 0.03, 0.015, 2.0).box(-0.6, 0.11, -1.7, 0.03, 0.015, 2.0);
+    g.mat(MAT.FLAT, 0x8a4a36); for (const [a, b] of [[-1.15, -0.9], [1.15, -0.85], [-1.1, -2.6], [1.2, -2.6]]) g.box(a, 0.16, b, 0.24, 0.1, 0.12, { ry: a }); g.mat(MAT.RUBBER, 0x1b1b1d).cyl(0.1, 0.18, -1.1, 0.3, 0.3, 0.16, 'y', 9); g.pop();
+  }
+  /** Skylight dome on the back slope. */
+  skylight(cx: number, up: number): void { const { r, y, p } = this.roofs[0], g = this.g.push(cx, y, r.z0, Math.atan(p), BACK, 0); g.mat(MAT.PMETAL, 0xb9bcba).box(0, 0.08, -up, 0.78, 0.14, 0.78).mat(MAT.GLASS, 0x9fb4b8).box(0, 0.18, -up, 0.66, 0.1, 0.66, { taper: [0.7, 0.7] }); g.pop(); }
+  /** Spinning roof vent. */
+  whirly(x: number, z: number): void { const y = this.roofY(x, z); this.g.mat(MAT.METAL, 0xa9adb0).cyl(x, y + 0.12, z, 0.15, 0.15, 0.34, 'y', 7, false).sphere(x, y + 0.4, z, 0.22, 0.18, 0.22, 7, 4); }
+  /** Telephone and network boxes with their cable tacked up the wall. */
+  netBox(x: number, z: number, yaw: number): void { this.on(x, z, yaw, () => { this.g.mat(MAT.PMETAL, 0xd6d4c9).box(0, 1.35, 0.05, 0.26, 0.34, 0.1).mat(MAT.FLAT, 0x2b2d2f).box(0.02, 1.98, 0.015, 0.02, 0.92, 0.02); }); }
+  /** Street number, put on after mirroring so that it reads. */
+  number(x: number, y: number, z: number, n: number, col: number): void { this.g.push(x, y, z); this.g.mat(MAT.FLAT, shade(col, 0.45)).box(0, 0, 0.012, 0.32, 0.2, 0.02); text(this.g, String(n), 0, 0.065, 0.026, 0.026, 0xe9e5d8); this.g.pop(); }
   finish(mirrored: boolean): BuildingModel {
     this.capping();
     if (mirrored) { flipX(this.g); this.windows = this.windows.map(([x, y, z, a]): Win => [-x, y, z, -a]); }
@@ -461,7 +490,17 @@ function house(s: Size, r: Rand): BuildingModel {
   h.furnish('bed', bk(0.15), fl, zi + 1.1, 0, pick(r, CLOTH)); h.furnish(r() < 0.5 ? 'cot' : 'bed', bk(0.85), fl, zi + 1.1, 0, pick(r, CLOTH)); h.furnish('kitchen', bk(0.5), fl, hall - 0.45, 0, 0xb08a55);
   h.furnish('couch', lx, fl, hall + 0.65, 0, pick(r, CLOTH)); h.furnish('table', bk(0.42), fl, zi + 1.7, 0, 0x8a5a34);
 
+  // the small things that tell one veneer from the next. Chosen by what has been built already, so the design above never shifts
+  const own = (layout * 3 + (chim ? 1 : 0) + Math.floor(cool * 10) + (mirrored ? 5 : 0)) % 5;
+  h.gasBottles(bk(0.27), back, BACK); h.netBox(R, back + (own % 2 ? 6.1 : 2.95), RIGHT);
+  if (own !== 2) h.hoseReel(bk(0.795), back, BACK);
+  if (own === 0 || own === 3) h.whirly(bk(0.52), back + 1.7); else h.skylight(bk(0.54), 2.2);
+  if (own === 1 || own === 4) h.barbecue(bk(0.4) + 0.75, 0.13, back - 0.6, 0); else h.pot(bk(0.4) - 0.95, 0.13, back - 0.65, 1, 0x5d6d3c);
+  if (own < 3) { h.pot(doorX + 1.3, fl - 0.05, porchZ + 0.3, 0.95, [0x4d6236, 0x7a5a6a, 0x6d7548][own]); h.pot(doorX - 1.02, fl - 0.05, porchZ + 0.32, 0.75, 0x55703f); }
+  if (own === 2) h.rainTank(L, back + 1.0 + 4.9, LEFT, 0x7d8c7a);
+
   const sign = r() < 0.22, m = h.finish(mirrored);
+  h.number((mirrored ? -1 : 1) * (doorX - 0.86), 1.52, porchZ, [14, 7, 32, 5, 21][own], trim);
   if (sign) h.soldBoard((mirrored ? -1 : 1) * (layout === 2 ? lounge.x1 - 0.8 : lounge.x0 + 0.8), front + 0.8, 0.05);
   return m;
 }
@@ -548,7 +587,12 @@ function house2(s: Size, r: Rand): BuildingModel {
   h.furnish('kitchen', L + 2.4, fl, hall - 0.45, 0, 0xc9bfa9); h.furnish('table', 1.2, fl, zi + 2.0, 0, 0x5d4030); h.furnish('couch', lvx, fl, hall + 0.8, 0, pick(r, CLOTH));
   h.furnish('bed', L + 2.2, f2, zi + 1.1, 0, pick(r, CLOTH)); h.furnish(r() < 0.5 ? 'cot' : 'bed', R - 2.3, f2, zi + 1.1, 0, pick(r, CLOTH)); h.furnish('bed', L + 2.8, f2, uh + 1.15, 0, pick(r, CLOTH));
 
+  const own = (layout * 2 + (gable ? 1 : 0) + (glass ? 2 : 0)) % 4;
+  if (own % 2) h.gasBottles(L + 6.0, back, BACK); else h.hoseReel(R - 0.8, back, BACK);
+  h.netBox(L, back + 4.6, LEFT);
+
   const sign = r() < 0.18, m = h.finish(mirrored);
+  h.number((mirrored ? -1 : 1) * ((entry.x0 + entry.x1) / 2 - 0.25 - 0.78), 1.5, entry.z, [18, 3, 26, 11][own], 0x8a8a86);
   if (sign) h.soldBoard((mirrored ? -1 : 1) * (R - 0.9), front + 0.8, -0.04);
   return m;
 }

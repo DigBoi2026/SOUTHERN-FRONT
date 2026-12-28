@@ -12,7 +12,7 @@ import type { ViewApi } from '../render/extview';
 /** seconds into a match when buildings start to go, and when it is at its worst */
 const LATE = 480, WORST = 960;
 /** kinds that decide a point, or that set off something of their own */
-const KEEP = new Set(['brewery', 'chippy', 'stadium', 'gym', 'servo', 'substation', 'tank']);
+const KEEP = new Set(['brewery', 'chippy', 'stadium', 'gym', 'servo', 'substation', 'tank', 'copse']);
 interface Stray { id: number; x: number; z: number; /** heading */ a: number; t0: number; /** seconds it lasts */ life: number; /** turns a second and how wide */ w: number; r: number; team: number }
 interface St { ids: number; strays: Stray[]; /** no stray before */ calm: number; /** where shots were last fired: x, z, time */ hot: number[]; next: number; /** buildings on the way down: id, when, blows left */ going: { b: number; t: number; n: number }[]; n: { strays: number; struck: number; fell: number } }
 

@@ -148,7 +148,7 @@ export function runMesh(key: string, geo: THREE.BufferGeometry, ob: THREE.Vector
 }
 /** What is left of a model for a wreck: without the crew, the add-ons a unit earns by level, and everything that flies off when it goes up. */
 export function husk(parts: Record<string, THREE.Object3D>): void {
-  for (const k of ['kit', 'up1', 'up2', 'up3', 'gunner', 'gunlegs', 'lid']) parts[k]?.removeFromParent(); const r = parts.run as THREE.Mesh | undefined, a = r?.geometry.attributes; if (!r || !a?.aGo) return;
+  for (const k of ['kit', 'up1', 'up2', 'up3', 'gunner', 'gunlegs', 'lid']) parts[k]?.removeFromParent(); for (const k in parts) if (k.startsWith('mv_')) parts[k].removeFromParent(); const r = parts.run as THREE.Mesh | undefined, a = r?.geometry.attributes; if (!r || !a?.aGo) return;
   const ix: number[] = []; for (let i = 0; i < a.position.count; i += 3) if (a.aGo.getW(i) < 0.5) ix.push(i, i + 1, i + 2); const g = new THREE.BufferGeometry();
   for (const k of ['position', 'normal', 'uv', 'color', 'mat']) { const s = a[k] as THREE.BufferAttribute, n = s.itemSize, o = new Float32Array(ix.length * n); ix.forEach((v, j) => { for (let q = 0; q < n; q++) o[j * n + q] = s.array[v * n + q]; }); g.setAttribute(k, new THREE.BufferAttribute(o, n)); } r.geometry = g;
 }

@@ -5,7 +5,7 @@
 // flat slap back off the hills, with no pitch to them. Pact pulses are electrical: ring modulated, phasing, always falling.
 export type SfxId =
   | 'rail_whip' | 'swarm_open' | 'swarm_buzz' | 'swarm_flat' | 'swarm_pop' | 'lock_on' | 'rail_charge' | 'rail_tank' | 'rail_burst' | 'rail_needle' | 'gatling' | 'beam_hold' | 'plasma' | 'plasma_big' | 'plasma_hit'
-  | 'rifle_3030' | 'bark' | 'hound' | 'orbit_charge' | 'orbit_beam' | 'railgun' | 'laser' | 'laser_heavy' | 'rifle' | 'mg' | 'autocannon' | 'tank_gun' | 'arty_fire' | 'missile' | 'sam' | 'rocket' | 'bomb_whistle' | 'shell_whistle'
+  | 'rifle_3030' | 'bark' | 'hound' | 'orbit_charge' | 'orbit_beam' | 'railgun' | 'laser' | 'laser_heavy' | 'still_echo' | 'still_far' | 'rifle' | 'mg' | 'autocannon' | 'tank_gun' | 'arty_fire' | 'missile' | 'sam' | 'rocket' | 'bomb_whistle' | 'shell_whistle'
   | 'explosion_small' | 'explosion_shell' | 'explosion_arty' | 'explosion_bomb' | 'explosion_far' | 'nuke_boom' | 'nuke_wind'
   | 'collapse' | 'glass' | 'ricochet' | 'metal_hit' | 'chute_open' | 'land_thud' | 'jet_pass' | 'gau8' | 'smoke_pop' | 'flare' | 'emp'
   | 'repair' | 'capture' | 'lost_point' | 'alarm' | 'ui_click' | 'ui_hover' | 'ui_deny' | 'ui_open' | 'radio_on' | 'radio_off'
@@ -313,6 +313,16 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
     k.blast(0, 0.0007, 1).noise(0, 0.04, HP, 0.7, flat(3000), dec(0.005, 1.3)).osc(0, 0.15, glide(190, 80, 0.02), dec(0.03, 0.6)).ring(0, PLATE, 0.1, 1.25 * v);
     k.noise(0.006, 0.9, HP, 0.8, glide(5200, 3000, 0.3), t => 0.42 * Math.exp(-t / 0.2) * (0.6 + 0.4 * Math.sin(t * a * TAU) * Math.sin(t * 71))).crackle(0.004, 0.85, dec(0.3, 520), dec(0.22, 0.95), 0.00016).grit(0.05, 0.6, dec(0.25, 60), dec(0.22, 0.3), 2400, 7000, 0.002, 0.009);
     return k.space(0.12, 0.4, 3200, 0.8).out(1.6, 0.25);
+  },
+  // what comes back off the hills after a shot in the quiet: no crack of its own, three soft returns and a long breath of air
+  still_echo: (sr, r) => {
+    const k = new Take(sr, r, 3.2); for (const [t, g, f] of [[0.06, 1, 1100], [k.u(0.3, 0.4), 0.6, 800], [k.u(0.72, 0.9), 0.34, 560]]) k.noise(t, 0.7, LP, 0.8, glide(f, f * 0.4, 0.25), ad(0.018, 0.13, g));
+    k.noise(0.1, 3, BP, 0.6, glide(520, 180, 0.9), ad(0.16, 0.85, 0.22)); return k.out(1.1, 0.7, 70);
+  },
+  // one rifle a long way off: the flat crack first, then its own echo
+  still_far: (sr, r) => {
+    const k = new Take(sr, r, 2.4); k.noise(0, 0.09, BP, 0.9, glide(2100, 800, 0.02), ad(0.0015, 0.016, 1)); k.noise(0.05, 0.5, LP, 0.8, glide(700, 220, 0.12), ad(0.006, 0.09, 0.75));
+    k.noise(k.u(0.4, 0.55), 0.8, LP, 0.8, glide(520, 180, 0.2), ad(0.03, 0.2, 0.3)); k.noise(0.1, 2.2, BP, 0.6, glide(400, 160, 0.7), ad(0.1, 0.55, 0.12)); return k.out(1.1, 0.5, 80);
   },
   rifle: (sr, r) => {
     const k = new Take(sr, r, 0.95), p: Shot = { crack: 1.15, T: 0.0008, body: 1.35, f: 1500, k: 0.013, push: 0.75, low: 128, gap: 0.03 }, n = r() < 0.5 ? 3 : 4; let t = 0;
