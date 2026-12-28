@@ -334,7 +334,7 @@ export function howtoHTML(): string {
   return page('howto', `<div class="sh-sheet"><header class="sh-head"><h1>How to play</h1>${btn('sh-back', 'back', 'Back')}</header><div class="sh-body">
 <ul class="sh-rules">
 ${rule('Hold the points', 'Take every circle of a point at once. Hold more points than the enemy and the bar moves your way. Fill it and you win.')}
-${rule('Use the buildings', 'Infantry die fast in the open and hold on for ages indoors. Until the building goes.')}
+${rule('Use the buildings', 'Infantry die fast in the open and hold on for ages indoors. Until the building goes. From a tall one they see furthest and fire from the roof. Ten quiet seconds out of sight and their first volley hits almost twice as hard.')}
 ${rule('Losses hurt', 'You get about a third of the price back, slowly, and the control bar moves the enemy’s way. A veteran costs you more. Pull back what is badly hit.')}
 ${rule('Take the high ground', 'From above you see and shoot further, hit more often and hit tanks through the thin roof. Shooting uphill is much harder.')}
 ${rule('Use the dead ground', 'Stop just behind a crest and only the turret shows. Drop behind a rise and shells do half as much. Hills, trees and buildings also block sight.')}

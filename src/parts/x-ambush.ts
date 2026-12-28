@@ -1,4 +1,4 @@
-// Ambush. A squad that has held its fire for 20 s, and is lying still and unseen in trees or a building, gets one opening volley that hits 35 % harder for about 2 s.
+// Ambush. A squad that has held its fire for 10 s, and is lying still and unseen in trees or a building, gets one opening volley that hits 80 % harder and straighter for about 2 s.
 // Then it is spent until the squad has gone quiet and out of sight again. Same rule for both sides, nothing to press.
 // What the player sees: a broken straw-coloured outline and soldiers lying flat (own side only), then a kick of dust and dead leaves and one word when it goes off.
 // Nothing here is drawn or written about an enemy that the player cannot already see. No green: in this country the bush is straw, bark and bone.
@@ -8,7 +8,7 @@ import type { Unit, World } from '../sim/world';
 import type { Emitter } from '../render/fxtypes';
 
 /** seconds without firing, out of enemy sight, and settled in the cover */
-const QUIET = 20, UNSEEN = 4, SETTLE = 2, BONUS = 1.35, WORD = 2.4;
+const QUIET = 10, UNSEEN = 3, SETTLE = 2, BONUS = 1.8, STEADY = 1.2, /** a squad settled in cover that has not fired is noticed from this much closer */ HUSH = 0.72, STILL = 5, WORD = 2.4;
 interface St {
   /** unit id: time it settled in cover */ since: Map<number, number>;
   /** unit id: damage dealt so far, kept while its ambush is set */ ready: Map<number, number>;
@@ -39,7 +39,7 @@ export const fx: Record<string, Emitter[]> = {
 };
 
 export const ext: Ext<St> = {
-  id: 'ambush', name: 'Ambush', blurb: 'Squads hidden in cover, 20 s without firing, open with one harder volley.',
+  id: 'ambush', name: 'Ambush', blurb: 'Squads lying still in cover are hard to spot. Their first volley hits far harder.',
   state: () => ({ since: new Map(), ready: new Map(), open: new Map(), caught: new Map(), set: [0, 0], sprung: [0, 0], kills: [0, 0], indoors: 0, hits: 0, dealt: 0 }),
   sim: {
     second(w, s) {
@@ -68,6 +68,8 @@ export const ext: Ext<St> = {
         s.since.delete(e.u); s.ready.delete(e.u);
       }
     },
+    seen(w, u, s) { return placed(u) && w.time - u.firedT > STILL && w.time - (s.since.get(u.id) ?? w.time) > SETTLE ? HUSH : 1; },
+    accuracy: (w, u, _t, s) => (u.def.cls === 'inf' && (isOpen(w, u, s) || isSet(w, u, s)) ? STEADY : 1),
     // The first round lands before its event is delivered, so a squad still marked as set and firing this tick counts too. Mines and blasts never do.
     damage(w, u, by, area, s) { return !area && by && by.team !== u.team && by.def.cls === 'inf' && (isOpen(w, by, s) || (w.time - by.firedT < 0.02 && isSet(w, by, s))) ? BONUS : 1; },
   },
@@ -103,7 +105,7 @@ export const ext: Ext<St> = {
       for (const [id, t] of s.caught) { const u = w.units.get(id); if (u && t > w.time && u.owner === h.me && first(w, 'caught', u)) say(u, 'Caught in ambush', '#f0a070'); }
     },
     tip(w, u, s) {
-      if (isSet(w, u, s)) return 'In ambush: first volley hits 35% harder';
+      if (isSet(w, u, s)) return 'In ambush: first volley hits 80% harder';
       if (!placed(u)) return '';
       const left = Math.ceil(wait(w, u, s)); return left > 0 ? `Hiding: ambush set in ${left} s` : '';
     },

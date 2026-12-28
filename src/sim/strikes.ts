@@ -8,7 +8,7 @@ import type { Shell, Strike, Unit, World } from './world'; import { drop } from 
 /** The rounds these supports use. The renderer draws them itself and must not treat them as ordinary shells. */
 export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'pin', 'cessna', 'sea', 'pass', 'napalm', 'guided']);
 /** Seconds the fuel hangs in the air before it lights; seconds from the sub-soil rods going in to the ground letting go; how long a pilotless plane is in sight; seconds between sea missiles. */
-export const MIST = 2.4, HEAVE = 3, FLIGHT = 11, SEA_GAP = 0.55, SEA_N = 5;
+export const MIST = 2.4, HEAVE = 3, FLIGHT = 10, SEA_GAP = 0.5, SEA_N = 9;
 /** The low pass: seconds along the line, half its width, and how long a squad in the open is knocked silly. */
 export const PASS = { secs: 0.9, half: 24, stun: 6, inside: 2 };
 /** The pulse: how far it reaches, seconds enemy machines stay dead, seconds our own do, and seconds the enemy cannot call support. */
@@ -29,15 +29,15 @@ export const inbound = (T: Team) => (T === 0 ? Math.PI : 0);
 
 export function call(w: World, id: SupportId, T: Team, c: number, sid: number, t: number, x: number, z: number, x2: number, z2: number): boolean {
   const st = w.strikes.find(s => s.id === sid)!, r = SUPPORT[id].radius, put = (kind: Shell['kind'], px: number, pz: number, at: number, dmg: number, br: number) => w.shells.push({ x: px, z: pz, t: at, dmg: dmg * D, r: br, kind, owner: c, team: T, warned: false, fx: x, fz: z, strike: sid });
-  if (id === 'fuelair') put('fuel', x + w.rng.range(-4, 4), z + w.rng.range(-4, 4), t, 1900, r);
-  else if (id === 'buster') put('pin', x + w.rng.range(-2.5, 2.5), z + w.rng.range(-2.5, 2.5), t, 4000, r);
+  if (id === 'fuelair') put('fuel', x, z, t, 1900, r);
+  else if (id === 'buster') put('pin', x, z, t, 4000, r);
   else if (id === 'subsoil') { put('deep', x, z, t + HEAVE, 5200, r); w.moment(`${w.cmds[c]?.name ?? 'Command'} calls the sub-soil strike`, 5); }
-  else if (id === 'cessna') put('cessna', x + w.rng.range(-3, 3), z + w.rng.range(-3, 3), t, 1750, r);
+  else if (id === 'cessna') put('cessna', x, z, t, 1750, r);
   else if (id === 'lowpass') put('pass', x, z, t + PASS.secs * 0.5, 0, r);
   else if (id === 'bushfire') { const n = 9; for (let i = 0; i < n; i++) put('napalm', lerp(x, x2, i / (n - 1)) + w.rng.range(-3, 3), lerp(z, z2, i / (n - 1)) + w.rng.range(-3, 3), t + i * 0.12, 190, 10); }
   else if (id === 'seastrike') {
     const L = w.list.filter(u => !ours(u, T) && (up(u) || u.state === 'disabled') && u.def.cls !== 'air' && dist(u.x, u.z, x, z) < r && w.spotted(u, T)).sort((a, b) => b.def.cost - a.def.cost), used = new Set<number>(); st.pts = [];
-    for (let i = 0; i < SEA_N; i++) { const u = L.find(q => !used.has(q.bld >= 0 && q.state === 'garrison' ? -1 - q.bld : q.id)); let px: number, pz: number; if (u) { used.add(u.bld >= 0 && u.state === 'garrison' ? -1 - u.bld : u.id); px = u.x; pz = u.z; } else { const a = w.rng.range(0, 6.283), q = r * 0.7 * Math.sqrt(w.rng.next()); px = x + Math.cos(a) * q; pz = z + Math.sin(a) * q; } st.pts.push({ x: px, z: pz, t: t + i * SEA_GAP, u: u ? u.id : -1 }); put('sea', px, pz, t + i * SEA_GAP, 1500, 14); }
+    for (let i = 0; i < SEA_N; i++) { const u = L.find(q => !used.has(q.bld >= 0 && q.state === 'garrison' ? -1 - q.bld : q.id)); let px: number, pz: number; if (u) { used.add(u.bld >= 0 && u.state === 'garrison' ? -1 - u.bld : u.id); px = u.x; pz = u.z; } else { const a = w.rng.range(0, 6.283), q = r * 0.85 * Math.sqrt(w.rng.next()); px = x + Math.cos(a) * q; pz = z + Math.sin(a) * q; } st.pts.push({ x: px, z: pz, t: t + i * SEA_GAP, u: u ? u.id : -1 }); put('sea', px, pz, t + i * SEA_GAP, 1150, 15); }
   } else return false;
   return true;
 }

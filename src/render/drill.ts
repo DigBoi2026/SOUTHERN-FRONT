@@ -7,7 +7,7 @@ import type { Pose } from './extview';
 import { Infantry, type Ask, type Body, type Fallen, type Hurt, type Stance } from './infantry';
 
 export interface Man { late?: number; yaw?: number; x: number; z: number; y: number; rot: number; v: number; ox: number; oz: number; kneel: number; pose?: Pose; /** speed, and the place in line he was heading for */ vx?: number; vz?: number; tx?: number; tz?: number; body?: Body; /** when he last fired */ shot?: number }
-interface Squad { x: number; z: number; vx: number; vz: number; fx: number; fz: number; /** how much they are moving in bounds */ bk: number; ph: number; main: number; any: number; cd: number; fired: number; hit: number; hurt: number; alarm: number; /** whose turn it is to fire the big weapon */ turn: number; n: number }
+interface Squad { x: number; z: number; vx: number; vz: number; fx: number; fz: number; /** how much they are moving in bounds */ bk: number; ph: number; main: number; any: number; cd: number; fired: number; hit: number; hurt: number; alarm: number; /** whose turn it is to fire the big weapon */ turn: number; n: number; /** its first man is on the lookout post */ roof?: boolean }
 const R0 = 3;   // metres each way that a bound may take a man from his place
 
 /** Model carried by man i. Losses come off the end, so the man with the big weapon goes last. */
@@ -27,7 +27,7 @@ export class Drill {
     if (u.firedT > q.fired) { q.fired = u.firedT; q.any = w.time; q.alarm = w.time; } if (u.sup > 0.12) q.alarm = w.time;
     if (u.hitT > q.hit) { q.hit = u.hitT; q.alarm = w.time; if (w.time - q.hurt > 0.45 && men.length) { q.hurt = w.time; const m = men[Math.floor(Math.random() * men.length)], e = u.lastAttacker >= 0 ? w.units.get(u.lastAttacker) : undefined; if (m.body) { const a = e ? wrap(Math.atan2(e.x - m.x, e.z - m.z) - m.body.yaw) : 0; this.rigs.hit(m.body, Math.cos(a) || 1, Math.sin(a) + (Math.random() - 0.5)); if (this.rigs.gory) { const d = e ? Math.hypot(e.x - m.x, e.z - m.z) || 1 : 1, gx = e ? (m.x - e.x) / d : 0, gz = e ? (m.z - e.z) / d : 0; this.rigs.gore('hit', m.x, m.y + m.body.p[0] * 1.25, m.z, gx, 0.35, gz, 1); } if (m.vx) { m.vx *= 0.35; m.vz! *= 0.35; } } } }
   }
-  private gunners(u: Unit, n: number): number[] { const id = u.def.id; return id === 'at' ? (u.team || n < 4 ? [0] : [0, 3]) : id === 'manpad' ? (u.team || n < 3 ? [0] : [0, 2]) : id === 'recon' ? [0] : []; }
+  private gunners(u: Unit, n: number): number[] { const id = u.def.id; if (this.sq.get(u)?.roof && u.state === 'garrison' && (id === 'at' || id === 'manpad' || id === 'recon')) return [0]; /* whoever is on the roof has the launcher */ return id === 'at' ? (u.team || n < 4 ? [0] : [0, 3]) : id === 'manpad' ? (u.team || n < 3 ? [0] : [0, 2]) : id === 'recon' ? [0] : []; }
   /** The man, and the end of his weapon, that weapon i of the unit fires from. */
   muzzle(u: Unit, men: Man[], i: number, out: { set(x: number, y: number, z: number): unknown }, mz: number): boolean {
     const q = this.sq.get(u), g = this.gunners(u, men.length); let k: number; if (g.length && i === 0) k = g[(q?.turn ?? 0) % g.length]; else if (g.length && men.length > g.length) { const o = men.map((_, j) => j).filter(j => !g.includes(j)); k = o[mz % o.length]; } else k = mz % men.length;
@@ -48,8 +48,8 @@ export class Drill {
   /** Running for a door or a ramp, or waiting his turn. */
   dash(u: Unit, m: Man, i: number, run: boolean, dt: number) { const a = this.reset(); a.yaw = m.rot; a.calm = false; a.low = run && i % 2 === 0; a.stance = run ? 'stand' : 'crouch'; this.draw(u, m, i, a, dt); }
   /** At a window. */
-  window(w: World, u: Unit, men: Man[], i: number, t: Unit | undefined, dt: number) {
-    const m = men[i], q = this.squadOf(u, u.x, u.z, w.time), a = this.reset(); if (i === 0) this.notice(w, u, q, men); a.yaw = m.rot; a.calm = !t; a.stance = t || i % 2 ? 'lean' : 'stand'; if (u.sup > 0.5 && (i + Math.floor(w.time * 0.7)) % 3) a.stance = 'crouch'; if (t) a.aim = elevation(m, t); this.shots(w, u, q, m, a); if (u.sup > 0.5) a.calm = false; this.draw(u, m, i, a, dt);
+  window(w: World, u: Unit, men: Man[], i: number, t: Unit | undefined, dt: number, roof = false) {
+    const m = men[i], q = this.squadOf(u, u.x, u.z, w.time), a = this.reset(); if (i === 0) { q.roof = roof; this.notice(w, u, q, men); } a.yaw = m.rot; a.calm = !t; a.stance = roof ? (t || w.time - q.main < 2 ? 'aim' : 'stand') : t || i % 2 ? 'lean' : 'stand'; if (u.sup > 0.5 && (i + Math.floor(w.time * 0.7)) % 3) a.stance = 'crouch'; if (t) a.aim = elevation(m, t); this.shots(w, u, q, m, a); if (u.sup > 0.5) a.calm = false; this.draw(u, m, i, a, dt);
   }
 
   /** A squad in the open: x, z, rot are the unit's smoothed place. */
