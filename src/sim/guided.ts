@@ -48,6 +48,9 @@ export function stepGuided(w: World) {
 export function landGuided(w: World, s: Shell): boolean { if (s.kind !== 'guided') return false; w.explode(s.x, s.z, s.r, s.dmg, s.owner, s.team, 'shell', s.strike, false, w.strikes.find(q => q.id === s.strike)?.unit ?? -1); return true; }
 /** Where each pod of a drop comes down. Told by the strike alone, so the picture and the rules agree. */
 export const podAt = (s: { id: number; x: number; z: number }, i: number): [number, number] => { const a = s.id * 1.7 + i * Math.PI; return [clamp(s.x + Math.sin(a) * 9, 8, SIZE - 8), clamp(s.z + Math.cos(a) * 9, 8, SIZE - 8)]; };
+/** The walking tank comes down in one great pod, crushes what is under it and gets up. */
+export const GOLEM = { r: 9, dmg: 1500 };
+export function golem(w: World, s: Strike) { w.explode(s.x, s.z, GOLEM.r, GOLEM.dmg * STRIKE_DMG, s.owner, s.team, 'shell', s.id); w.crater(s.x, s.z, 5, 1); const p = w.nav.nearest(1, s.x, s.z, 24); if (p) { const u = w.spawn('walker', s.team, s.owner, p[0], p[1], { free: true }); u.post = false; } }
 /** The pods hit: whatever is under them is crushed, and the squads are out before the dust is. */
 export function pods(w: World, s: Strike) {
   PODS.squads.forEach((id, i) => { const [x, z] = podAt(s, i); w.explode(x, z, PODS.r, PODS.dmg * STRIKE_DMG, s.owner, s.team, 'shell', s.id); const p = w.nav.nearest(0, x, z, 14); if (p) { const u = w.spawn(id, s.team, s.owner, p[0], p[1], { free: true, life: w.time + PODS.stay }); u.post = false; } });

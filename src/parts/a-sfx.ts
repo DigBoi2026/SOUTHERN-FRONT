@@ -209,21 +209,21 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
   },
   // the container: latches, hydraulics, the roof halves landing back
   swarm_open: (sr, r) => { const k = new Take(sr, r, 2.2); for (const t of [0.02, 0.11]) k.blast(t, 0.0012, 0.7).ring(t, [[310, 0.5, 0.09], [742, 0.35, 0.06], [1630, 0.2, 0.03]], 0.5); k.noise(0.18, 1.1, BP, 1.4, t => 700 + 500 * t, x => 0.16 * smooth(0, 0.1, x) * (1 - smooth(0.95, 1.1, x))).osc(0.18, 1.1, t => 92 + 34 * t, x => 0.2 * smooth(0, 0.1, x) * (1 - smooth(0.95, 1.1, x)), SAW); k.blast(1.32, 0.004, 0.8).ring(1.32, [[118, 0.8, 0.22], [263, 0.6, 0.16], [517, 0.3, 0.1]], 0.7); return k.space(0.16, 0.6, 2200, 1).out(1.4, 0.1); },
-  // dozens of little motors, none in tune with the next, swelling as they climb out and thinning as they spread
-  swarm_buzz: (sr, r) => { const k = new Take(sr, r, 5); for (let i = 0; i < 16; i++) { const f = k.u(175, 330), w = k.u(2, 6), p = k.u(0, 6), t0 = i * 0.1, g = k.u(0.035, 0.07); k.osc(t0, 4.9 - t0, t => f * (1 + 0.05 * Math.sin(t * w + p) + 0.12 * Math.exp(-t * 3)), t => g * smooth(0, 0.3, t) * (1 - smooth(2.6, 4.7 - t0, t)), SAW); } k.noise(0, 4.9, BP, 1.2, flat(2600), t => 0.05 * smooth(0, 0.8, t) * (1 - smooth(2.6, 4.7, t))); return k.out(1.1, 0.4, 120); },
-  // a flat battery: the motors run down and it hits the dirt
-  swarm_flat: (sr, r) => { const k = new Take(sr, r, 0.9), f = k.u(230, 320); k.osc(0, 0.6, t => f * Math.exp(-t * 2.4), t => 0.3 * (1 - smooth(0.4, 0.6, t)), SAW).blast(0.62, 0.0015, 0.5).grit(0.62, 0.14, flat(90), dec(0.05, 0.3), 700, 3800, 0.004, 0.02); return k.out(0.7, 0.05, 110); },
+  // dozens of blades beating the air low down, none in step with the next, swelling as they climb out and thinning as they spread
+  swarm_buzz: (sr, r) => { const k = new Take(sr, r, 5), g = (t: number) => smooth(0, 0.7, t) * (1 - smooth(2.6, 4.7, t)); for (let i = 0; i < 9; i++) { const f = k.u(13, 24), p = k.u(0, 6), w = k.u(1.5, 4), a = k.u(0.3, 0.6), c = k.u(190, 420); k.noise(i * 0.12, 4.9 - i * 0.12, BP, 1.1, flat(c), t => a * g(t) * Math.pow(0.5 + 0.5 * Math.sin(TAU * f * t + p + 0.8 * Math.sin(t * w)), 2)); } for (let i = 0; i < 4; i++) { const f = k.u(58, 92), p = k.u(0, 6); k.osc(0, 4.9, t => f * (1 + 0.05 * Math.sin(t * 2.3 + p)), t => 0.09 * g(t), SAW); } k.noise(0, 4.9, LP, 0.8, flat(170), t => 1.1 * g(t)).noise(0, 4.9, BP, 0.7, flat(1100), t => 0.1 * g(t)); return k.out(1.3, 0.4, 40); },
+  // a flat battery: the blades slow to a flutter and it hits the dirt
+  swarm_flat: (sr, r) => { const k = new Take(sr, r, 0.9), f = k.u(20, 27); k.noise(0, 0.62, BP, 1, glide(420, 160, 0.3), t => 1.1 * (1 - smooth(0.35, 0.6, t)) * Math.pow(0.5 + 0.5 * Math.sin(TAU * f * (t - 0.6 * t * t)), 2)).blast(0.62, 0.002, 0.6).osc(0.62, 0.1, glide(130, 70, 0.02), dec(0.025, 0.5)).grit(0.62, 0.14, flat(90), dec(0.05, 0.3), 400, 2400, 0.004, 0.02); return k.out(0.9, 0.05, 50); },
   swarm_pop: (sr, r) => { const k = new Take(sr, r, 0.8), v = k.u(0.9, 1.12); k.blast(0.002, 0.0011, 2.2).noise(0.002, 0.12, LP, 0.8, glide(5200 * v, 500, 0.03), dec(0.03, 1.4)).osc(0.002, 0.16, glide(210 * v, 70, 0.03), dec(0.045, 0.7)).crackle(0.02, 0.2, flat(110), dec(0.06, 0.4)); return k.echo([[0.09, 0.18, 1500]]).space(0.1, 0.4, 2000, 0.9).out(1.8, 0.1, 60); },
   // a Shrike has something in its sights: three seconds of short tones closing up, the last held
   lock_on: (sr, r) => { // no tone: the operator's trigger, a relay, and the set breaking squelch
     const k = new Take(sr, r, 0.6); tick(k, 0.001, 900, 1, 0.8); k.osc(0.001, 0.1, glide(170, 90, 0.02), dec(0.018, 0.6)).noise(0.06, 0.4, BP, 1.1, glide(2200, 1300, 0.08), t => 0.7 * smooth(0, 0.004, t) * (1 - smooth(0.2, 0.24, t))).crackle(0.06, 0.24, flat(220), flat(0.4), 0.0002); tick(k, 0.31, 1100, 0.7, 0.6); return k.out(1.9, 0.05);
   },
-  // a tank's capacitors filling: coils ticking over faster and faster under a whine that climbs until it is almost too high, then the breaker
+  // a tank's capacitors filling: contactors slamming in faster and faster over a load that leans on the whole hull, then the breaker
   rail_charge: (sr, r) => {
     const D = 1.1, k = new Take(sr, r, D + 0.12), v = k.u(0.97, 1.03), up = (t: number) => Math.min(1, t / D), e = (g: number, p: number): Curve => t => g * Math.pow(up(t), p) * (t > D ? Math.exp(-(t - D) / 0.012) : 1);
     k.osc(0, D + 0.1, t => (52 + 46 * up(t)) * v, e(0.75, 0.6), SAW).osc(0, D + 0.1, t => (52.9 + 47.4 * up(t)) * v, e(0.75, 0.6), SAW);
-    k.osc(0, D + 0.1, t => 180 * v * Math.pow(11, Math.pow(up(t), 1.5)), e(0.5, 1.3)).osc(0, D + 0.1, t => 271 * v * Math.pow(11.6, Math.pow(up(t), 1.5)), e(0.26, 1.7), HORN).ringmod(0.1, D, t => 120 * v * Math.pow(7, up(t)), 1.414, t => 0.4 * Math.pow(up(t + 0.1), 2), 3);
-    k.noise(0.1, D, BP, 3, t => 500 + 5200 * Math.pow(up(t + 0.1), 2), t => 0.8 * Math.pow(up(t + 0.1), 2.4)).crackle(0.35, D - 0.35, t => 30 + 420 * Math.pow(up(t + 0.35), 3), t => 0.7 * Math.pow(up(t + 0.35), 2), 0.0002);
+    k.osc(0, D + 0.1, t => (104 + 70 * up(t)) * v, e(0.34, 1), HORN).ringmod(0.1, D, t => (70 + 80 * up(t)) * v, 1.414, t => 0.3 * Math.pow(up(t + 0.1), 2), 3).noise(0, D + 0.1, LP, 0.9, t => 160 + 420 * Math.pow(up(t), 2), e(1.2, 1.2));
+    k.noise(0.1, D, BP, 0.9, t => 380 + 900 * Math.pow(up(t + 0.1), 2), t => 0.7 * Math.pow(up(t + 0.1), 2.4) * (0.6 + 0.4 * Math.sin(TAU * (9 * t + 9 * t * t)))).crackle(0.35, D - 0.35, t => 30 + 300 * Math.pow(up(t + 0.35), 3), t => 0.6 * Math.pow(up(t + 0.35), 2), 0.0004);
     let t = 0.02, gap = 0.15; while (t < D - 0.02) { const g = 0.35 + 0.65 * t / D; tick(k, t, 900 + 1500 * t / D, 0.55 * g, 0.7); k.osc(t, 0.05, glide(150, 84, 0.01), dec(0.014, 0.5 * g)); t += gap; gap = Math.max(0.03, gap * 0.86); }
     return k.space(0.1, 0.35, 2600, 0.7).out(1.5, 0.02);
   },
@@ -245,18 +245,18 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
     const k = new Take(sr, r, 1.15), v = k.u(0.92, 1.08); for (let i = 0; i < 6; i++) { const t = i * 0.133 + k.u(0, 0.006), g = i ? k.u(0.7, 0.95) : 1; k.ringmod(t, 0.06, glide(3900 * v, 700, 0.008), 1.414, dec(0.011, 0.45 * g), 3).blast(t, 0.0003, 1.3 * g).noise(t, 0.02, HP, 0.8, flat(3800), dec(0.003, 1.2 * g)).noise(t, 0.08, BP, 1.3, glide(4200, 1100, 0.012), dec(0.014, 1.2 * g)).osc(t, 0.07, glide(330 * v, 120 * v, 0.01), ad(0.001, 0.014, 0.6 * g)); }
     return k.echo([[0.09, 0.18, 1700], [0.22, 0.1, 900]]).space(0.12, 0.4, 1900).out(1.8, 0.2, 40);
   },
-  // spinning laser: a motor howl with eighteen pulses a second chopped through it, so close together they make one torn note
+  // spinning laser: a heavy barrel cluster grinding round with eighteen pulses a second chopped through it, so close together they make one torn note
   gatling: (sr, r) => {
     const k = new Take(sr, r, 1.45), v = k.u(0.98, 1.02), on: Curve = t => smooth(0, 0.05, t) * (t < 0.95 ? 1 : Math.exp(-(t - 0.95) / 0.1)), mot: Curve = t => smooth(0, 0.08, t) * (t < 0.95 ? 1 : Math.exp(-(t - 0.95) / 0.16)), f = (t: number) => t < 0.95 ? 1 : 0.6 + 0.4 * Math.exp(-(t - 0.95) / 0.3);
-    k.osc(0, 1.4, t => 410 * v * f(t), t => 0.2 * mot(t), HORN).osc(0, 1.4, t => 616 * v * f(t), t => 0.12 * mot(t), SAW).noise(0, 1.4, BP, 2, t => 1500 * f(t), t => 0.45 * mot(t));
+    k.osc(0, 1.4, t => 93 * v * f(t), t => 0.22 * mot(t), HORN).noise(0, 1.4, BP, 0.9, t => 420 * f(t), t => 0.7 * mot(t) * (0.65 + 0.35 * Math.sin(t * 173))).noise(0, 1.4, LP, 0.9, flat(190), t => 0.7 * mot(t));
     for (let i = 0; i < 18; i++) { const t = i * 0.0535, g = k.u(0.82, 1); k.ringmod(t, 0.06, glide(1900 * v, 190, 0.014), 1.5, dec(0.02, 1.05 * g), 4).blast(t, 0.0004, 0.8 * g).noise(t, 0.03, BP, 1.4, glide(4300, 900, 0.01), dec(0.009, 1 * g)).osc(t, 0.05, glide(170, 80, 0.012), ad(0.001, 0.016, 0.75 * g)); }
     k.osc(0, 1.2, flat(56 * v), t => 0.45 * on(t), SAW); return k.sweep(t => 0.0009 + 0.0006 * Math.sin(t * 31), 0.45).echo([[0.11, 0.16, 1200]]).space(0.14, 0.45, 1500).out(2, 0.25);
   },
-  // a beam held on: mains hum, a thin steady glare on top of it and the air frying. Fades in and out so that one runs into the next
+  // a beam held on: a transformer under full load, a furnace breath through it and the air frying. Fades in and out so that one runs into the next
   beam_hold: (sr, r) => {
     const D = 1.55, k = new Take(sr, r, D), e = (g: number, w = 0, q = 0): Curve => t => g * smooth(0, 0.2, t) * (1 - smooth(D - 0.42, D - 0.02, t)) * (1 + w * Math.sin(t * q));
-    k.osc(0, D, flat(100), e(0.7), SAW).osc(0, D, flat(150.4), e(0.36), SAW).osc(0, D, flat(50), e(0.6)).osc(0, D, t => 1960 + 9 * Math.sin(t * 40), e(0.14)).osc(0, D, t => 2943 + 12 * Math.sin(t * 33), e(0.07));
-    k.noise(0, D, BP, 1.4, t => 3300 + 500 * Math.sin(t * 23), e(0.85, 0.3, 67)).noise(0, D, LP, 0.8, flat(260), e(0.8)).crackle(0.05, D - 0.3, e(330), e(0.5), 0.00016); return k.space(0.1, 0.4, 2400, 0.8).out(1.5, 0.05);
+    k.osc(0, D, flat(50), e(0.5), SAW).osc(0, D, flat(75.3), e(0.3), SAW).osc(0, D, flat(50), e(0.6)).noise(0, D, BP, 0.8, t => 620 + 90 * Math.sin(t * 11), e(0.9, 0.35, 88));
+    k.noise(0, D, BP, 0.8, t => 2100 + 400 * Math.sin(t * 23), e(0.4, 0.3, 67)).noise(0, D, LP, 0.8, flat(260), e(0.8)).crackle(0.05, D - 0.3, e(330), e(0.5), 0.00016); return k.space(0.1, 0.4, 2400, 0.8).out(1.5, 0.05);
   },
   // three gouts of burning gas: a thud of pressure, a breath of flame going away
   plasma: (sr, r) => {
@@ -283,7 +283,7 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
     return k.echo([[0.12, 0.2, 900], [0.29, 0.12, 600]]).space(0.24, 0.9, 1100).out(2, 0.3);
   },
   orbit_charge: (sr, r) => {
-    const k = new Take(sr, r, 2.6); k.osc(0, 2.4, t => 90 + 1500 * Math.pow(t / 2.4, 3), t => 0.3 * Math.pow(t / 2.4, 1.5)).osc(0, 2.4, t => 92 + 760 * Math.pow(t / 2.4, 3), t => 0.35 * Math.pow(t / 2.4, 1.4), SAW).noise(0, 2.4, BP, 2, t => 400 + 4200 * Math.pow(t / 2.4, 2), t => 0.5 * Math.pow(t / 2.4, 2));
+    const k = new Take(sr, r, 2.6); k.osc(0, 2.4, t => 38 + 62 * Math.pow(t / 2.4, 2), t => 0.6 * Math.pow(t / 2.4, 1.2), SAW).osc(0, 2.4, t => 38.7 + 64 * Math.pow(t / 2.4, 2), t => 0.5 * Math.pow(t / 2.4, 1.4), SAW).noise(0, 2.4, BP, 0.7, t => 260 + 1300 * Math.pow(t / 2.4, 2), t => 1.3 * Math.pow(t / 2.4, 2) * (0.6 + 0.4 * Math.sin(TAU * (5 * t + 3 * t * t)))).noise(0, 2.4, LP, 0.8, flat(150), t => 1.4 * Math.pow(t / 2.4, 1.5));
     return k.space(0.2, 0.8, 2200).out(1.4, 0.1);
   },
   orbit_beam: (sr, r) => {
@@ -487,7 +487,7 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
     return k.echo([[0.24, 0.16, 700]]).space(0.24, 1.7, 1400, 1.3).out(1.8, 0.6);
   },
   repair: (sr, r) => {
-    const k = new Take(sr, r, 1.5), v = k.u(0.96, 1.04); for (let i = 0; i < 8; i++) tick(k, 0.02 + i * 0.045 + i * i * 0.0006, 2300 * v, 0.5 + 0.03 * i, 0.5); // ratchet, two taps, tool down
+    const k = new Take(sr, r, 1.5), v = k.u(0.96, 1.04); for (let i = 0; i < 4; i++) tick(k, 0.02 + i * 0.12, 980 * v, 0.5 + 0.03 * i, 0.5); // a big ratchet, slowly, two taps, tool down. Eight quick high clicks ran together into a whirr
     k.ring(0.55, SPANNER, 0.5, v).ring(0.55, PLATE, 0.16, 1.1).ring(0.74, SPANNER, 0.6, v * 1.02).ring(0.74, PLATE, 0.2, 1.1); for (const t of [0.55, 0.74]) k.noise(t, 0.03, BP, 0.8, flat(2600), dec(0.004, 0.9)).osc(t, 0.12, glide(240, 130, 0.02), dec(0.025, 0.5));
     k.ring(1.02, SPANNER, 0.2, v * 0.86).ring(1.075, SPANNER, 0.12, v * 0.9).ring(1.11, SPANNER, 0.07, v * 0.88); return k.space(0.12, 0.45, 3000, 0.7).out(1.3, 0.2);
   },

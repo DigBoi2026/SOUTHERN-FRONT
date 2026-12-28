@@ -37,11 +37,11 @@ export const fx: Record<string, Emitter[]> = {
   ],
   /** the floor gone: a skirt of earth rolling out from the rim and a slow brown wall over the whole pit */
   x_pit: [
-    { sprite: 'ring', n: 1, life: [1.1, 1.2], size: [30, 150], speed: [0, 0], dir: 'up', spread: 0, floor: true, color: [[0, 0xe6dcc8, 0.6], [0.5, 0xd8ccb4, 0.3], [1, 0xd8ccb4, 0]] },
-    { sprite: 'puff', n: 90, life: [5, 13], size: [5, 17], speed: [4, 22], dir: 'up', spread: 0.35, drag: 1, wind: 0.35, grav: 1.2, radius: 48, floor: true, earth: 0.85, boil: 1, color: dirt(0x54442e, 0x8c7858, 0.9) },
-    { sprite: 'dust', n: 80, life: [5, 14], size: [5, 18], speed: [20, 46], dir: 'disc', spread: 0.12, drag: 1.2, wind: 0.5, radius: 40, height: 1.6, floor: true, earth: 0.7, color: dirt(0x86745a, 0xaa9a7c, 0.8) },
-    { sprite: 'debris', n: 80, life: [2, 4.4], size: [1.3, 1.3], speed: [8, 26], dir: 'up', spread: 0.55, grav: 9.8, spin: 5, bounce: 0.15, radius: 46, floor: true, earth: 1, color: EARTH },
-    { sprite: 'puff', n: 12, life: [9, 18], size: [9, 22], speed: [2, 9], dir: 'up', spread: 0.3, drag: 0.6, wind: 0.75, grav: -0.5, radius: 36, height: 5, delay: [0.6, 3], floor: true, earth: 0.6, boil: 1, color: dirt(0x685842, 0x9c8c6e, 0.55) },
+    { sprite: 'ring', n: 1, life: [1.1, 1.2], size: [30, 170], speed: [0, 0], dir: 'up', spread: 0, floor: true, color: [[0, 0xe6dcc8, 0.6], [0.5, 0xd8ccb4, 0.3], [1, 0xd8ccb4, 0]] },
+    { sprite: 'puff', n: 56, life: [5, 13], size: [4, 16], speed: [3, 14], dir: 'up', spread: 0.35, drag: 1, wind: 0.35, grav: 1.2, radius: 48, floor: true, earth: 0.15, boil: 1, color: dirt(0x54442e, 0x8c7858, 0.9) },
+    { sprite: 'dust', n: 80, life: [5, 14], size: [5, 18], speed: [20, 46], dir: 'disc', spread: 0.12, drag: 1.2, wind: 0.5, radius: 40, height: 1.6, floor: true, earth: 0.15, color: dirt(0x86745a, 0xaa9a7c, 0.8) },
+    { sprite: 'debris', n: 80, life: [2, 4.4], size: [1.3, 1.3], speed: [8, 26], dir: 'up', spread: 0.55, grav: 9.8, spin: 5, bounce: 0.15, radius: 46, floor: true, earth: 0.15, color: EARTH },
+    { sprite: 'puff', n: 12, life: [9, 18], size: [9, 22], speed: [2, 9], dir: 'up', spread: 0.3, drag: 0.6, wind: 0.75, grav: -0.5, radius: 36, height: 5, delay: [0.6, 3], floor: true, earth: 0.15, boil: 1, color: dirt(0x685842, 0x9c8c6e, 0.55) },
   ],
 };
 export const sounds: Record<string, (sr: number, r: () => number) => Float32Array> = {

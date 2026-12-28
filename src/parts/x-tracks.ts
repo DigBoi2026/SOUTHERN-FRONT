@@ -9,7 +9,7 @@ import { ACT, tag, clear, watch } from './x-tags';
 import type { Unit, World } from '../sim/world';
 import type { Rng } from '../sim/core';
 import { DT, dist, wrap } from '../sim/core';
-import { hovers } from '../sim/sides';
+import { hovers, WALKER } from '../sim/sides';
 
 /** Seconds to fix alone, how many times faster with help beside it, reach of that help (same as the game's own repairs), and the wait before the same vehicle can break again. */
 const FIX = 25, HELP = 4, REACH = 17, AGAIN = 90;
@@ -28,7 +28,7 @@ export const GEAR: Record<string, [Gear, Gear]> = {
 /** what carries it: tracks, tyres, lift fans, or the legs of the Pact's robot */
 export type Runs = 'track' | 'tyre' | 'fan' | 'leg';
 const gear = (u: Unit): Gear => GEAR[u.def.id]?.[u.team] ?? ['tyre', u.def.radius * 0.33, 0.5, -u.def.radius * 0.5, u.def.radius * 0.5];
-export const runs = (u: Unit): Runs => (hovers(u.def) ? 'fan' : u.def.pact && u.def.id === 'ute' ? 'leg' : gear(u)[0]);
+export const runs = (u: Unit): Runs => (hovers(u.def) ? 'fan' : (u.def.pact && u.def.id === 'ute') || u.def.id === WALKER ? 'leg' : gear(u)[0]);
 /** Vehicles stopped by aimed fire come on top of MOST. Room to draw this many of each kind. */
 const ROOM = 8;
 

@@ -5,7 +5,7 @@ import type { Ext } from '../sim/ext';
 import type { Unit, World } from '../sim/world';
 import { cellAt, clamp, dist, type Rng } from '../sim/core';
 import { S } from '../sim/maps';
-import { hovers } from '../sim/sides';
+import { hovers, WALKER } from '../sim/sides';
 import type { Emitter } from '../render/fxtypes';
 import type { ViewApi } from '../render/extview';
 
@@ -51,7 +51,7 @@ function choose(w: World, s: St, r: Rng) {
   } return best;
 }
 
-/** heavy vehicles that ride on steel */ const steel = (u: Unit) => u.def.cls === 'heavy' && !hovers(u.def);
+/** heavy vehicles that ride on steel */ const steel = (u: Unit) => u.def.cls === 'heavy' && !hovers(u.def) && u.def.id !== WALKER;
 interface Ride { v: number; rot: number; dip: number; /** sparks until */ on: number; side: number }
 
 export const ext: Ext<St> = {

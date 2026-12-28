@@ -45,11 +45,13 @@ const CUES: Record<End, () => Cue[]> = {
   flip: () => [['land_thud', 1.15, 1, 80, 0.7], ['metal_hit', 1.2, 0.9, 60, 0.55]],
   plough: () => [...many('metal_hit', 0.3, 9, 11, 0.4, 0.5), ...many('x_dem_whine', 0.1, 8.4, 6, 0.8), ...many('land_thud', 0.4, 8.8, 9, 0.45, 0.8), ['explosion_shell', 9.9, 1, 140, 0.95]],
   bounce: () => [['x_dem_whine', 0, 1, 90, 1.5], ['land_thud', 2, 1, 90, 0.6], ['explosion_shell', 2, 1, 140, 0.9]], surge: () => [...many('x_dem_zap', 0.1, 2.5, 12, 0.7), ['rail_charge', 1.1, 1, 90, 0.8], ['explosion_bomb', 2.6, 0.9, 160, 1.3]],
+  topple: () => [['x_dem_zap', 0.45, 0.9, 60, 0.7], ...many('metal_hit', 0.3, 1.8, 5, 0.6, 0.5), ['land_thud', 3.05, 1, 130, 0.5], ['collapse', 3.02, 0.7, 120, 1.25], ['metal_hit', 3.12, 1, 90, 0.45], ['explosion_shell', 3.8, 1, 150, 0.85]],
   skid: () => [...many('metal_hit', 0.1, 2.2, 8, 0.6, 0.7), ['explosion_shell', 2.4, 1, 130, 1]],
 };
 export const sounds = {
   /** lift fans running away: a rough rising and falling howl */
-  x_dem_whine: (sr: number, r: () => number) => { const n = Math.floor(sr * 1.9), d = new Float32Array(n); let a = 0, b = 0, lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, e = Math.min(1, t * 6) * Math.min(1, (1.9 - t) * 4), f = 190 + 170 * Math.sin(t * 2.6) + 14 * Math.sin(t * 90); a += f / sr; b += (f * 2.51) / sr; lp += ((r() * 2 - 1) - lp) * 0.16; d[i] = e * (0.3 * Math.sin(6.2832 * a) + 0.16 * Math.sin(6.2832 * b) + 0.5 * lp * (0.6 + 0.4 * Math.sin(t * 74))); } d[n - 1] = 0; return d; },
+  /** an aircraft going in: the airframe tearing the air, blades thudding slower and slower, and the engine coughing. It was a wavering whine once. */
+  x_dem_whine: (sr: number, r: () => number) => { const n = Math.floor(sr * 1.9), d = new Float32Array(n), v = 0.9 + r() * 0.2; let a = 0, lp = 0, l2 = 0, lo = 0, ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, e = Math.min(1, t * 6) * Math.min(1, (1.9 - t) * 4), w = r() * 2 - 1; ph += (15 - 3.6 * t) * v / sr; const beat = Math.pow(0.5 + 0.5 * Math.cos(6.2832 * ph), 4), cut = 0.05 + 0.07 * t / 1.9; lp += (w - lp) * cut; l2 += (lp - l2) * cut * 1.6; lo += (w - lo) * 0.018; a += (58 - 9 * t) * (1 + 0.05 * Math.sin(t * 61)) * v / sr; d[i] = e * Math.tanh(1.5 * l2 * (0.7 + 0.6 * t) + 2.4 * lo * (0.35 + beat) + 1.3 * lp * beat + 0.2 * Math.sin(6.2832 * a) * (0.6 + 0.4 * Math.sin(t * 74))) * 0.9; } d[n - 1] = 0; return d; },
   /** a short electric crack */
   x_dem_zap: (sr: number, r: () => number) => { const n = Math.floor(sr * 0.22), d = new Float32Array(n); let g = 1; for (let i = 0; i < n; i++) { if (i % 90 === 0) g = r() < 0.55 ? 1 : 0.12; const k = i / n; d[i] = 0.75 * (1 - k) ** 2 * g * ((r() * 2 - 1) * 0.7 + 0.3 * Math.sign(Math.sin(i * 0.055))); } d[n - 1] = 0; return d; },
 };

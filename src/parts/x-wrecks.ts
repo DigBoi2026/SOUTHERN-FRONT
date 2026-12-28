@@ -6,7 +6,7 @@ import { SIZE, clamp, dist } from '../sim/core';
 import type { Ext } from '../sim/ext';
 import type { World } from '../sim/world';
 import type { ViewApi } from '../render/extview';
-import { MAT } from '../render/kit'; import { husk } from '../render/running';
+import { MAT } from '../render/kit'; import { husk } from '../render/running'; import { fallen, LIES } from '../render/stride'; import { WALKER } from '../sim/sides';
 
 interface Hulk { id: number; key: string; x: number; y: number; z: number; rot: number; air: boolean; team: 0 | 1; t: number; /** 0..1, how it burnt out */ look: number }
 interface St { list: Hulk[]; /** wrecks ever made, and changes to the list */ n: number; rev: number; gone: number }
@@ -37,7 +37,7 @@ function biggest(s: Shape, max: number, spread = 0): Shape {
 const geom = (s: Shape) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.n, 3)); g.setAttribute('uv', new THREE.BufferAttribute(s.u, 2)); g.setAttribute('color', new THREE.BufferAttribute(s.c, 3)); g.setAttribute('mat', new THREE.BufferAttribute(s.m, 1)); g.computeBoundingSphere(); return g; };
 /** Prepares the shared shapes of one kind of wreck in short pieces, so no frame feels it. */
 export function* bake(v: ViewApi, k: Hulk): Generator<void, Baked> {
-  const g = v.model(k.key), t = g.byName.turret ?? null, share = t ? 0.62 : 1; husk(g.byName); yield; const tracked = !k.air && Object.values(g.byName).some(o => { const a = (o as THREE.Mesh).geometry?.attributes.mat; if (!a) return false; for (let i = 0; i < a.count; i += 3) if (a.getX(i) === MAT.TRACK) return true; return false; }); yield;
+  const g = v.model(k.key), t = g.byName.turret ?? null, share = t ? 0.62 : 1; husk(g.byName); if (k.key.startsWith(WALKER)) fallen(g.byName); yield; const tracked = !k.air && Object.values(g.byName).some(o => { const a = (o as THREE.Mesh).geometry?.attributes.mat; if (!a) return false; for (let i = 0; i < a.count; i += 3) if (a.getX(i) === MAT.TRACK) return true; return false; }); yield;
   g.updateMatrixWorld(true); const seat = t ? t.matrixWorld.clone() : new THREE.Matrix4(), full = yield* gather(g, t, new THREE.Matrix4(), tracked, k.key.startsWith('fort_') ? CREW[k.key.slice(5).replace('_e', '')] : undefined), top = t ? yield* gather(t, null, seat.clone().invert(), tracked) : null; yield;
   const hull = biggest(full, Math.round((k.air ? 5200 : 6400) * share)); yield; const tur = top?.tris ? biggest(top, 2600) : null; yield; const hg = geom(hull), tg = tur ? geom(tur) : null; yield;
   return { drop: full.drop ?? 0, hull: hg, turret: tg, seat, far: [biggest(hull, Math.round(FAR * share), 0.6), tur ? biggest(tur, FAR - Math.round(FAR * 0.62), 0.6) : null] };
@@ -57,6 +57,7 @@ function build(v: ViewApi): Mem {
 function lay(v: ViewApi, s: Shown, b: Baked) {
   const k = s.k, y = k.air ? v.ground(k.x, k.z) + 0.6 : v.ground(k.x, k.z), n = B.set(v.ground(k.x - 2, k.z) - v.ground(k.x + 2, k.z), 4, v.ground(k.x, k.z - 2) - v.ground(k.x, k.z + 2)).normalize();
   if (k.air) Q.setFromEuler(E.set(0.35, k.rot, 0.5)); else Q.setFromUnitVectors(A.set(0, 1, 0), n).multiply(Q2.setFromAxisAngle(A, k.rot)); s.hull.compose(A.set(k.x, y, k.z), Q, ONE); M.copy(b.seat);
+  if (k.key.startsWith(WALKER)) { const o = LIES.back; Q.multiply(Q2.setFromEuler(E.set(LIES.pitch, 0, LIES.roll * (k.look < 0.5 ? -1 : 1)))); A.set(k.x - Math.sin(k.rot) * o, 0, k.z - Math.cos(k.rot) * o); A.y = v.ground(A.x, A.z) + LIES.lift; s.hull.compose(A, Q, ONE); s.turret.multiplyMatrices(s.hull, M); return; }
   if (k.look < 0.4) { M.decompose(A, Q, B); M.compose(A.set(A.x + 1.2, A.y - 0.35, A.z), Q.setFromEuler(E.set(0.35, k.look * 15, 0.5)), ONE); } else if (k.look < 0.6) { M.decompose(A, Q, B); M.compose(A.set(A.x + 2.6 + k.look, 0.5, A.z - 1.5), Q.setFromEuler(E.set(0.2, k.look * 21, 2.7)), ONE); } else M.multiply(new THREE.Matrix4().makeRotationY(k.look * 9)); s.turret.multiplyMatrices(s.hull, M); settle(s, b);
 }
 function follow(m: Mem, s: Shown) { if (!s.g) return; s.g.updateMatrixWorld(true); s.hull.copy(s.g.matrixWorld); if (s.tg) s.turret.copy(s.tg.matrixWorld); settle(s, m.baked.get(s.k.key)!); }

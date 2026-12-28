@@ -21,12 +21,12 @@ describe('round twenty-one', { timeout: 60000 }, () => {
     b.seenT = c.seenT = -1; b.x = c.x = 200; expect(new Set(share(w, u, t))).toEqual(new Set([t]));
   });
   it('pins whoever stays under a barrage and lets them go afterwards', () => {
-    const w = mk(), g = put(w, 'huntsman', 0, X, Z), t = put(w, 'boxer', 1, X + 300, Z); t.hp = 1e7; g.artyCd = 0; const m = FIRE_MISSIONS.standard; expect(m.radius).toBeGreaterThanOrEqual(40); expect(w.issue(0, { k: 'arty', ids: [g.id], type: 'standard', x: t.x, z: t.z, x2: t.x, z2: t.z })).toBe(true);
-    const held = () => w.ext('denial')!.held.has(t.id) as boolean, due = w.strikes[0].t; run(w, due - w.time - 1); expect(held()).toBe(false); run(w, 3); expect(held()).toBe(true); run(w, 40); expect(held()).toBe(false);
+    const w = mk(), g = put(w, 'huntsman', 0, X, Z), t = put(w, 'boxer', 1, X + 300, Z); t.hp = 1e7; g.artyCd = 0; /* round 22: one heavy round does it, for a few seconds */ expect(FIRE_MISSIONS.standard.shells).toBe(1); expect(w.issue(0, { k: 'arty', ids: [g.id], type: 'standard', x: t.x, z: t.z, x2: t.x, z2: t.z })).toBe(true);
+    const held = () => w.ext('denial')!.held.has(t.id) as boolean, due = w.strikes[0].t; run(w, due - w.time - 1); expect(held()).toBe(false); run(w, 2); expect(held()).toBe(true); run(w, 10); expect(held()).toBe(false);
   });
   it('lands the precise strikes exactly where they are put', () => {
     for (const [id, T] of [['cessna', 0], ['buster', 1]] as [SupportId, Team][]) { const w = mk(); let at: number[] = []; expect(w.issue(T, { k: 'support', id, x: X, z: Z, x2: X, z2: Z }), id).toBe(true); run(w, SUPPORT[id].delay + 1, () => { for (const e of w.events) if (e.t === 'boom') at = [e.x, e.z]; }); expect(dist(at[0], at[1], X, Z), id).toBeLessThan(0.1); }
   });
-  it('spreads the area strikes over a wide circle', () => { for (const id of ['seastrike', 'rockets'] as SupportId[]) { const T = (SUPPORT[id].only ?? 0) as Team, w = mk(), L: number[] = []; w.issue(T, { k: 'support', id, x: X, z: Z, x2: X, z2: Z }); run(w, SUPPORT[id].delay + 30, () => { for (const e of w.events) if (e.t === 'boom' && (e.size === 'bomb' || e.size === 'rod')) L.push(dist(e.x, e.z, X, Z)); }); expect(L.length, id).toBeGreaterThan(8); expect(Math.max(...L), id).toBeGreaterThan(55); expect(Math.max(...L), id).toBeLessThanOrEqual(SUPPORT[id].radius + 1); } });
+  it('spreads the area strikes over a wide circle', () => { for (const id of ['seastrike', 'rockets'] as SupportId[]) { const T = (SUPPORT[id].only ?? 0) as Team, w = mk(), L: number[] = []; w.issue(T, { k: 'support', id, x: X, z: Z, x2: X, z2: Z }); run(w, SUPPORT[id].delay + 45, () => { for (const e of w.events) if (e.t === 'boom' && (e.size === 'arty' || e.size === 'rod')) L.push(dist(e.x, e.z, X, Z)); }); expect(L.length, id).toBeGreaterThan(8); expect(Math.max(...L), id).toBeGreaterThan(55); expect(Math.max(...L), id).toBeLessThanOrEqual(SUPPORT[id].radius + 1); } });
   it('keeps the tank’s roof gun well behind its main gun', () => { const [g, m] = UNITS.abrams.weapons; expect(m.reload).toBeGreaterThan(4); expect((m.dmg / m.reload) * 2).toBeLessThan(g.dmg / g.reload); });
 });

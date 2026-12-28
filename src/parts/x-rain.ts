@@ -8,6 +8,7 @@ import type { Batch, ViewApi } from '../render/extview';
 import type { Ext } from '../sim/ext';
 import type { Building, Unit, World } from '../sim/world';
 import { S, type BuildingKind } from '../sim/maps';
+import { WALKER } from '../sim/sides';
 import { SIZE, CELL, N, cellAt, cellOf, clamp, dist, hash2, idx, smooth } from '../sim/core';
 
 /** One puddle. f is how full it is, 0..1. thr is how soaked the ground must be before it starts. hole: it lies in a crater. r 0: blown away. */
@@ -195,7 +196,7 @@ export const ext: Ext<St> = {
         let q = run.get(u.id); if (!q) run.set(u.id, q = { x, z, wet: 0, in: -1 }); if (++busy > 14) continue;
         const i = wading(s, x, z); if (i !== q.in) { q.in = i; if (i >= 0 && sp > 3) v.fx('x_rain_wade', x, v.ground(x, z), z, clamp(sp / 9, 0.6, 1.25)); } if (i >= 0) q.wet = now + 5;
         if (sp < 1 && far < 45 && s.soak > 0.2 && Math.random() < dt * 2.5) { const a = (Math.random() - 0.5) * u.def.radius * 1.3, e = (Math.random() < 0.5 ? -1 : 1) * u.def.radius * 0.36; v.fx('x_rain_drop', x + sy * a + cy * e, y + 1.1, z + cy * a - sy * e); }
-        if (spray && sp > 5 && w.rain > 0.1 && s.soak > 0.15) v.fx('x_rain_spray', x - sy * u.def.radius * 0.9, y, z - cy * u.def.radius * 0.9, u.def.cls === 'heavy' ? 1.2 : 0.95, undefined, 1 + sp / 22);
+        if (u.def.id === WALKER) continue; /* it has no wheels: x-walker does its feet */ if (spray && sp > 5 && w.rain > 0.1 && s.soak > 0.15) v.fx('x_rain_spray', x - sy * u.def.radius * 0.9, y, z - cy * u.def.radius * 0.9, u.def.cls === 'heavy' ? 1.2 : 0.95, undefined, 1 + sp / 22);
         const big = u.def.cls === 'heavy' ? 1.3 : 1, moved = dist(x, z, q.x, q.z); if (moved < 2.1 * big) continue; q.x = x; q.z = z; if (moved > 12 || (now > q.wet && !(w.rain > 0.1 && s.soak > 0.2))) continue;
         const k = w.map.surf[cellAt(x, z)], hard = k === S.ASPHALT || k === S.CONCRETE; for (const e of [-1, 1]) {
           const wx = x - sy * u.def.radius * 0.8 + cy * e * u.def.radius * 0.31, wz = z - cy * u.def.radius * 0.8 - sy * e * u.def.radius * 0.31, [rx, rz] = lean(v, wx, wz, rot, 1); if (Math.abs(rx) + Math.abs(rz) > 0.35) continue; const t: Rut = { x: wx, y: v.ground(wx, wz) + 0.03, z: wz, ry: rot, rx, rz, s: big, t0: now, life: hard ? 13 : 24 };

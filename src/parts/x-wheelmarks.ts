@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CELL, N, SIZE, cellAt, clamp, dist, wrap } from '../sim/core';
 import { S, segDist, type MapData } from '../sim/maps';
 import type { Ext } from '../sim/ext';
-import { hovers } from '../sim/sides';
+import { hovers, WALKER } from '../sim/sides';
 import { G } from '../render/shaders';
 import { TREAD } from '../render/infantry';
 import type { Emitter } from '../render/fxtypes';
@@ -160,7 +160,7 @@ function frame(v: ViewApi, w: World, s: St, dt: number) {
   const T = TREAD, P = m.fb.array as Float32Array; if (T.length) { for (let i = 0; i < T.length; i += 4) { if (!DEPTH[under(s, T[i], T[i + 1])] || w.nav.bld[cellAt(T[i], T[i + 1])] >= 0) continue; const k = m.fn++ % PRINTS; P.set([T[i], T[i + 1], T[i + 2], T[i + 3]], k * 4); m.fb.addUpdateRange(k * 4, 4); m.crush.dot(T[i], T[i + 1], 95); } T.length = 0; m.fb.needsUpdate = true; (m.foot.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.min(PRINTS, m.fn); }
   for (let i = 0; i < PRESS.length; i += 3) m.crush.dot(PRESS[i], PRESS[i + 1], PRESS[i + 2]); PRESS.length = 0;
   m.crush.send();
-  if (w.rain < 0.4 || v.quality !== 'low') for (const u of w.list) { if (u.state !== 'active' || Math.abs(u.speed) < 3.5 || (u.def.cls !== 'light' && u.def.cls !== 'heavy') || hovers(u.def) || !v.see(u) || v.far(u.x, u.y, u.z) > 170 || !v.every('clod' + u.id, 0.12, dt)) continue; const tr = u.def.cls === 'heavy' || TRACKED.has(u.def.id), g = GEAR[u.def.id] ?? [u.def.radius * 0.33, 0.5], q = Math.random() < 0.5 ? -1 : 1, c = Math.cos(u.rot), n1 = Math.sin(u.rot), x = u.x + q * c * g[0] - n1 * u.def.radius * 0.85, z = u.z - q * n1 * g[0] - c * u.def.radius * 0.85; if (DEPTH[under(s, x, z)]) v.fx(w.rain > 0.4 || under(s, x, z) === S.WATER ? 'x_mud' : 'x_clod', x, v.ground(x, z) + 0.25, z, tr ? 1 : 0.6, [-n1, 0.8, -c]); }
+  if (w.rain < 0.4 || v.quality !== 'low') for (const u of w.list) { if (u.state !== 'active' || Math.abs(u.speed) < 3.5 || (u.def.cls !== 'light' && u.def.cls !== 'heavy') || hovers(u.def) || u.def.id === WALKER || !v.see(u) || v.far(u.x, u.y, u.z) > 170 || !v.every('clod' + u.id, 0.12, dt)) continue; const tr = u.def.cls === 'heavy' || TRACKED.has(u.def.id), g = GEAR[u.def.id] ?? [u.def.radius * 0.33, 0.5], q = Math.random() < 0.5 ? -1 : 1, c = Math.cos(u.rot), n1 = Math.sin(u.rot), x = u.x + q * c * g[0] - n1 * u.def.radius * 0.85, z = u.z - q * n1 * g[0] - c * u.def.radius * 0.85; if (DEPTH[under(s, x, z)]) v.fx(w.rain > 0.4 || under(s, x, z) === S.WATER ? 'x_mud' : 'x_clod', x, v.ground(x, z) + 0.25, z, tr ? 1 : 0.6, [-n1, 0.8, -c]); }
 }
 
 export const fx: Record<string, Emitter[]> = {
@@ -171,7 +171,7 @@ export const ext: Ext<St> = {
   id: 'wheelmarks', name: 'Wheel and track marks', blurb: 'Vehicles mark soft ground, and the marks stay all battle.',
   state: w => ({ d: new Float32Array(room(w) * F), who: new Int32Array(room(w)), team: new Uint8Array(room(w)), ser: new Int32Array(room(w)), at: new Float32Array(room(w)), n: 0, used: 0, next: 0, free: [], log: new Int32Array(LOG), logN: 0, surf: surfaces(w.map), worn: new Uint8Array((SIZE / 2) * (SIZE / 2)), pens: new Map(), m: [0, 0, 0], torn: 0, scrubs: 0 }),
   sim: {
-    tick(w, s) { for (const u of w.list) { if ((w.tick + u.id) % 3 || (u.def.cls !== 'light' && u.def.cls !== 'heavy')) continue; if (u.state === 'active' || u.state === 'disabled' || u.state === 'leaving') roll(w, s, u); else if (s.pens.size) s.pens.delete(u.id); } },
+    tick(w, s) { for (const u of w.list) { if ((w.tick + u.id) % 3 || (u.def.cls !== 'light' && u.def.cls !== 'heavy') || u.def.id === WALKER) continue; if (u.state === 'active' || u.state === 'disabled' || u.state === 'leaving') roll(w, s, u); else if (s.pens.size) s.pens.delete(u.id); } },
     /** a shell hole takes the marks with it */
     on(w, e, s) { if (e.t !== 'crater') return; const d = s.d, R = e.r * 1.1, n = s.used; for (let i = 0; i < n; i++) { if (s.ser[i] < 0) continue; const o = i * F, a = d[o] - e.x, c = d[o + 1] - e.z; if (a > R + LONG || a < -R - LONG || c > R + LONG || c < -R - LONG) continue; const b = d[o + 2] - e.x, f = d[o + 3] - e.z; let hit = false; if (a * a + c * c < R * R) { d[o + 8] = d[o + 9] = 0; hit = true; } if (b * b + f * f < R * R) { d[o + 10] = d[o + 11] = 0; hit = true; } if (hit) { touch(s, i); if (d[o + 8] + d[o + 9] + d[o + 10] + d[o + 11] === 0) { s.torn++; s.ser[i] = -1; s.free.push(i); } } } },
   },

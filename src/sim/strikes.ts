@@ -1,4 +1,4 @@
-// The big supports of round 14: fuel-air bomb, deep rod, flying bomb, sea strike, low pass, bushfire, and the Pact's last weapon, the sub-soil strike.
+// The big supports of round 14: fuel-air bomb, deep rod, flying bomb, naval guns, low pass, bushfire, and the Pact's last weapon, the sub-soil strike.
 // Each one is a strike with a few scheduled rounds. This file says what is aimed where, what can be shot down on the way in, and what happens on the ground.
 import { CELL, N, SIZE, cellOf, clamp, dist, idx, lerp, type Team } from './core';
 import { KINDS } from './maps';
@@ -7,8 +7,8 @@ import type { Shell, Strike, Unit, World } from './world'; import { drop } from 
 
 /** The rounds these supports use. The renderer draws them itself and must not treat them as ordinary shells. */
 export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'pin', 'cessna', 'sea', 'pass', 'napalm', 'guided']);
-/** Seconds the fuel hangs in the air before it lights; seconds from the sub-soil rods going in to the ground letting go; how long a pilotless plane is in sight; seconds between sea missiles. */
-export const MIST = 2.4, HEAVE = 3, FLIGHT = 10, SEA_GAP = 0.5, SEA_N = 9;
+/** Seconds the fuel hangs in the air before it lights; seconds from the sub-soil rods going in to the ground letting go; how long a pilotless plane is in sight; how a ship's guns fire: salvos, guns in each, seconds between salvos, metres between the shells of one, and what a shell does. */
+export const MIST = 2.4, HEAVE = 3, FLIGHT = 10, NAVAL = { salvos: 10, guns: 3, gap: 2.9, wide: 24, dmg: 980, blast: 18 };
 /** The low pass: seconds along the line, half its width, and how long a squad in the open is knocked silly. */
 export const PASS = { secs: 0.9, half: 24, stun: 6, inside: 2 };
 /** The pulse: how far it reaches, seconds enemy machines stay dead, seconds our own do, and seconds the enemy cannot call support. */
@@ -36,21 +36,21 @@ export function call(w: World, id: SupportId, T: Team, c: number, sid: number, t
   else if (id === 'lowpass') put('pass', x, z, t + PASS.secs * 0.5, 0, r);
   else if (id === 'bushfire') { const n = 9; for (let i = 0; i < n; i++) put('napalm', lerp(x, x2, i / (n - 1)) + w.rng.range(-3, 3), lerp(z, z2, i / (n - 1)) + w.rng.range(-3, 3), t + i * 0.12, 190, 10); }
   else if (id === 'seastrike') {
-    const L = w.list.filter(u => !ours(u, T) && (up(u) || u.state === 'disabled') && u.def.cls !== 'air' && dist(u.x, u.z, x, z) < r && w.spotted(u, T)).sort((a, b) => b.def.cost - a.def.cost), used = new Set<number>(); st.pts = [];
-    for (let i = 0; i < SEA_N; i++) { const u = L.find(q => !used.has(q.bld >= 0 && q.state === 'garrison' ? -1 - q.bld : q.id)); let px: number, pz: number; if (u) { used.add(u.bld >= 0 && u.state === 'garrison' ? -1 - u.bld : u.id); px = u.x; pz = u.z; } else { const a = w.rng.range(0, 6.283), q = r * 0.85 * Math.sqrt(w.rng.next()); px = x + Math.cos(a) * q; pz = z + Math.sin(a) * q; } st.pts.push({ x: px, z: pz, t: t + i * SEA_GAP, u: u ? u.id : -1 }); put('sea', px, pz, t + i * SEA_GAP, 1150, 15); }
+    st.pts = []; for (let i = 0; i < NAVAL.salvos; i++) { // each salvo falls in a ragged line across the direction it was fired from; where, not even the gunners know
+      const a = w.rng.range(0, 6.283), q = r * 0.92 * Math.sqrt(w.rng.next()), cx = x + Math.cos(a) * q, cz = z + Math.sin(a) * q, at = t + i * NAVAL.gap + w.rng.range(-0.5, 0.5) * (i ? 1 : 0);
+      for (let k = 0; k < NAVAL.guns; k++) { let ox = cx + (k - (NAVAL.guns - 1) / 2) * NAVAL.wide + w.rng.range(-8, 8) - x, oz = cz + w.rng.range(-16, 16) - z; const od = Math.hypot(ox, oz), lim = r - 2; if (od > lim) { ox *= lim / od; oz *= lim / od; } /* none outside the ring the player was shown */ const px = clamp(x + ox, 6, SIZE - 6), pz = clamp(z + oz, 6, SIZE - 6), T1 = at + k * 0.22 + w.rng.range(0, 0.12); st.pts.push({ x: px, z: pz, t: T1, u: -1 }); put('sea', px, pz, T1, NAVAL.dmg, NAVAL.blast); } }
   } else return false;
   return true;
 }
 
-/** Once a tick: corrections in flight, and whatever the other side manages to shoot down. */
+/** Once a tick: whatever the other side manages to shoot down. */
 export function stepStrikes(w: World) {
   for (const s of w.shells) {
-    if (s.kind !== 'sea' && s.kind !== 'cessna') continue; const left = s.t - w.time, st = w.strikes.find(q => q.id === s.strike); if (!st) continue;
-    if (s.kind === 'sea' && !s.warned && left < 2.6) { const p = st.pts?.find(q => q.t === s.t), u = p && p.u >= 0 ? w.units.get(p.u) : undefined; if (p && u && u.state !== 'dead' && w.spotted(u, s.team) && dist(u.x, u.z, s.x, s.z) < 60) { s.x = p.x = u.x + Math.sin(u.rot) * u.speed * 1.2; s.z = p.z = u.z + Math.cos(u.rot) * u.speed * 1.2; } }
-    if (s.tried || left > (s.kind === 'sea' ? 1.3 : 2.6)) continue; s.tried = true;
-    const g = guards(w, s.team, s.x, s.z), odds = Math.min(0.8, g.length * (s.kind === 'sea' ? 0.3 : 0.38)); if (!g.length || !w.rng.chance(odds)) continue;
-    const a = inbound(s.team), back = s.kind === 'sea' ? 110 : 95; g[0].firedT = w.time; w.note({ t: 'downed', s: s.strike, x: s.x - Math.sin(a) * back, z: s.z - Math.cos(a) * back, kind: s.kind }); const p = st.pts?.find(q => q.t === s.t); if (p) p.down = true; st.downed = (st.downed ?? 0) + 1;
-    if (s.kind === 'sea') { s.dmg = 0; s.t = -1; } else { s.x = clamp(s.x - Math.sin(a) * back, 6, SIZE - 6); s.z = clamp(s.z - Math.cos(a) * back, 6, SIZE - 6); s.dmg *= 0.6; s.t = w.time + 0.7; st.x = s.x; st.z = s.z; }
+    if (s.kind !== 'cessna') continue; const left = s.t - w.time, st = w.strikes.find(q => q.id === s.strike); if (!st) continue;
+    if (s.tried || left > 2.6) continue; s.tried = true;
+    const g = guards(w, s.team, s.x, s.z), odds = Math.min(0.8, g.length * 0.38); if (!g.length || !w.rng.chance(odds)) continue;
+    const a = inbound(s.team), back = 95; g[0].firedT = w.time; w.note({ t: 'downed', s: s.strike, x: s.x - Math.sin(a) * back, z: s.z - Math.cos(a) * back, kind: s.kind }); st.downed = (st.downed ?? 0) + 1;
+    { s.x = clamp(s.x - Math.sin(a) * back, 6, SIZE - 6); s.z = clamp(s.z - Math.cos(a) * back, 6, SIZE - 6); s.dmg *= 0.6; s.t = w.time + 0.7; st.x = s.x; st.z = s.z; }
   }
 }
 
@@ -62,8 +62,8 @@ export function land(w: World, s: Shell): boolean {
     w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'fuel', s.strike);
   } else if (s.kind === 'deep') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'deep', s.strike); w.crater(s.x, s.z, PIT.r, PIT.deep); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'underground blast'); }
   else if (s.kind === 'pin') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'rod', s.strike); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'orbital strike'); }
-  else if (s.kind === 'cessna') w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'bomb', s.strike);
-  else if (s.kind === 'sea') { if (s.dmg > 0) w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'bomb', s.strike); }
+  else if (s.kind === 'cessna') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'bomb', s.strike); w.crater(s.x, s.z, 13, 3.2); } // half a tonne of plastic, flat on the ground: the hole is wider than the plane was
+  else if (s.kind === 'sea') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'arty', s.strike); w.crater(s.x, s.z, 7.5, 2.1); }
   else if (s.kind === 'napalm') napalm(w, s);
   else if (s.kind === 'pass' && st) pass(w, st);
   return true;

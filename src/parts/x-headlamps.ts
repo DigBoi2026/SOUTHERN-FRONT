@@ -5,6 +5,7 @@ import type * as THREE from 'three';
 import type { Ext, SkyState } from '../sim/ext';
 import type { Unit, World } from '../sim/world';
 import type { ViewApi } from '../render/extview';
+import { WALKER } from '../sim/sides';
 import { CELL, SIZE, cellAt, clamp, smooth } from '../sim/core';
 
 interface St { lit: number; peak: number; wreck: number; wrecks: number }
@@ -67,7 +68,7 @@ function frame(v: ViewApi, w: World, dt: number) {
   // Dark ground needs a big lift for the pool to read. On a wet afternoon it should only just show.
   const dusk = K ? K.dusk : w.map.env.time === 'dusk' ? 1 : 0, dark = Math.min(1, night + dusk * 0.45), lift = 0.55 + 2.1 * dark, ease = 1 - Math.exp(-dt * 7), slow = 1 - Math.exp(-dt * 1.6); let nl = 0, np = 0; m.near.length = 0;
   for (const u of w.list) {
-    if (np >= MAX) break; if (u.def.cls !== 'light' && u.def.cls !== 'heavy') continue; if (u.state === 'dead' || !v.see(u)) { m.st.delete(u.id); continue; }
+    if (np >= MAX) break; if ((u.def.cls !== 'light' && u.def.cls !== 'heavy') || u.def.id === WALKER /* it sees by its own eye */) continue; if (u.state === 'dead' || !v.see(u)) { m.st.delete(u.id); continue; }
     const mode = lamps(w, u, all); let s = m.st.get(u.id); if (!s) { if (!mode) continue; m.st.set(u.id, s = { on: 0, go: 0 }); }
     s.on += ((mode ? 1 : 0) - s.on) * ease; s.go += ((mode === 1 && Math.abs(u.speed) > 0.6 ? 1 : 0.35) - s.go) * slow; if (s.on < 0.02) { if (!mode) m.st.delete(u.id); continue; }
     const vis = v.visual(u.id), g = vis?.group, [x, y, z, rot] = v.pos(u), far = v.far(x, y, z); if (far > 520) continue;

@@ -230,24 +230,28 @@ export const FX: Record<EffectId, Emitter[]> = {
     { sprite: 'puff', n: 0.8, life: [5, 8.5], size: [3, 8], speed: [0.6, 2], dir: 'up', spread: 0.5, drag: 0.9, wind: 0.3, grav: -0.45, radius: 5, height: 4, thick: true, boil: 0.7, color: [[0, 0xccc9c2, 0], [0.15, 0xc4c2bc, 0.72], [1, 0xb0aea8, 0]] },
   ],
   wreck_smoke: [
-    { sprite: 'puff', n: 0.8, life: [5, 9], size: [0.6, 4.6], speed: [1.4, 3.2], dir: 'up', spread: 0.22, drag: 0.7, wind: 0.42, grav: -2.1, radius: 0.5, boil: 0.8, color: [[0, SOOT, 0], [0.05, SOOT, 0.76], [0.35, 0x2c2926, 0.55], [0.7, 0x4e4a45, 0.24], [1, 0x5c5852, 0]] },
-    { sprite: 'flame', n: 0.8, life: [0.6, 1.2], size: [0.8, 1.7], speed: [0.2, 0.8], dir: 'up', spread: 0.3, drag: 1, wind: 0.2, radius: 0.8, height: -0.5, color: TONGUE, glow: 4.4 },
+    { sprite: 'puff', n: 0.8, life: [5, 9.5], size: [0.7, 5.2], speed: [1.4, 3.2], dir: 'up', spread: 0.22, drag: 0.7, wind: 0.48, grav: -2.1, radius: 0.5, boil: 0.8, color: [[0, SOOT, 0], [0.05, 0x14110f, 0.84], [0.35, 0x24211e, 0.62], [0.7, 0x46423d, 0.28], [1, 0x5c5852, 0]] },
+    { sprite: 'flame', n: 0.6, life: [0.6, 1.1], size: [0.8, 1.5], speed: [0.1, 0.6], dir: 'up', spread: 0.4, drag: 1, wind: 0.3, radius: 1, height: -0.5, color: TONGUE, glow: 5 }, // a bed of small flames in the hull
+    { sprite: 'flame', n: 0.35, life: [0.7, 1.4], size: [1.5, 2.4], speed: [0.6, 1.8], dir: 'up', spread: 0.25, drag: 1, wind: 0.5, grav: -0.8, radius: 0.6, height: -0.3, color: TONGUE, glow: 4.6 }, // and one that stands up out of it
+    { sprite: 'ember', n: 0.3, life: [1, 2.6], size: [0.13, 0.05], speed: [2, 6], dir: 'up', spread: 0.5, drag: 0.8, wind: 0.8, grav: -1.8, radius: 0.8, height: 0.4, boil: 4, color: HOT, glow: 9 },
   ],
   fire_ground: [
-    { sprite: 'flame', n: 1.5, life: [0.5, 1], size: [0.7, 1.1], speed: [0.1, 0.5], dir: 'up', spread: 0.4, drag: 1.2, wind: 0.3, grav: -0.3, radius: 2.3, height: 0, color: TONGUE, glow: 5 }, // the bed, low and bright
-    { sprite: 'flame', n: 0.8, life: [0.7, 1.4], size: [1.5, 2.5], speed: [0.4, 1.4], dir: 'up', spread: 0.3, drag: 1, wind: 0.5, grav: -0.8, radius: 1.5, height: 0, color: TONGUE, glow: 4.6 }, // and the tall ones that lean with the wind
-    { sprite: 'flash', n: 0.3, life: [0.35, 0.7], size: [3.4, 5], speed: [0, 0], dir: 'up', spread: 0, radius: 1, height: 0.8, color: [[0, 0xff7020, 0], [0.4, 0xff7020, 0.22], [1, 0xc03808, 0]], glow: 1.1 },
-    { sprite: 'fire', n: 0.35, life: [0.5, 1.1], size: [0.7, 1.7], speed: [2, 4], dir: 'up', spread: 0.3, drag: 1, wind: 0.6, grav: -3, radius: 1.3, height: 1.2, boil: 2, color: FUEL, glow: 4.5, soot: 1 },
-    { sprite: 'puff', n: 0.5, life: [3.6, 7], size: [1, 5], speed: [1.6, 3.4], dir: 'up', spread: 0.3, drag: 0.8, wind: 0.6, grav: -1.8, radius: 1.6, height: 2, boil: 0.8, color: [[0, 0x54483c, 0], [0.12, 0x5a5046, 0.46], [0.45, 0x807468, 0.28], [1, 0x9a9082, 0]] },
-    { sprite: 'ember', n: 0.8, life: [1.2, 3.2], size: [0.15, 0.06], speed: [2, 7], dir: 'up', spread: 0.5, drag: 0.8, wind: 0.8, grav: -1.6, radius: 1.8, height: 1, color: HOT, glow: 9 },
+    { sprite: 'flame', n: 1.5, life: [0.5, 1], size: [0.7, 1.2], speed: [0.1, 0.5], dir: 'up', spread: 0.4, drag: 1.2, wind: 0.3, grav: -0.3, radius: 2.4, height: 0, color: TONGUE, glow: 5 }, // the bed, low and bright
+    { sprite: 'flame', n: 0.7, life: [0.7, 1.4], size: [1.5, 2.6], speed: [0.4, 1.4], dir: 'up', spread: 0.3, drag: 1, wind: 0.5, grav: -0.8, radius: 1.6, height: 0, color: TONGUE, glow: 4.6 }, // the tall ones that lean with the wind
+    { sprite: 'flame', n: 0.22, life: [0.8, 1.5], size: [2.6, 3.9], speed: [1.2, 3], dir: 'up', spread: 0.2, drag: 0.9, wind: 0.7, grav: -1.4, radius: 0.9, height: 0.3, color: TONGUE, glow: 4 }, // and now and then a sheet of it that tears away
+    { sprite: 'flash', n: 0.3, life: [0.35, 0.7], size: [3.6, 5.6], speed: [0, 0], dir: 'up', spread: 0, radius: 1, height: 0.8, color: [[0, 0xff7020, 0], [0.4, 0xff7020, 0.2], [1, 0xc03808, 0]], glow: 1.1 },
+    { sprite: 'fire', n: 0.3, life: [0.6, 1.3], size: [0.7, 2], speed: [2, 4.4], dir: 'up', spread: 0.3, drag: 1, wind: 0.6, grav: -3, radius: 1.3, height: 1.6, boil: 2, color: FUEL, glow: 4, soot: 1 },
+    { sprite: 'puff', n: 0.62, life: [4.5, 8.5], size: [1.2, 6.6], speed: [2, 4.2], dir: 'up', spread: 0.26, drag: 0.7, wind: 0.6, grav: -2, radius: 1.6, height: 2.4, boil: 0.9, color: [[0, 0x241d17, 0], [0.1, 0x2a231d, 0.62], [0.4, 0x4c443b, 0.42], [0.75, 0x7a7064, 0.18], [1, 0x8a8072, 0]] },
+    { sprite: 'ember', n: 0.9, life: [1.2, 3.6], size: [0.16, 0.06], speed: [2, 8], dir: 'up', spread: 0.5, drag: 0.8, wind: 0.9, grav: -1.9, radius: 1.8, height: 1, boil: 5, color: HOT, glow: 9 },
   ],
   fire_building: [
-    { sprite: 'flame', n: 0.8, life: [0.6, 1.1], size: [1, 1.6], speed: [0.1, 0.6], dir: 'up', spread: 0.4, drag: 1, wind: 0.3, grav: -0.4, radius: 1.6, height: -0.4, color: TONGUE, glow: 5 },
-    { sprite: 'flame', n: 0.7, life: [0.8, 1.6], size: [1.6, 2.6], speed: [0.5, 1.7], dir: 'up', spread: 0.3, drag: 1, wind: 0.5, grav: -1, radius: 1.1, height: -0.4, color: TONGUE, glow: 4.6 },
-    { sprite: 'flash', n: 0.25, life: [0.35, 0.7], size: [4.5, 6.5], speed: [0, 0], dir: 'up', spread: 0, radius: 1, height: 0.6, color: [[0, 0xff7020, 0], [0.4, 0xff7020, 0.24], [1, 0xc03808, 0]], glow: 1.1 },
-    { sprite: 'fire', n: 0.35, life: [0.6, 1.4], size: [0.8, 2.1], speed: [2, 4.4], dir: 'up', spread: 0.25, drag: 1, wind: 0.5, grav: -3.4, radius: 1, height: 1.4, boil: 2, color: FUEL, glow: 4.5, soot: 1 },
-    { sprite: 'puff', n: 0.55, life: [4.5, 7.6], size: [1.1, 5.8], speed: [2, 4], dir: 'up', spread: 0.22, drag: 0.7, wind: 0.45, grav: -2.2, radius: 1, height: 1.4, boil: 0.8, color: [[0, SOOT, 0], [0.08, 0x201c19, 0.7], [0.4, 0x36322e, 0.48], [0.75, 0x565049, 0.2], [1, 0x645e56, 0]] },
-    { sprite: 'ember', n: 0.4, life: [1.2, 2.8], size: [0.13, 0.07], speed: [2, 6], dir: 'up', spread: 0.6, drag: 0.8, wind: 0.8, grav: -1.8, radius: 1.2, height: 0.6, color: HOT, glow: 9 },
+    { sprite: 'flame', n: 0.8, life: [0.6, 1.1], size: [1, 1.7], speed: [0.1, 0.6], dir: 'up', spread: 0.4, drag: 1, wind: 0.3, grav: -0.4, radius: 1.8, height: -0.4, color: TONGUE, glow: 5 },
+    { sprite: 'flame', n: 0.6, life: [0.8, 1.6], size: [1.8, 3], speed: [0.5, 1.7], dir: 'up', spread: 0.3, drag: 1, wind: 0.5, grav: -1, radius: 1.2, height: -0.4, color: TONGUE, glow: 4.6 },
+    { sprite: 'flame', n: 0.2, life: [0.8, 1.6], size: [3, 4.6], speed: [1.4, 3.4], dir: 'up', spread: 0.2, drag: 0.9, wind: 0.7, grav: -1.6, radius: 0.8, height: 0, color: TONGUE, glow: 4 },
+    { sprite: 'flash', n: 0.25, life: [0.35, 0.7], size: [4.5, 7], speed: [0, 0], dir: 'up', spread: 0, radius: 1, height: 0.6, color: [[0, 0xff7020, 0], [0.4, 0xff7020, 0.22], [1, 0xc03808, 0]], glow: 1.1 },
+    { sprite: 'fire', n: 0.35, life: [0.6, 1.5], size: [0.9, 2.6], speed: [2, 4.8], dir: 'up', spread: 0.25, drag: 1, wind: 0.5, grav: -3.4, radius: 1, height: 1.6, boil: 2, color: FUEL, glow: 4, soot: 1 },
+    { sprite: 'puff', n: 0.65, life: [5, 9], size: [1.4, 7.4], speed: [2.2, 4.6], dir: 'up', spread: 0.2, drag: 0.65, wind: 0.5, grav: -2.4, radius: 1.2, height: 2, boil: 0.9, color: [[0, SOOT, 0], [0.07, 0x171310, 0.82], [0.4, 0x2c2824, 0.58], [0.75, 0x4e4942, 0.24], [1, 0x645e56, 0]] },
+    { sprite: 'ember', n: 0.5, life: [1.2, 3.4], size: [0.15, 0.07], speed: [2, 7], dir: 'up', spread: 0.6, drag: 0.8, wind: 0.9, grav: -2, radius: 1.4, height: 0.8, boil: 5, color: HOT, glow: 9 },
   ],
 
   // ------------------------------------------------------------ movement and landing
@@ -291,12 +295,12 @@ const SMALL = 18, SHELL = 60, ARTY = 70;
 const CAP: Record<EffectId, number> = {
   muzzle_small: SMALL, muzzle_tank: SHELL, muzzle_arty: ARTY, missile_launch: SHELL, missile_trail: 2, hit_small: SMALL, hit_metal: SMALL, hit_brick: SMALL,
   explosion_small: 75, explosion_shell: 125, explosion_arty: 250, explosion_bomb: 255, explosion_vehicle: 145, explosion_air: 66, emp: SHELL, mine: 65,
-  building_hit: SMALL, building_collapse: 125, smoke_screen: 4, wreck_smoke: 3, fire_ground: 3, fire_building: 3, dust_wheel: 3, dust_landing: SMALL, rotor_wash: 3,
+  building_hit: SMALL, building_collapse: 125, smoke_screen: 4, wreck_smoke: 3, fire_ground: 5, fire_building: 4, dust_wheel: 3, dust_landing: SMALL, rotor_wash: 3,
   exhaust: 3, tree_fall: SMALL, crate_flare: 3, illum_flare: 3, water_splash: SMALL,
 };
 /** Repeated effects: seconds between calls, and the most live particles one source may hold. */
 const REPEAT: Partial<Record<EffectId, [number, number]>> = {
-  missile_trail: [0.03, 100], smoke_screen: [0.4, 70], wreck_smoke: [0.15, 45], fire_ground: [0.12, 48], fire_building: [0.1, 58], dust_wheel: [0.13, 30], rotor_wash: [0.22, 20], exhaust: [0.15, 10], crate_flare: [0.3, 18], illum_flare: [0.08, 30],
+  missile_trail: [0.03, 100], smoke_screen: [0.4, 70], wreck_smoke: [0.15, 56], fire_ground: [0.12, 74], fire_building: [0.12, 72], dust_wheel: [0.13, 30], rotor_wash: [0.22, 20], exhaust: [0.15, 10], crate_flare: [0.3, 18], illum_flare: [0.08, 30],
 };
 /** The set pieces: 3 to 12 layers each on any one surface. */
 const BIG: EffectId[] = ['muzzle_tank', 'muzzle_arty', 'explosion_small', 'explosion_shell', 'explosion_arty', 'explosion_bomb', 'explosion_vehicle', 'explosion_air', 'building_collapse', 'emp', 'mine'];
@@ -320,7 +324,7 @@ export const FX_CHECK = (): string[] => {
       pair('life', e.life, 0.03, LONG.includes(id) ? 40 : 13); pair('size', e.size, 0.02, 80, false); pair('speed', e.speed, e.dir === 'fwd' ? -90 : 0, 90); pair('delay', e.delay, 0, 3);
       rng('spread', e.spread, 0, 1); rng('drag', e.drag, 0, 6); rng('wind', e.wind, 0, 1); rng('grav', e.grav, -6, 12); rng('radius', e.radius, 0, 12); rng('height', e.height, -4, 8); rng('spin', e.spin, 0, 12); rng('soot', e.soot, 0, 1); rng('bounce', e.bounce, 0, 0.6); if (e.trail && (e.trail.trail || !(e.every! >= 0.04))) at('has a bad trail');
       if (e.wind && !(e.drag && e.drag >= 0.5)) at('is carried by the wind but has too little drag to settle');
-      if (e.sprite === 'flash') rng('flash glow', e.glow ?? 0, 9, 30); else if (e.sprite === 'fire' || e.sprite === 'flame') rng('fire glow', e.glow ?? 0, 3, 8); else if (e.sprite === 'spark' || e.sprite === 'ember') rng('spark glow', e.glow ?? 0, 3, 10); else if (e.glow) at('should be lit by the sun, not glow');
+      if (e.sprite === 'flash') rng('flash glow', e.glow ?? 0, REPEAT[id] ? 0.5 : 9, 30) /* the soft light round a steady fire is dim on purpose */; else if (e.sprite === 'fire' || e.sprite === 'flame') rng('fire glow', e.glow ?? 0, 3, 8); else if (e.sprite === 'spark' || e.sprite === 'ember') rng('spark glow', e.glow ?? 0, 3, 10); else if (e.glow) at('should be lit by the sun, not glow');
       const k = e.color; if (k.length < 2 || k[0][0] !== 0 || k[k.length - 1][0] !== 1) at('colour keys must run from 0 to 1'); if (k[k.length - 1][2] !== 0) at('must fade to nothing');
       k.forEach((c, j) => { rng('alpha', c[2], 0, 1); if (!Number.isInteger(c[1]) || c[1] < 0 || c[1] > 0xffffff) at('bad colour'); if (j && c[0] <= k[j - 1][0]) at('colour keys out of order'); });
     });

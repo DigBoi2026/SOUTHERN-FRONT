@@ -1,6 +1,6 @@
 // Little Bird (ours) and the Hunter-Killer (theirs).
 // The Little Bird is the smallest thing that flies: a glass egg with no doors, two crew you can see, a minigun either side and a tail like a kite's. Skids at y = 0.
-// The Hunter-Killer has nobody in it. A blunt iron skull with one red eye, two armoured fans on arms, two heavy lasers slung beneath and lamps to look for you with.
+// The Hunter-Killer has nobody in it. A blunt iron skull with one red eye, two armoured fans on short blended arms, two heavy lasers close under the shoulders and lamps to look for you with. Its claws are shut away in flight, and it is always in flight.
 import { swashplate } from '../render/airframe';
 import { Geo, MAT, type Model } from '../render/kit';
 import { BLACK, CORE, GLOW, GREY, GREY_D, GREY_L, IRON, LASER, ORANGE, RUST, RUST_LT, SOOT, TEAR, bar, blot, digits, disc, face, flip, foil, loft, oval, rod, rust, slab, solid, turned, type Ring, type V } from './v-tiger';
@@ -134,51 +134,52 @@ function littlebird(r: R): Model {
 
 // ================================================================ HUNTER-KILLER
 const HULL = 0x55585a, HULL_D = 0x444749, HULL_L = 0x686b6b, EYE = 0xff2414, LAMP = 0xdfeeff;
-const FAN: V = [3.3, 2.75, -0.35], GUN: V = [0, 1.22, 1.25];
+const FAN: V = [2.95, 2.5, -0.35], GUN: V = [0, 1.46, 1.25];
+/** Half width of the flank at height y, amidships, and how it leans in. */
+const side = (y: number): number => 0.92 - (y - 1.8) * 0.28, LEAN = 0.273;
 
 function killerHull(r: R): Geo {
   const g = new Geo();
-  // the body: a slab-sided block, broad at the shoulders, with a chopped-off tail
-  g.mat(MAT.PAINT, HULL); loft(g, [slab(-4.1, 2.0, 3.1, 0.62, 0.5, 0.16), slab(-2.9, 1.68, 3.38, 0.95, 0.74, 0.22), slab(-1.2, 1.5, 3.55, 1.16, 0.86, 0.26), slab(0.8, 1.5, 3.5, 1.16, 0.86, 0.26), slab(1.25, 1.62, 3.3, 1.04, 0.78, 0.24)]);
-  // the skull: blunt, armoured, no glass anywhere
-  g.mat(MAT.PAINT, HULL_D); loft(g, [slab(1.0, 1.6, 3.2, 0.72, 0.62, 0.18), slab(2.5, 1.52, 3.02, 0.74, 0.6, 0.2), slab(3.35, 1.66, 2.72, 0.6, 0.46, 0.18)]);
-  g.mat(MAT.PAINT, HULL_L); solid(g, [[-0.72, 2.66, 3.6], [0.72, 2.66, 3.6], [0.78, 2.86, 2.0], [-0.78, 2.86, 2.0]], [[-0.5, 2.98, 3.38], [0.5, 2.98, 3.38], [0.62, 3.36, 2.0], [-0.62, 3.36, 2.0]]);        // brow
+  // the body: long, low and slab-sided, broad at the shoulders and drawn out to a narrow tail
+  g.mat(MAT.PAINT, HULL); loft(g, [slab(-4.7, 2.16, 2.72, 0.4, 0.3, 0.12), slab(-2.9, 1.76, 2.95, 0.72, 0.5, 0.2), slab(-1.2, 1.56, 3.04, 0.92, 0.64, 0.24), slab(0.8, 1.56, 3.04, 0.92, 0.64, 0.24), slab(1.5, 1.62, 2.94, 0.78, 0.54, 0.2)]);
+  // the skull: a long armoured wedge, no glass anywhere
+  g.mat(MAT.PAINT, HULL_D); loft(g, [slab(1.2, 1.62, 2.86, 0.68, 0.52, 0.18), slab(2.6, 1.62, 2.7, 0.64, 0.46, 0.18), slab(3.75, 1.8, 2.46, 0.48, 0.34, 0.14)]);
+  g.mat(MAT.PAINT, HULL_L); solid(g, [[-0.5, 2.42, 4.1], [0.5, 2.42, 4.1], [0.64, 2.58, 2.0], [-0.64, 2.58, 2.0]], [[-0.36, 2.58, 3.8], [0.36, 2.58, 3.8], [0.5, 2.97, 1.7], [-0.5, 2.97, 1.7]]);        // brow, running back into the shoulders
   // the eye: a deep hexagonal iris with a red lens burning at the bottom of it
-  g.mat(MAT.METAL, IRON).cyl(0, 2.32, 3.42, 0.46, 0.4, 0.28, 'z', 6).mat(MAT.METAL, BLACK).cyl(0, 2.32, 3.565, 0.34, 0.34, 0.02, 'z', 6).mat(MAT.LIGHT, 0x8a0f08).cyl(0, 2.32, 3.58, 0.27, 0.27, 0.03, 'z', 12).mat(MAT.LIGHT, EYE).sphere(0, 2.32, 3.58, 0.2, 0.2, 0.13, 12, 8).mat(MAT.LIGHT, 0xffb09a).sphere(0, 2.32, 3.67, 0.075, 0.075, 0.06, 8, 5);
+  g.mat(MAT.METAL, IRON).cyl(0, 2.15, 3.8, 0.4, 0.33, 0.24, 'z', 6).mat(MAT.METAL, BLACK).cyl(0, 2.15, 3.925, 0.28, 0.28, 0.02, 'z', 6).mat(MAT.LIGHT, 0x8a0f08).cyl(0, 2.15, 3.94, 0.23, 0.23, 0.03, 'z', 12).mat(MAT.LIGHT, EYE).sphere(0, 2.15, 3.94, 0.17, 0.17, 0.11, 12, 8).mat(MAT.LIGHT, 0xffb09a).sphere(0, 2.15, 4.02, 0.065, 0.065, 0.05, 8, 5);
   g.mirror(() => {
-    // cheek plates and jaw
-    g.mat(MAT.PAINT, HULL); solid(g, [[0.5, 2.7, 3.5], [0.78, 2.72, 2.5], [0.8, 1.7, 2.5], [0.56, 1.8, 3.46]], [[0.4, 2.6, 3.62], [0.68, 2.6, 2.5], [0.68, 1.8, 2.5], [0.46, 1.9, 3.58]]);
-    g.mat(MAT.PAINT, HULL_L); solid(g, [[0.12, 1.42, 3.75], [0.42, 1.5, 3.7], [0.62, 1.48, 2.2], [0.12, 1.36, 2.2]], [[0.12, 1.72, 3.6], [0.44, 1.78, 3.55], [0.62, 1.75, 2.2], [0.12, 1.75, 2.2]]);
-    g.mat(MAT.METAL, BLACK); for (let i = 0; i < 3; i++) g.box(0.17 + i * 0.12, 1.86, 3.36, 0.06, 0.16, 0.1);                                                  // breather teeth
-    g.mat(MAT.LIGHT, EYE).box(0.56, 2.5, 3.33, 0.03, 0.05, 0.22, { ry: -0.4 });                                                                                // ranging slits
-    // shoulders: layered plates carrying the arms
-    g.mat(MAT.PAINT, HULL_L); solid(g, [[0.8, 3.5, 0.95], [1.3, 3.18, 0.85], [1.3, 3.18, -1.5], [0.8, 3.5, -1.7]], [[0.8, 3.68, 0.7], [1.24, 3.38, 0.6], [1.24, 3.38, -1.3], [0.8, 3.68, -1.45]]);
-    g.mat(MAT.PAINT, HULL_D); solid(g, [[1.0, 3.12, 0.55], [1.0, 3.12, -1.25], [1.0, 2.35, -1.25], [1.0, 2.35, 0.55]], [[1.72, 3.0, 0.1], [1.72, 3.0, -0.8], [1.72, 2.5, -0.8], [1.72, 2.5, 0.1]]);
-    g.mat(MAT.METAL, IRON).cyl(1.66, FAN[1], FAN[2], 0.38, 0.34, 0.24, 'x', 10); bar(g, [1.05, 2.1, 0.3], [1.6, 2.6, -0.1], 0.1); bar(g, [1.05, 2.1, -1.0], [1.6, 2.6, -0.6], 0.1);
-    // ribs along the flank with the furnace showing between them
-    g.mat(MAT.LIGHT, GLOW).box(1.0, 2.35, -2.2, 0.02, 0.5, 1.1, { ry: 0.14, rz: 0.11 }); g.mat(MAT.PAINT, HULL_D); for (let i = 0; i < 6; i++) g.box(1.05 - i * 0.03, 2.35, -1.68 - i * 0.21, 0.14, 0.72, 0.1, { rz: 0.11, ry: 0.14 });
-    g.mat(MAT.FLAT, ORANGE); face(g, [[1.12, 1.95, 0.55], [1.12, 1.95, 0.3], [1.1, 2.2, 0.02], [1.1, 2.2, 0.27]].map(([x, y, z]): V => [x + 0.055, y, z]), [0, 2, 0]); face(g, [[1.12, 1.95, 0.15], [1.12, 1.95, -0.1], [1.1, 2.2, -0.38], [1.1, 2.2, -0.13]].map(([x, y, z]): V => [x + 0.055, y, z]), [0, 2, 0]);
-    // twin stacks and stub fins at the back
-    g.mat(MAT.METAL, 0x4b4844); g.push(0.4, 3.35, -3.0, -0.55).cyl(0, 0.2, 0, 0.26, 0.22, 0.8, 'y', 8).mat(MAT.LIGHT, GLOW).cyl(0, 0.61, 0, 0.16, 0.16, 0.02, 'y', 8).pop();
-    g.mat(MAT.PAINT, HULL); solid(g, [[0.5, 2.9, -3.1], [0.5, 2.9, -4.1], [0.5, 2.3, -4.1], [0.5, 2.3, -3.1]], [[1.65, 3.15, -4.1], [1.65, 3.15, -4.75], [1.65, 3.05, -4.75], [1.65, 3.05, -4.1]]); g.mat(MAT.LIGHT, LASER).box(1.67, 3.1, -4.45, 0.05, 0.1, 0.35);
-    // laser cradles
-    g.mat(MAT.METAL, IRON).box(1.08, 1.5, GUN[2] - 0.05, 0.14, 0.5, 0.6, { bevel: 0.04 }).box(0.72, 1.45, GUN[2] - 0.05, 0.1, 0.55, 0.5);
-    g.mat(MAT.RUBBER, 0x17171a); rod(g, [0.85, 1.55, 0.0], [1.05, 1.3, 0.6], 0.05, 6); rod(g, [0.7, 1.55, 0.1], [0.98, 1.22, 0.62], 0.05, 6);
-    // landing claws: hydraulic, thick, folded under
-    g.mat(MAT.PAINT, HULL_D); bar(g, [0.75, 1.7, -1.9], [1.15, 0.8, -2.25], 0.26, 0.32); g.mat(MAT.METAL, 0x8a8c8c); bar(g, [1.15, 0.85, -2.25], [1.22, 0.18, -2.1], 0.13);
-    g.mat(MAT.PAINT, HULL_D); bar(g, [0.4, 1.55, 0.5], [0.52, 0.8, 0.75], 0.22, 0.26); g.mat(MAT.METAL, 0x8a8c8c); bar(g, [0.52, 0.85, 0.75], [0.55, 0.18, 0.7], 0.12);
-    for (const [x, z] of [[1.22, -2.1], [0.55, 0.7]]) { g.mat(MAT.METAL, IRON).box(x, 0.12, z, 0.3, 0.22, 0.4, { taper: [0.7, 0.7] }); for (const a of [-0.45, 0.45, PI]) g.push(x, 0, z, 0, a).box(0, 0.06, 0.34, 0.13, 0.12, 0.44, { taper: [0.6, 0.8] }).pop(); }
+    // cheek plates and jaw, swept back from the eye
+    g.mat(MAT.PAINT, HULL); solid(g, [[0.42, 2.42, 3.95], [0.68, 2.46, 2.4], [0.7, 1.74, 2.4], [0.47, 1.88, 3.86]], [[0.32, 2.36, 4.04], [0.56, 2.38, 2.4], [0.58, 1.82, 2.4], [0.36, 1.94, 3.96]]);
+    g.mat(MAT.PAINT, HULL_L); solid(g, [[0.09, 1.6, 4.0], [0.3, 1.66, 3.92], [0.54, 1.58, 2.0], [0.09, 1.52, 2.0]], [[0.09, 1.8, 3.86], [0.34, 1.84, 3.8], [0.56, 1.78, 2.0], [0.09, 1.78, 2.0]]);
+    g.mat(MAT.METAL, BLACK); for (let i = 0; i < 3; i++) g.box(0.12 + i * 0.1, 1.85, 3.72, 0.05, 0.1, 0.1);                                                   // breather teeth
+    g.mat(MAT.LIGHT, EYE).box(0.565, 2.3, 3.45, 0.02, 0.04, 0.3, { ry: 0.17, rz: 0.12 });                                                                     // ranging slits
+    // shoulders: one thin plate faired over the root of each arm
+    g.mat(MAT.PAINT, HULL_L); solid(g, [[0.4, 3.02, 1.1], [0.8, 2.78, 0.95], [0.8, 2.78, -1.7], [0.4, 3.02, -1.95]], [[0.4, 3.09, 0.8], [0.84, 2.84, 0.7], [0.84, 2.84, -1.4], [0.4, 3.09, -1.6]]);
+    // arms: short thick wings, broad at the root
+    g.mat(MAT.PAINT, HULL_D); solid(g, [[0.66, 2.74, 0.95], [0.66, 2.74, -1.65], [0.8, 2.28, -1.65], [0.8, 2.28, 0.95]], [[1.52, 2.6, 0.12], [1.52, 2.6, -0.82], [1.52, 2.4, -0.82], [1.52, 2.4, 0.12]]);
+    g.mat(MAT.METAL, IRON).cyl(1.5, FAN[1], FAN[2], 0.2, 0.18, 0.16, 'x', 10);
+    // ribs along the flank with the furnace showing between them, set into the skin
+    g.push(0.655, 2.32, -2.35, 0, 0.115, 0.235).mat(MAT.LIGHT, GLOW).box(0.02, 0, 0, 0.02, 0.34, 1.1).mat(MAT.PAINT, HULL_D); for (let i = 0; i < 6; i++) g.box(0.03, 0, 0.55 - i * 0.22, 0.07, 0.44, 0.1, { rx: 0.35 }); g.pop();
+    g.mat(MAT.FLAT, ORANGE); for (const z of [0.55, 0.15]) face(g, [[1.92, z], [1.92, z - 0.25], [2.16, z - 0.53], [2.16, z - 0.28]].map(([y, q]): V => [side(y) + 0.012, y, q]), [0, 2, 0]);
+    // twin exhausts laid back into the spine, and swept fins at the tail
+    g.mat(MAT.METAL, 0x4b4844); g.push(0.27, 2.84, -2.9, -1.2).cyl(0, 0.15, 0, 0.21, 0.17, 0.8, 'y', 8).mat(MAT.LIGHT, GLOW).cyl(0, 0.56, 0, 0.13, 0.13, 0.02, 'y', 8).pop();
+    g.mat(MAT.PAINT, HULL); solid(g, [[0.36, 2.66, -3.1], [0.3, 2.6, -4.6], [0.3, 2.44, -4.6], [0.36, 2.44, -3.1]], [[1.55, 2.98, -4.55], [1.55, 2.98, -5.1], [1.55, 2.94, -5.1], [1.55, 2.94, -4.55]]); g.mat(MAT.LIGHT, LASER).box(1.555, 2.96, -4.85, 0.035, 0.05, 0.35);
+    // laser cradles: short saddles that hold the guns hard against the flank
+    g.mat(MAT.METAL, IRON).box(0.76, 1.66, GUN[2] - 0.1, 0.2, 0.3, 0.7, { bevel: 0.05 });
   });
-  // searchlights underneath: a rack of four lamps, canted forward and out
-  g.mat(MAT.METAL, IRON).box(0, 1.42, -0.55, 1.3, 0.12, 0.9, { bevel: 0.04 });
-  for (const [x, z] of [[-0.42, -0.25], [0.42, -0.25], [-0.42, -0.85], [0.42, -0.85]]) { g.push(x, 1.2, z, 0.75, x * 0.5).mat(MAT.PAINT, HULL_D).cyl(0, 0, 0, 0.2, 0.27, 0.4, 'z', 10).mat(MAT.LIGHT, LAMP).cyl(0, 0, 0.205, 0.22, 0.22, 0.02, 'z', 10).pop(); g.mat(MAT.METAL, IRON).box(x, 1.36, z, 0.1, 0.2, 0.16); }
-  g.push(0, 1.3, 2.75, 0.55).mat(MAT.PAINT, HULL_D).cyl(0, 0, 0, 0.17, 0.23, 0.36, 'z', 10).mat(MAT.LIGHT, LAMP).cyl(0, 0, 0.185, 0.185, 0.185, 0.02, 'z', 10).pop();
-  // spine: vertebrae from the brow to the tail, sensor mast, blunt nozzle
-  for (let i = 0; i < 8; i++) { const z = 1.0 - i * 0.62, y = z > -1.2 ? 3.54 : 3.55 + (z + 1.2) * 0.13; g.mat(MAT.PAINT, i % 2 ? HULL_L : TEAR); solid(g, [[-0.3, y - 0.12, z + 0.24], [0.3, y - 0.12, z + 0.24], [0.3, y - 0.15, z - 0.28], [-0.3, y - 0.15, z - 0.28]], [[-0.16, y + 0.12, z + 0.1], [0.16, y + 0.12, z + 0.1], [0.12, y + 0.2, z - 0.24], [-0.12, y + 0.2, z - 0.24]]); }
-  g.mat(MAT.METAL, IRON); rod(g, [0.3, 3.4, 1.5], [0.3, 4.15, 1.2], 0.02, 5); rod(g, [-0.25, 3.4, 1.5], [-0.25, 3.95, 1.3], 0.02, 5); g.mat(MAT.LIGHT, LASER).sphere(0.3, 4.17, 1.2, 0.05, 0.05, 0.05, 6, 4);
-  g.mat(MAT.METAL, IRON).box(0, 2.54, -4.16, 0.95, 0.8, 0.24, { bevel: 0.08 }).mat(MAT.LIGHT, GLOW).box(0, 2.54, -4.29, 0.7, 0.5, 0.02).mat(MAT.LIGHT, CORE).box(0, 2.54, -4.3, 0.4, 0.2, 0.03); g.mat(MAT.METAL, BLACK); for (const x of [-0.2, 0, 0.2]) g.box(x, 2.54, -4.33, 0.05, 0.56, 0.06);
+  // the claws are up: shut doors lie flush in the keel, two ahead and two behind the lamps, each a shade off the paint inside a fine dark joint
+  const door = (x0: number, x1: number, z0: number, z1: number, out: number): void => { const y = (z: number): number => z > -1.2 ? 1.56 : 1.56 + (-1.2 - z) * 0.2 / 1.7; g.mirror(() => face(g, [[x0, y(z0) - out, z0], [x1, y(z0) - out, z0], [x1, y(z1) - out, z1], [x0, y(z1) - out, z1]], [0, 9, 0])); };
+  for (const [x0, x1, z0, z1] of [[0.12, 0.5, 0.78, 0.05], [0.12, 0.44, -1.3, -2.3]]) { g.mat(MAT.FLAT, BLACK); door(x0 - 0.02, x1 + 0.02, z0 + 0.02, z1 - 0.02, 0.006); g.mat(MAT.PAINT, HULL_D); door(x0, x1, z0, z1, 0.01); g.mat(MAT.FLAT, ORANGE); door(x1 - 0.1, x1 - 0.03, z0 - 0.05, z0 - 0.22, 0.013); }
+  // searchlights underneath: four lamps sunk to their rims in one low fairing, canted forward and out
+  g.mat(MAT.PAINT, HULL_D).box(0, 1.53, -0.55, 1.1, 0.12, 1.0, { bevel: 0.05 });
+  for (const [x, z] of [[-0.34, -0.3], [0.34, -0.3], [-0.34, -0.78], [0.34, -0.78]]) g.push(x, 1.5, z, 1.0, x * 0.5).mat(MAT.METAL, IRON).cyl(0, 0, 0, 0.15, 0.19, 0.18, 'z', 10).mat(MAT.LIGHT, LAMP).cyl(0, 0, 0.095, 0.155, 0.155, 0.02, 'z', 10).pop();
+  g.push(0, 1.6, 2.75, 0.75).mat(MAT.METAL, IRON).cyl(0, 0, 0, 0.13, 0.17, 0.2, 'z', 10).mat(MAT.LIGHT, LAMP).cyl(0, 0, 0.105, 0.14, 0.14, 0.02, 'z', 10).pop();
+  // spine: low vertebrae from the brow to the tail, one raked mast, slit nozzle
+  for (let i = 0; i < 8; i++) { const z = 1.05 - i * 0.62, y = z > -1.2 ? 3.04 : z > -2.9 ? 3.04 + (z + 1.2) * 0.053 : 2.95 + (z + 2.9) * 0.128; g.mat(MAT.PAINT, i % 2 ? HULL_L : TEAR); solid(g, [[-0.2, y - 0.1, z + 0.28], [0.2, y - 0.1, z + 0.28], [0.2, y - 0.13, z - 0.3], [-0.2, y - 0.13, z - 0.3]], [[-0.1, y + 0.03, z + 0.12], [0.1, y + 0.03, z + 0.12], [0.07, y + 0.08, z - 0.26], [-0.07, y + 0.08, z - 0.26]]); }
+  g.mat(MAT.METAL, IRON); rod(g, [0.26, 2.95, 0.75], [0.26, 3.5, 0.3], 0.014, 5); g.mat(MAT.LIGHT, LASER).sphere(0.26, 3.51, 0.29, 0.035, 0.035, 0.035, 6, 4);
+  g.mat(MAT.METAL, IRON).box(0, 2.44, -4.72, 0.68, 0.46, 0.2, { bevel: 0.07 }).mat(MAT.LIGHT, GLOW).box(0, 2.44, -4.83, 0.5, 0.26, 0.02).mat(MAT.LIGHT, CORE).box(0, 2.44, -4.84, 0.3, 0.1, 0.03); g.mat(MAT.METAL, BLACK); for (const x of [-0.15, 0, 0.15]) g.box(x, 2.44, -4.85, 0.035, 0.3, 0.04);
   // scorched and replaced plates
-  for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, z = 0.6 - r() * 1.7, y = 1.85 + r() * 0.2; g.mat(MAT.PAINT, r() > 0.5 ? HULL_L : GREY_D).box(s * (1.13 - (y - 1.76) * 0.18), y, z, 0.05, 0.16 + r() * 0.12, 0.25 + r() * 0.3, { rz: s * 0.18 }); }
+  for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, z = 0.5 - r() * 1.6, y = 1.95 + r() * 0.15; g.mat(MAT.PAINT, r() > 0.5 ? HULL_L : GREY_D).box(s * (side(y) - 0.008), y, z, 0.03, 0.14 + r() * 0.1, 0.25 + r() * 0.3, { rz: s * LEAN }); }
   return g;
 }
 
@@ -186,12 +187,12 @@ function killerHull(r: R): Geo {
 function killerGuns(): Geo {
   const g = new Geo();
   g.mirror(() => {
-    g.push(1.08, 0, 0);
-    g.mat(MAT.PAINT, HULL_D).box(0, 0, -0.1, 0.42, 0.46, 1.5, { bevel: 0.09 }).mat(MAT.PAINT, HULL_L).box(0, 0.05, 0.45, 0.48, 0.3, 0.3, { bevel: 0.05 });
-    g.mat(MAT.LIGHT, LASER); for (let i = 0; i < 4; i++) g.box(0.215, 0.02, 0.1 - i * 0.17, 0.02, 0.2, 0.07);
-    g.mat(MAT.METAL, IRON).cyl(0, 0, 1.35, 0.17, 0.13, 1.5, 'z', 10); g.mat(MAT.METAL, 0x55585a); for (let i = 0; i < 6; i++) g.cyl(0, 0, 0.82 + i * 0.17, 0.21, 0.21, 0.06, 'z', 10);
-    g.mat(MAT.LIGHT, LASER).cyl(0, 0, 2.15, 0.06, 0.06, 0.6, 'z', 6); g.mat(MAT.METAL, IRON); for (let i = 0; i < 3; i++) { const a = PI / 2 + (i * PI * 2) / 3; g.box(Math.cos(a) * 0.12, Math.sin(a) * 0.12, 2.2, 0.07, 0.07, 0.8); }
-    g.mat(MAT.METAL, 0x55585a).cyl(0, 0, 2.6, 0.2, 0.17, 0.24, 'z', 10).mat(MAT.METAL, BLACK).cyl(0, 0, 2.725, 0.13, 0.13, 0.012, 'z', 10).mat(MAT.LIGHT, EYE).cyl(0, 0, 2.735, 0.075, 0.075, 0.012, 'z', 8);
+    g.push(0.98, 0, 0);
+    g.mat(MAT.PAINT, HULL_D).box(0, 0, -0.1, 0.3, 0.34, 1.6, { bevel: 0.08 }).mat(MAT.PAINT, HULL_L).box(0, 0.03, 0.45, 0.34, 0.24, 0.3, { bevel: 0.05 });
+    g.mat(MAT.LIGHT, LASER); for (let i = 0; i < 4; i++) g.box(0.152, 0.02, 0.1 - i * 0.17, 0.02, 0.13, 0.07);
+    g.mat(MAT.METAL, IRON).cyl(0, 0, 1.35, 0.13, 0.1, 1.5, 'z', 10); g.mat(MAT.METAL, 0x55585a); for (let i = 0; i < 6; i++) g.cyl(0, 0, 0.82 + i * 0.17, 0.155, 0.155, 0.06, 'z', 10);
+    g.mat(MAT.LIGHT, LASER).cyl(0, 0, 2.15, 0.06, 0.06, 0.6, 'z', 6); g.mat(MAT.METAL, IRON); for (let i = 0; i < 3; i++) { const a = PI / 2 + (i * PI * 2) / 3; g.box(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 2.2, 0.055, 0.055, 0.8); }
+    g.mat(MAT.METAL, 0x55585a).cyl(0, 0, 2.6, 0.16, 0.14, 0.24, 'z', 10).mat(MAT.METAL, BLACK).cyl(0, 0, 2.725, 0.11, 0.11, 0.012, 'z', 10).mat(MAT.LIGHT, EYE).cyl(0, 0, 2.735, 0.075, 0.075, 0.012, 'z', 8);
     g.pop();
   });
   return g;
@@ -200,18 +201,18 @@ function killerGuns(): Geo {
 /** Left fan: twelve flat armoured sides, so it reads as a machine part and not an aeroplane's. -X is inboard. */
 function killerFan(): Geo {
   const g = new Geo();
-  turned(g, [[1.46, -0.62], [1.62, -0.36], [1.62, 0.28], [1.5, 0.52], [1.36, 0.5], [1.3, 0.24], [1.3, -0.4], [1.36, -0.62]], 12, (i, j) => { if (i === 1) g.mat(MAT.PAINT, j % 2 ? HULL : HULL_D); else if (i < 4) g.mat(MAT.PAINT, i === 0 ? HULL_D : HULL_L); else if (i === 6) g.mat(MAT.LIGHT, GLOW); else g.mat(MAT.METAL, BLACK); }, true);
+  turned(g, [[1.4, -0.4], [1.52, -0.18], [1.52, 0.12], [1.43, 0.31], [1.34, 0.3], [1.3, 0.14], [1.3, -0.28], [1.34, -0.4]], 12, (i, j) => { if (i === 1) g.mat(MAT.PAINT, j % 2 ? HULL : HULL_D); else if (i < 4) g.mat(MAT.PAINT, i === 0 ? HULL_D : HULL_L); else if (i === 6) g.mat(MAT.LIGHT, GLOW); else g.mat(MAT.METAL, BLACK); }, true);
   // clamps over the lip, one with a warning band
-  for (let i = 0; i < 6; i++) g.push(0, 0, 0, 0, (i / 6) * PI * 2 + PI / 6).mat(i === 0 || i === 5 ? MAT.FLAT : MAT.PAINT, i === 0 || i === 5 ? ORANGE : GREY_L).box(0, 0.06, 1.56, 0.3, 0.98, 0.22, { bevel: 0.05 }).pop();
+  for (let i = 0; i < 6; i++) g.push(0, 0, 0, 0, (i / 6) * PI * 2 + PI / 6).mat(i === 0 || i === 5 ? MAT.FLAT : MAT.PAINT, i === 0 || i === 5 ? ORANGE : GREY_L).box(0, -0.02, 1.445, 0.22, 0.62, 0.13, { bevel: 0.045 }).pop();
   // guard bars across the mouth
-  g.mat(MAT.METAL, IRON); for (const x of [-0.65, 0, 0.65]) g.box(x, 0.47, 0, 0.06, 0.06, 2 * Math.sqrt(1.38 ** 2 - x * x)); g.box(0, 0.44, 0, 2.7, 0.06, 0.08);
+  g.mat(MAT.METAL, IRON); for (const x of [-0.65, 0, 0.65]) g.box(x, 0.27, 0, 0.04, 0.04, 2 * Math.sqrt(1.34 ** 2 - x * x)); g.box(0, 0.25, 0, 2.64, 0.04, 0.05);
   // core and vanes
-  g.mat(MAT.METAL, IRON).cyl(0, -0.28, 0, 0.34, 0.42, 0.6, 'y', 10).mat(MAT.LIGHT, CORE).cyl(0, -0.62, 0, 0.22, 0.28, 0.1, 'y', 10); for (let i = 0; i < 4; i++) g.push(0, 0, 0, 0, PI / 4 + (i * PI) / 2).mat(MAT.PAINT, HULL_D).box(0, -0.35, 0.82, 0.14, 0.3, 1.04).pop();
-  g.mat(MAT.PAINT, HULL_D).box(-1.6, 0, 0, 0.22, 0.72, 1.1, { bevel: 0.1 }).box(1.62, -0.02, 0, 0.16, 0.6, 1.2, { bevel: 0.07 }).mat(MAT.LIGHT, LASER).box(1.71, 0.05, 0, 0.03, 0.1, 0.5);
+  g.mat(MAT.METAL, IRON).cyl(0, -0.2, 0, 0.26, 0.38, 0.34, 'y', 10).mat(MAT.LIGHT, CORE).cyl(0, -0.4, 0, 0.17, 0.22, 0.08, 'y', 10); for (let i = 0; i < 4; i++) g.push(0, 0, 0, 0, PI / 4 + (i * PI) / 2).mat(MAT.PAINT, HULL_D).box(0, -0.24, 0.82, 0.09, 0.18, 1.04).pop();
+  g.mat(MAT.PAINT, HULL_D).box(-1.5, -0.02, 0, 0.16, 0.36, 1.0, { bevel: 0.07 }).box(1.5, -0.03, 0, 0.1, 0.34, 1.2, { bevel: 0.045 }).mat(MAT.LIGHT, LASER).box(1.555, 0.0, 0, 0.02, 0.06, 0.5);
   return g;
 }
 function killerBlades(b: Geo): Geo {
-  const g = new Geo().mat(MAT.METAL, IRON).cyl(0, 0, 0, 0.36, 0.34, 0.14, 'y', 8).cyl(0, 0.12, 0, 0.3, 0.12, 0.12, 'y', 8);
+  const g = new Geo().mat(MAT.METAL, IRON).cyl(0, 0, 0, 0.36, 0.34, 0.12, 'y', 8).cyl(0, 0.1, 0, 0.3, 0.12, 0.08, 'y', 8);
   const s = (x: number, c: number, p: number): V[] => { const C = Math.cos(p) * c, S = Math.sin(p) * c; return [[x, S, C], [x, 0.03, 0], [x, -S, -C], [x, -0.03, 0]]; };
   for (let i = 0; i < 6; i++) { b.push(0, 0, 0, 0, (i / 6) * PI * 2).mat(MAT.RUBBER, 0x242628); solid(b, s(0.28, 0.2, 0.6), s(1.0, 0.27, 0.35)); b.mat(MAT.RUBBER, 0x5a5d5e); solid(b, s(1.0, 0.27, 0.35), s(1.25, 0.25, 0.28)); b.pop(); }
   return g;
@@ -224,12 +225,12 @@ function killer(r: R): Model {
       { name: 'gun', geo: killerGuns(), pivot: GUN, parent: 'hull' },
       { name: 'fanL', geo: fan, pivot: FAN, parent: 'hull' },
       { name: 'fanR', geo: flip(fan), pivot: [-FAN[0], FAN[1], FAN[2]], parent: 'hull' },
-      { name: 'rotL', geo: rot, pivot: [0, 0.12, 0], parent: 'fanL' },
-      { name: 'rotR', geo: flip(rot), pivot: [0, 0.12, 0], parent: 'fanR' },
+      { name: 'rotL', geo: rot, pivot: [0, 0.06, 0], parent: 'fanL' },
+      { name: 'rotR', geo: flip(rot), pivot: [0, 0.06, 0], parent: 'fanR' },
       { name: 'vanL', geo: van, parent: 'rotL' }, { name: 'vanR', geo: flip(van), parent: 'rotR' },
     ],
-    muzzles: [{ part: 'gun', at: [1.08, 0, 2.78] }, { part: 'gun', at: [-1.08, 0, 2.78] }],
-    exhaust: [0, 3.7, -3.4],
+    muzzles: [{ part: 'gun', at: [0.98, 0, 2.78] }, { part: 'gun', at: [-0.98, 0, 2.78] }],
+    exhaust: [0, 3.1, -3.5],
   };
 }
 

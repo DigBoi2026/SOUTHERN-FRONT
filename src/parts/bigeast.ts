@@ -223,7 +223,7 @@ export function make(): MapData {
       { name: 'Fish and Chip Shop', short: 'CHIPS', circles: CHIPS.map(([x, z]) => ({ x, z, r: 16 })) },
       { name: 'Footy Field', short: 'FOOTY', circles: FOOTY.map(([x, z]) => ({ x, z, r: 16 })) },
       { name: 'Main Street', short: 'SHOPS', circles: [{ x: C - 42, z: C, r: 15 }, { x: C + 42, z: C, r: 15 }] },
-      { name: 'Get That Up Ya Brewing Co', short: 'BREW', circles: BREW.map(([x, z]) => ({ x, z, r: 15 })) },
+      { name: 'Brewery', short: 'BREW', circles: BREW.map(([x, z]) => ({ x, z, r: 15 })) },
     ],
     bases: [{ x: BASE0[0], z: BASE0[1], r: 80 }, { x: W - BASE0[0], z: W - BASE0[1], r: 80 }],
     places: ([['Tarrin Road', 1060, 1680, 'street'], ['Tarrin Road', 990, 350, 'street'], ['Boundary Road', 250, 1108, 'street'], ['Boundary Road', 1800, 944, 'street'], ['Main Street', 1160, 1018, 'street'], ['School Road', 584, 1160, 'street'], ['Kiln Road', 1464, 880, 'street'], ['Railway Parade', 1220, cutZ(1220), 'street'], ['Foothills Freeway', 1220, W - cutZ(W - 1220), 'street'], ['Quarter Mile Road', 860, 1188, 'street'], ['Collins Lane', 1190, 860, 'street'],

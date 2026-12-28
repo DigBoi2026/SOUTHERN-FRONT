@@ -31,7 +31,7 @@ const mean = (L: Loss[]) => ({ x: L.reduce((s, l) => s + l.x, 0) / Math.max(1, L
 const nearest = (w: World, x: number, z: number) => { let p = w.points[0], d = Infinity, cx = 0, cz = 0; for (const q of w.points) for (const c of q.circles) { const e = dist(x, z, c.x, c.z); if (e < d) { d = e; p = q; cx = c.x; cz = c.z; } } return { p, d, cx, cz }; };
 const called = (n: string) => (/ (Street|Hill)$/.test(n) ? n : `the ${n.replace(/^The /, '')}`);
 function place(w: World, team: number, x: number, z: number): string {
-  const B = w.map.bases, b = B.findIndex(q => dist(q.x, q.z, x, z) < q.r); if (b >= 0) return `in ${b === team ? 'our' : 'their'} landing zone`;
+  const B = w.map.bases, b = B.findIndex((q, i) => { if (w.mission) return dist(q.x, q.z, x, z) < q.r; const [z0, z1] = w.dropZone(i as 0 | 1); return z >= z0 && z <= z1; }); if (b >= 0) return `in ${b === team ? 'our' : 'their'} landing zone`;
   if (!w.points.length) return 'out in the open'; const n = nearest(w, x, z), name = called(brief(n.p.name)); if (n.d < 32) return `at ${name}`;
   const way = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(Math.round(Math.atan2(z - n.cz, x - n.cx) / (Math.PI / 4)) + 8) % 8];
   return `${Math.round(n.d / 10) * 10} m ${way} of ${name}`;

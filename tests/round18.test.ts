@@ -5,10 +5,10 @@ const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { con
 const R: Role[] = ['infantry', 'armour', 'air', 'support'];
 
 describe('round eighteen', { timeout: 60000 }, () => {
-  it('shares four supports and gives the rest to one side only', () => {
+  it('shares two supports and gives the rest to one side only', () => {
     const w = mk(), L = (Object.keys(SUPPORT) as SupportId[]).filter(k => !SUPPORT[k].shelved && true), has = (c: number) => L.filter(k => w.supportReady(c, k) !== 'off').sort();
-    expect(has(0).filter(k => has(1).includes(k))).toEqual(['drone', 'seastrike', 'smoke']); /* round 20: the buster is the Pact's */
-    expect(has(0).filter(k => !has(1).includes(k))).toEqual(['brigade', 'bushfire', 'cessna', 'fuelair', 'ghostbat', 'gunrun', 'lowpass']); expect(has(1).filter(k => !has(0).includes(k))).toEqual(['buster', 'mend', 'pods', 'rockets', 'shrikerun', 'skylance', 'subsoil']);
+    expect(has(0).filter(k => has(1).includes(k))).toEqual(['drone', 'smoke']); /* round 20: the buster is the Pact's; round 22: the naval guns are Australia's */
+    expect(has(0).filter(k => !has(1).includes(k))).toEqual(['brigade', 'bushfire', 'cessna', 'fuelair', 'ghostbat', 'gunrun', 'lowpass', 'seastrike']); expect(has(1).filter(k => !has(0).includes(k))).toEqual(['buster', 'mend', 'pods', 'rockets', 'shrikerun', 'skylance', 'subsoil', 'walker']);
   });
   it('sells one half-price ride with each squad and none without', () => {
     for (const T of [0, 1] as const) for (const r of R) { const ride = RIDES.find(i => teamDef(i, T).carry)!, one = priceFor('at', r, T)!, full = priceFor(ride, r, T)!; expect(orderCost([ride], r, T)).toBe(full); const pair = orderCost(['at', ride], r, T); expect(pair).toBeLessThan(one + full * 0.62); expect(orderCost([ride, 'at'], r, T)).toBe(pair); expect(orderCost(['at', ride, ride], r, T)).toBe(pair + full); }

@@ -5,13 +5,14 @@ const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { con
 const run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < s * 20; i++) { w.events.length = 0; w.step(); f?.(); } if (w.xerr.length) throw new Error(w.xerr[0]); };
 describe('artillery and aimed specials', { timeout: 60000 }, () => {
   it('keeps F for the guns: missiles and special shots have no key and need a unit', () => {
-    for (const id of Object.keys(ABILITIES) as AbilityId[]) { expect(['', 'R', 'C']).toContain(ABILITY_KEY[id]); if (EXTRA[id] || SPECIAL[id] || id === 'rocketrun' || id === 'release') { expect(ABILITY_KEY[id], id).toBe(''); expect(ABILITY_AIM[id], id).toBe('enemy'); } }
+    for (const id of Object.keys(ABILITIES) as AbilityId[]) { expect(['', 'R', 'C']).toContain(ABILITY_KEY[id]); if (EXTRA[id] || SPECIAL[id] || id === 'rocketrun') { expect(ABILITY_KEY[id], id).toBe(''); expect(ABILITY_AIM[id], id).toBe('enemy'); } }
+    expect(ABILITY_KEY.release).toBe('R'); expect(ABILITY_AIM.release).toBeUndefined(); expect(ABILITY_KEY.dismount).toBe(''); /* round 22: the swarm is one press; U gets everybody out */
     expect(gunRounds(false).map((_, i) => gunKey('FRC'[i], false))).toEqual(gunRounds(false)); for (const T of [0, 1] as const) expect(priceFor('huntsman', 'support', T)).toBeGreaterThan(450);
   });
   it.each([0, 1] as const)('counts down to the first round and lands it around the spot, side %i', T => {
     const w = mk(), g = put(w, 'huntsman', T, X, Z), tx = X + 300; g.artyCd = 0; const ask = (x: number) => w.issue(T, { k: 'arty', ids: [g.id], type: 'standard', x, z: Z, x2: x, z2: Z });
     expect(ask(X + GUN_MIN - 10)).toBe(false); expect(ask(tx)).toBe(true); const s = w.strikes[0], due = s.t, L: number[] = []; let first = 0; run(w, 32, () => { for (const e of w.events) if (e.t === 'boom' && e.size === 'arty') { first ||= w.time; L.push(dist(e.x, e.z, tx, Z)); } });
-    expect(Math.abs(first - due)).toBeLessThan(0.3); expect(due).toBeGreaterThan(10); expect(due).toBeLessThan(20); expect(L.length).toBe(10); expect(Math.max(...L)).toBeLessThan(66); expect(g.artyCd).toBeGreaterThan(30);
+    expect(Math.abs(first - due)).toBeLessThan(0.3); expect(due).toBeGreaterThan(6); expect(due).toBeLessThan(20); /* round 22: one order, one round, close to the mark */ expect(L.length).toBe(1); expect(L[0]).toBeLessThan(12); expect(g.artyCd).toBeLessThanOrEqual(0);
   });
   it('burns squads in the cloud, hardly marks a tank, and goes out', () => {
     const w = mk(), g = put(w, 'huntsman', 0, X, Z), sq = put(w, 'at', 1, X + 200, Z), tank = put(w, 'abrams', 1, X + 200, Z + 5); sq.post = tank.post = false; w.zone('smoke', X + 200, Z, 12, PHOS.secs, 0, 0).burn = 0; void g; const h = sq.hp, H = tank.hp; run(w, 2); expect(h - sq.hp).toBeGreaterThan(20); expect(H - tank.hp).toBeLessThan(40);

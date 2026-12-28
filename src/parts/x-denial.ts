@@ -9,7 +9,8 @@ import { ACT, BAD, tag } from './x-tags';
 /** strikes that cover an area for a while */ const WIDE = new Set(['standard', 'seastrike', 'rockets', 'arty', 'heavyarty', 'ion', 'suppress']);
 /** what being under one leaves of speed on foot, speed on wheels or tracks, and rate of fire */ const FOOT = 0.6, HULL = 0.78, FIRE = 0.72;
 /** what being tracked leaves of an aircraft's aim */ const TRACKED = 0.8;
-/** seconds people stay down after the last round */ const AFTER = 2;
+/** seconds people stay down after the last round */ const AFTER = 3;
+/** how far one heavy round keeps heads down */ const ONE = 24;
 interface Box { id: number; x: number; z: number; r: number; team: Team; end: number }
 interface St { boxes: Box[]; held: Set<number>; sky: Set<number>; n: { pinned: number; tracked: number } }
 
@@ -20,7 +21,7 @@ export const ext: Ext<St> = {
   sim: {
     tick(w, s) {
       if (w.tick % 5) return; s.boxes = s.boxes.filter(b => w.time < b.end);
-      for (const q of w.strikes) { if (!WIDE.has(q.kind) || w.time < q.t - 0.2) continue; const b = s.boxes.find(k => k.id === q.id), live = w.shells.some(h => h.strike === q.id) || (q.unit >= 0 && !!w.units.get(q.unit)?.arty && w.time < q.t + 1); if (!live) continue; if (b) b.end = w.time + AFTER; else s.boxes.push({ id: q.id, x: q.x, z: q.z, r: q.r, team: q.team, end: w.time + AFTER }); }
+      for (const q of w.strikes) { if (!WIDE.has(q.kind) || w.time < q.t - 0.2) continue; const b = s.boxes.find(k => k.id === q.id), live = w.shells.some(h => h.strike === q.id) || (q.unit >= 0 && !!w.units.get(q.unit)?.arty && w.time < q.t + 1); if (!live) continue; if (b) b.end = w.time + AFTER; else s.boxes.push({ id: q.id, x: q.x, z: q.z, r: q.kind === 'standard' ? ONE : q.r, team: q.team, end: w.time + AFTER }); }
       s.held.clear(); if (s.boxes.length) for (const u of w.list) { if (u.def.cls === 'air' || u.def.fort || u.def.beast || u.state !== 'active') continue; for (const b of s.boxes) if (b.team !== u.team && dist(u.x, u.z, b.x, b.z) < b.r) { s.held.add(u.id); s.n.pinned += 0.25; break; } }
       if (w.tick % 10) return; s.sky.clear(); const L = w.list.filter(u => u.def.id === 'nasams' && u.state === 'active' && u.emp <= 0 && !u.holdFire); if (L.length) for (const u of w.list) if (u.def.cls === 'air' && u.state === 'active' && L.some(q => q.team !== u.team && dist(q.x, q.z, u.x, u.z) < q.def.weapons[0].range)) { s.sky.add(u.id); s.n.tracked += 0.5; }
     },

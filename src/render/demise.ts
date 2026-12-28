@@ -3,14 +3,15 @@
 // Drawing only. By the rules it is dead at once, and it always comes to rest on the spot where the rules say the wreck lies.
 import * as THREE from 'three';
 import { clamp, lerp, smooth, wrap } from '../sim/core';
-import { hovers } from '../sim/sides';
+import { hovers, WALKER } from '../sim/sides';
 import type { Unit, World } from '../sim/world';
 import { Geo, MAT } from './kit';
 import type { Gait } from './running';
+import { buckle, fallen, LIES, limbs } from './stride';
 
-export type End = 'plain' | 'toss' | 'cookoff' | 'crackle' | 'brew' | 'slew' | 'flip' | 'plough' | 'bounce' | 'surge' | 'skid' | 'popped';
+export type End = 'plain' | 'toss' | 'cookoff' | 'crackle' | 'brew' | 'slew' | 'flip' | 'plough' | 'bounce' | 'surge' | 'skid' | 'popped' | 'topple';
 /** seconds from the kill until it lies still */
-export const LASTS: Record<End, number> = { plain: 0, toss: 3.4, cookoff: 7, crackle: 7, brew: 9, slew: 4.6, flip: 2.4, plough: 10.6, bounce: 2.7, surge: 5.6, skid: 3.2, popped: 3 };
+export const LASTS: Record<End, number> = { plain: 0, toss: 3.4, cookoff: 7, crackle: 7, brew: 9, slew: 4.6, flip: 2.4, plough: 10.6, bounce: 2.7, surge: 5.6, skid: 3.2, popped: 3, topple: 6 };
 const pick = (n: number, k: number) => { const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 /** Where the killing shot came from, in the vehicle's own terms: 'back', 'side', 'front', or 'blast' for bombs, shells and mines. */
 export function side(w: World, u: Unit, by: number): 'back' | 'side' | 'front' | 'blast' {
@@ -18,7 +19,7 @@ export function side(w: World, u: Unit, by: number): 'back' | 'side' | 'front' |
 }
 /** The same answer every time it is asked, so the picture and the sound agree without talking to each other. */
 export function ending(w: World, u: Unit, by: number): End {
-  if (u.def.cls !== 'heavy' && u.def.cls !== 'light') return 'plain'; const f = side(w, u, by), r = pick(u.id, 3), heavy = u.def.cls === 'heavy', of = (...L: End[]) => L[Math.floor(r * 0.9999 * L.length)];
+  if (u.def.cls !== 'heavy' && u.def.cls !== 'light') return 'plain'; if (u.def.id === WALKER) return 'topple'; const f = side(w, u, by), r = pick(u.id, 3), heavy = u.def.cls === 'heavy', of = (...L: End[]) => L[Math.floor(r * 0.9999 * L.length)];
   if (hovers(u.def)) return f === 'back' ? 'plough' : f === 'blast' ? of('flip', 'bounce', 'surge') : f === 'side' ? of('bounce', 'surge', 'skid', 'plough') : of('surge', 'bounce', 'toss', 'crackle');
   if (heavy) return f === 'back' ? of('cookoff', 'cookoff', 'brew') : f === 'blast' ? of('toss', 'cookoff', 'popped') : f === 'side' ? of('slew', 'cookoff', 'crackle', 'toss') : of('toss', 'brew', 'crackle', 'popped');
   return f === 'blast' ? of('flip', 'flip', 'brew') : f === 'back' ? of('brew', 'crackle') : of('flip', 'brew', 'skid', 'crackle', 'plain');
@@ -27,7 +28,7 @@ export function ending(w: World, u: Unit, by: number): End {
 interface Body { u: Unit; key: string; grp?: THREE.Group; parts: Record<string, THREE.Object3D>; obj: THREE.Vector4 }
 export interface DemiseHost { scene(): THREE.Object3D; mat: THREE.Material; world(): World; fx(id: string, x: number, y: number, z: number, s?: number, dir?: [number, number, number], k?: number): void; light(x: number, y: number, z: number, r: number, c: [number, number, number], d: number): void; splat(x: number, z: number, r: number, scorch: number, churn: number): void; every(k: string, sec: number, dt: number): boolean; shake(x: number, z: number, k: number): void; far(p: THREE.Vector3): number }
 interface Lob { o: THREE.Object3D; p: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; ax: THREE.Vector3; w: number; rest: boolean; lift: number }
-interface Run { v: Body; g: THREE.Group; how: End; id: number; t: number; T: number; x: number; y: number; z: number; rot: number; q0: THREE.Quaternion; dir: number; big: number; r: number; done: Set<string>; lob: Lob | null; ox: number; oz: number; ditch: THREE.Mesh | null; laps: number }
+interface Run { v: Body; g: THREE.Group; how: End; id: number; t: number; T: number; x: number; y: number; z: number; rot: number; q0: THREE.Quaternion; dir: number; big: number; r: number; done: Set<string>; lob: Lob | null; ox: number; oz: number; ditch: THREE.Mesh | null; laps: number; /** the joints of a walker as it lets go */ limp?: ReturnType<typeof limbs> }
 const A = new THREE.Vector3(), B = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(), M = new THREE.Matrix4(), S = new THREE.Vector3();
 const PLATES = 24, R0 = 4.2 /* metres, the circle it drives */, NOSE = 3.1, FURROW = 220;
 interface Plate { m: THREE.Mesh; p: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; ax: THREE.Vector3; w: number; t: number; rest: boolean }
@@ -43,7 +44,7 @@ export class Demise {
 
   /** Takes a vehicle that has just been killed. Returns whether it makes its own explosion, so the ordinary one is left out. */
   start(v: Body, by: number): { how: End; own: boolean } {
-    const w = this.h.world(), u = v.u, g = v.grp; let how = ending(w, u, by); if (!g || this.L.length > 9) how = 'plain'; if (!v.parts.turret && (how === 'toss' || how === 'cookoff' || how === 'popped')) how = 'brew'; if (how === 'plain' || !g) return { how: 'plain', own: false };
+    const w = this.h.world(), u = v.u, g = v.grp; let how = ending(w, u, by); if (!g || (this.L.length > 9 && how !== 'topple')) how = 'plain'; if (!v.parts.turret && (how === 'toss' || how === 'cookoff' || how === 'popped')) how = 'brew'; if (how === 'plain' || !g) return { how: 'plain', own: false };
     const r: Run = { v, g, how, id: u.id, t: 0, T: LASTS[how], x: g.position.x, y: g.position.y, z: g.position.z, rot: u.rot, q0: g.quaternion.clone(), dir: pick(u.id, 5) < 0.5 ? -1 : 1, big: u.def.cls === 'heavy' ? 1 : 0.72, r: u.def.radius, done: new Set(), lob: null, ox: 0, oz: 0, ditch: null, laps: 2 };
     if (how === 'plough') { let open = true; for (let i = 0; i < 12 && open; i++) { const a = u.rot + (i / 12) * 6.28; if (!w.nav.passable(1, clamp(r.x + Math.cos(u.rot) * R0 * r.dir + Math.sin(a) * R0, 4, w.map.n * 4 - 4), clamp(r.z - Math.sin(u.rot) * R0 * r.dir + Math.cos(a) * R0, 4, w.map.n * 4 - 4))) open = false; } r.laps = open ? 2 : -2; this.plough(r); }
     g.userData.busy = true; v.obj.z = how === 'plough' || how === 'surge' || how === 'skid' ? 0.6 : 1; this.L.push(r); return { how, own: how !== 'toss' };
@@ -126,6 +127,14 @@ export class Demise {
           else { if (this.at(r, 'b', T)) { r.v.obj.z = 1; H.fx('x_dem_ion', r.x, r.y + 1.2, r.z, 1.35 * big); this.bang(r, 0.85 * big); H.light(r.x, r.y + 4, r.z, 95, [9, 17, 34], 0.35); H.shake(r.x, r.z, 0.3); this.lobbed(r, 11, 4, 4); this.sit(r, r.x, r.z, 0, 0, 0, 0); } if (t < 5 && ev('e', 0.14)) { const q = this.point(r, (Math.random() - 0.5) * 3, 1.2, (Math.random() - 0.5) * 4); H.fx('x_dem_arc', q.x, q.y, q.z, 0.8, up); } fire(0.75); } break; }
         case 'skid': { // it slides round on its belly throwing sparks and gives up
           if (this.at(r, 'a', 0)) H.fx('explosion_small', r.x, r.y + 1.2, r.z, 1.3); const T = 2.4, k = clamp(t / T, 0, 1), a = r.dir * 4.4 * (1 - (1 - k) ** 2), f = Math.sin(k * Math.PI) * 2.6; if (t < T) { const x = r.x + Math.sin(r.rot) * f, z = r.z + Math.cos(r.rot) * f; this.sit(r, x, z, a, 0.03, r.dir * 0.09 * (1 - k), 0); if (ev('d', 0.035)) { const q = this.point(r, r.dir * 1.3, 0.1, (Math.random() - 0.5) * 4); H.fx('x_fray_scrape', q.x, q.y + 0.1, q.z, 1.2, [Math.sin(r.rot + a), 0.3, Math.cos(r.rot + a)]); H.fx('dust_wheel', q.x, q.y + 0.1, q.z, 0.9); } } if (this.at(r, 'b', T)) { r.v.obj.z = 1; this.sit(r, r.x, r.z, a, 0, 0, 0); this.bang(r, 0.95 * big); } fire(0.6); break; }
+        case 'topple': { // the walking tank: a knee gives, it hangs there fighting for its balance, then goes over on its face and the store in its back lets go
+          const T0 = 1.7, T1 = 3.05, G = (X: number, Z: number) => w.ground(X, Z), n = Math.sin(r.rot), c = Math.cos(r.rot); r.v.obj.z = lerp(0.35, 1, smooth(0.2, T1 + 0.9, t)); /* it chars as it burns */
+          if (this.at(r, 'a', 0)) { const p = this.point(r, 0.5 * r.dir, 4.6, 0.6); H.fx('explosion_small', p.x, p.y, p.z, 1.7); H.light(p.x, p.y, p.z, 34, [10, 6, 2.4], 0.25); H.shake(r.x, r.z, 0.16); } if (this.at(r, 'k', 0.45)) { const p = this.point(r, 1.3 * r.dir, 1.6, 0.8); H.fx('explosion_small', p.x, p.y, p.z, 0.9); H.fx('x_dem_arc', p.x, p.y, p.z, 1.3, up); }
+          if (t < T0) { buckle(g, P, r.rot, smooth(0.3, 1.5, t) + Math.sin(t * 9) * 0.04, t, r.dir, G); if (ev('e', 0.11)) { const p = this.point(r, (Math.random() - 0.5) * 2.4, 1.5 + Math.random() * 3.6, (Math.random() - 0.3) * 1.4); H.fx('x_dem_arc', p.x, p.y, p.z, 1, up); } }
+          else { if (!r.limp) { r.limp = limbs(P); r.q0.copy(g.quaternion); r.y = g.position.y; } const k = clamp((t - T0) / (T1 - T0), 0, 1), f = k * k * (0.35 + 0.65 * k), q = Math.max(0, t - T1), b = q > 0 ? Math.exp(-q * 5.5) * Math.sin(q * 15) * 0.05 : 0; fallen(P, smooth(0, 1, k * 1.05), r.limp); const o = LIES.back * smooth(0.1, 1, f), x = r.x - n * o, z = r.z - c * o, ty = G(x, z) + LIES.lift; this.sit(r, x, z, 0, LIES.pitch - b, LIES.roll * r.dir, 0); const y = lerp(r.y, ty, f) + Math.sin(k * Math.PI) * 0.35; A.set(x, y, z); g.position.copy(A); Q.copy(g.quaternion); g.quaternion.copy(r.q0).slerp(Q, f); }
+          if (this.at(r, 'b', T1)) { for (const d of [0.4, 2.6]) { const X = r.x + n * d, Z = r.z + c * d, Y = G(X, Z); H.fx('dust_landing', X, Y + 0.2, Z, 1.9); H.fx('x_dem_dirt', X, Y + 0.3, Z, 1.9, up); H.splat(X, Z, 3, 0.15, 0.9); } H.shake(r.x, r.z, 0.42); } if (this.at(r, 'c', T1 + 0.75)) { H.fx('x_dem_ion', r.x, G(r.x, r.z) + 2, r.z, 0.8); H.fx('explosion_vehicle', r.x + n * 0.8, G(r.x, r.z) + 1.8, r.z + c * 0.8, 1); H.light(r.x, r.y + 4, r.z, 60, [12, 9, 9], 0.35); H.splat(r.x, r.z, 4, 0.9, 0.2); H.shake(r.x, r.z, 0.3); }
+          // it burns from the hump, wherever that is by now
+          { const hot = t > T1 + 0.75 ? 0.95 : 0.4; P.turret?.getWorldPosition(A); B.set(-0.2, 1.9, -1).applyQuaternion(P.turret ? P.turret.getWorldQuaternion(Q2) : g.quaternion).add(A); if (ev('f', 0.08)) H.fx('fire_ground', B.x + (Math.random() - 0.5) * 1.4, B.y, B.z + (Math.random() - 0.5) * 1.4, hot); if (ev('s', 0.1)) H.fx('wreck_smoke', B.x, B.y + 0.4, B.z, 0.8 + hot * 0.4); if (ev('l', 0.09)) H.light(B.x, B.y + 1, B.z, 18 + 14 * hot, [5 * hot, 2.2 * hot, 0.6 * hot], 0.13); } if (t > T1 + 0.8) pops(0.5); break; }
       }
       this.fly(r, dt);
       if (t >= r.T && (!r.lob || r.lob.rest)) { r.done.add('end'); g.userData.busy = false; g.userData.moved = true; r.v.obj.z = 1; }

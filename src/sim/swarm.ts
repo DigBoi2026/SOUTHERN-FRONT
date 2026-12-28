@@ -2,8 +2,8 @@
 import type { Team } from './core'; import { SIZE, clamp, dist } from './core'; import type { Unit, World } from './world';
 export interface Bee { id: number; x: number; y: number; z: number; px: number; py: number; pz: number; /** heading */ a: number; team: Team; owner: number; by: number; /** when the battery goes */ die: number; tgt: number; /** where it came from */ ox: number; oz: number; /** falling at this speed once it is flat */ fall: number; /** sent at somebody: looks at nothing else until it is this close */ out?: boolean; }
 export interface Hive { u: number; left: number; next: number; a: number; /** the enemy it was sent at, and how many go straight for it */ tgt: number; first: number; }
-/** Drones in one load, more for each level the truck has; seconds the roof takes to open; seconds between drones; seconds of battery; how far one sees; how many go for the same target, more for a carrier and more again for a tank; how far out they circle; and what one does to each kind of target. */
-export const SWARM = { n: 96, perLevel: 8, open: 1.6, gap: 0.05, battery: 20, see: 74, crowd: 10, leash: 115, speed: 17, dive: 25, inf: 68, light: 92, heavy: 66, air: 70, struct: 28 };
+/** One press lets them all go. Drones in one load, more for each level the truck has; seconds the roof takes to open; seconds between drones; seconds of battery; how far one sees; how many go for the same target, more for a carrier and more again for a tank; how far out they circle; and what one does to each kind of target. */
+export const SWARM = { n: 96, perLevel: 8, open: 1.6, gap: 0.05, battery: 20, see: 74, /** metres to a target they are sent straight at */ send: 230, crowd: 10, leash: 115, speed: 17, dive: 25, inf: 68, light: 92, heavy: 66, air: 70, struct: 28 };
 export const bees = (rank: number) => SWARM.n + SWARM.perLevel * rank;
 /** How long the truck stands still for one launch. */
 export const LAUNCH = SWARM.open + (SWARM.n + 18) * SWARM.gap + 1;

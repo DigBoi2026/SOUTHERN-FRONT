@@ -29,7 +29,7 @@ const roomNear = (w: World, u: Unit) => w.buildings.some(b => !b.dead && KINDS[b
 function fKey(k: Look): string {
   const id = k.sel.find(u => u.def.abilities.length)?.def.abilities[0]; if (!id) return '';
   const can = k.sel.some(u => { const i = u.def.abilities.indexOf(id); return i >= 0 && u.abCd[i] <= 0 && u.emp <= 0 && (u.state === 'active' || (u.state === 'garrison' && id !== 'mines')) && (id !== 'dismount' || u.cargo.length > 0); });
-  return can ? `${ABILITY_KEY[id] ? `Press *${ABILITY_KEY[id]}* for` : 'Use the button for'} ${ABILITIES[id].name}. ${ABILITIES[id].desc}` : '';
+  return can ? `${id === 'dismount' ? 'Press *U* for' : ABILITY_KEY[id] ? `Press *${ABILITY_KEY[id]}* for` : 'Use the button for'} ${ABILITIES[id].name}. ${ABILITIES[id].desc}` : '';
 }
 function nextPoint(k: Look): string {
   const u = k.ready.find(q => q.def.cls !== 'air'); if (!u) return ''; let best = '', bd = Infinity;
@@ -49,8 +49,8 @@ const foot = (u: Unit) => u.def.cls === 'inf' && u.state === 'active';
 function bringIn(k: Look): string {
   const open = !!page('#h-panel .h-cart'), some = !!page('#h-panel .h-cart button'); if (open) k.m.cart = some;
   if (open && !some) return k.w.cmds[k.h.me].role === 'infantry' ? `Click *${nm('at', k)}* twice, then *${nm('manpad', k)}* once.` : 'Click two or three units to add them.';
-  if (open) return 'Good. Now click *Choose landing zone* at the top of the list.';
-  return k.m.cart ? 'Click open ground inside your base. They land there in a few seconds.' : 'Press *B* to bring in your first units.';
+  if (open) return 'Good. Now click *Choose landing spot* at the top of the list.';
+  return k.m.cart ? 'Click open ground anywhere in your landing zone, the marked strip along your edge of the map. Later drops go to the same spot unless you click it.' : 'Press *B* to bring in your first units.';
 }
 function go(k: Look): string {
   const u = k.ready.find(q => q.def.cls !== 'air'); if (!u) return ''; let best = '', bd = Infinity;
@@ -76,9 +76,9 @@ const HINTS: Hint[] = [
   { id: 'fire', after: 'move', hot: true, info: true, done: () => false, say: fireNear },
   { id: 'leave', after: 'garrison', info: true, done: () => false, say: k => (k.ready.some(u => u.state === 'garrison') ? 'Walls will not stop artillery. When a strike is called on you, move out at once.' : '') },
   { id: 'point', after: 'move', done: k => k.w.cmds[k.h.me].s.captures > 0, say: k => (k.w.time < 110 && !k.ready.some(u => near(k.w, u, 30)) ? '' : nextPoint(k)) },
-  { id: 'fortify', after: 'point', info: true, done: () => false, say: k => (k.ready.some(u => { const p = near(k.w, u, 12); return !!p && p.owner === u.team && !p.contested && p.fort < 3; }) ? 'Stay in the circle to dig in: a gun, then an anti-tank launcher, then an anti-air launcher. A repair crew digs faster.' : '') },
+  { id: 'fortify', after: 'point', info: true, done: () => false, say: k => (k.ready.some(u => { const p = near(k.w, u, 12); return !!p && p.owner === u.team && !p.contested && p.fort < 5; }) ? 'The longer you stay, the stronger it gets: a gun, an anti-tank launcher, an anti-air launcher, then a second gun and launcher. A repair crew digs faster.' : '') },
   { id: 'wreck', after: 'move', done: k => k.m.cmds.has('repair'), say: k => (!wreck(k) ? '' : k.ready.some(u => u.def.repair) ? 'Knocked-out vehicles can be saved. Select a repair unit and *right-click* the wreck.' : k.w.cmds[k.h.me].role === 'infantry' ? 'Knocked-out vehicles can be saved. Press *B* and bring in a Hercules.' : '') },
-  { id: 'again', after: 'move', from: 90, done: k => k.m.drops > 1, say: k => { const q = k.w.cmds[k.h.me]; if (q.rp < 200 || q.incoming.length || k.mine.length > 7) return ''; return k.w.points.some(p => p.owner === q.team) ? 'Press *B* for more units. They can also land beside a point your side holds.' : q.s.losses > 0 ? 'Points from lost units come back to you. Press *B* to bring in more.' : 'You have points to spare. Press *B* to bring in more units.'; } },
+  { id: 'again', after: 'move', from: 90, done: k => k.m.drops > 1, say: k => { const q = k.w.cmds[k.h.me]; if (q.rp < 200 || q.incoming.length || k.mine.length > 7) return ''; return k.w.points.some(p => p.owner === q.team) ? 'Press *B* for more units. They go straight to your last landing spot. Click the spot to move it.' : q.s.losses > 0 ? 'Points from lost units come back to you. Press *B* to bring in more.' : 'You have points to spare. Press *B* to bring in more units.'; } },
   { id: 'ability', after: 'move', from: 60, live: true, done: k => k.m.cmds.has('ability') && k.mine.some(u => u.abCd.some(c => c > 0)), say: fKey },
   { id: 'support', after: 'move', from: 100, done: k => k.w.cmds[k.h.me].s.support > 0, say: help },
   { id: 'zoom', after: 'select', from: 45, done: k => k.m.zoomed, say: () => 'Roll the *mouse wheel* to zoom in close or see the whole field.' },

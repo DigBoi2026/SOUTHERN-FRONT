@@ -130,7 +130,7 @@ export const ext: Ext<St> = {
       // a stiff spring with a heavy damper: one nod, a small answer, still again inside a second
       const R = m.rock as Map<number, Rock>, K = m.axis ?? (m.axis = new v.THREE.Vector3()), n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; for (const [id, q] of R) {
         for (let i = 0; i < n; i++) { q.v += (-85 * q.a - 7.5 * q.v) * h; q.a += q.v * h; } q.a = clamp(q.a, -0.09, 0.09); q.gun *= Math.exp(-dt * 6); if (Math.abs(q.a) + Math.abs(q.v) * 0.1 + q.gun < 0.002) { R.delete(id); continue; }
-        const vis = v.visual(id), g = vis?.group; if (!g || !g.visible) continue; g.rotateOnWorldAxis(K.set(-q.dz, 0, q.dx), q.a); g.position.x -= q.dx * q.a * 2.2; g.position.z -= q.dz * q.a * 2.2; if (q.gun > 0.01 && vis!.parts.gun) vis!.parts.gun.position.z -= q.gun; }
+        const vis = v.visual(id), g = vis?.group; if (!g || !g.visible) continue; const T = vis!.parts.turret; if (vis!.parts.thighL && T) { /* on legs: the feet hold and the body rocks at the waist */ const o = m.turn ?? (m.turn = new v.THREE.Quaternion()); K.set(-q.dz, 0, q.dx).applyQuaternion(T.parent!.getWorldQuaternion(o).invert()); T.quaternion.premultiply(o.setFromAxisAngle(K, q.a * 1.4)); if (q.gun > 0.01 && vis!.parts.gun) vis!.parts.gun.position.z -= q.gun; continue; } g.rotateOnWorldAxis(K.set(-q.dz, 0, q.dx), q.a); g.position.x -= q.dx * q.a * 2.2; g.position.z -= q.dz * q.a * 2.2; if (q.gun > 0.01 && vis!.parts.gun) vis!.parts.gun.position.z -= q.gun; }
     },
   },
   sound: { event(a, w, e) {

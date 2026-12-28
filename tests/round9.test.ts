@@ -19,8 +19,8 @@ describe('round nine: dingos, militia, orbit', { timeout: 30000 }, () => {
     for (const k of ['rod', 'lance', 'rockets'] as SupportId[]) expect(SUPPORT[k].only).toBe(1); for (const k of ['precision', 'gunrun', 'carpet', 'heavyarty'] as SupportId[]) expect(SUPPORT[k].only).toBe(0); expect(SUPPORT.precision.tier).toBe(0); expect(SUPPORT.precision.cost).toBe(SUPPORT.rod.cost);
     const w = mk(true), [x, z] = open(w), c = w.cmds.findIndex(q => q.team === 1); w.tier = 3; w.cmds[c].cp = 200; const L: Unit[] = [0, 25, 50, 75].map(k => w.spawn('hawkei', 0, -1, x, z + k)); for (const u of L) u.def = { ...u.def, weapons: [] }; expect(w.issue(c, { k: 'support', id: 'lance', x, z: z - 10, x2: x, z2: z + 80 })).toBe(true); run(w, SUPPORT.lance.delay + 6); expect(L.every(u => u.hp < u.def.hp || u.state === 'dead')).toBe(true);
   });
-  it('floats every Pact ground vehicle but the cheapest', () => {
-    for (const id of Object.keys(UNITS)) { const d = teamDef(id, 1), v = d.cls === 'light' || d.cls === 'heavy'; expect(hovers(d), id).toBe(v && id !== 'ute'); expect(hovers(teamDef(id, 0))).toBe(false); } const g = BUY_ORDER.map(i => teamDef(i, 1)).filter(d => (d.cls === 'light' || d.cls === 'heavy')); expect(Math.min(...g.map(d => d.cost))).toBe(teamDef('ute', 1).cost); expect(batch('ute', 0)).toBe(2);
+  it('floats every Pact ground vehicle but the cheapest and the one that walks', () => {
+    for (const id of Object.keys(UNITS)) { const d = teamDef(id, 1), v = d.cls === 'light' || d.cls === 'heavy'; expect(hovers(d), id).toBe(v && id !== 'ute' && id !== 'walker'); expect(hovers(teamDef(id, 0))).toBe(false); } const g = BUY_ORDER.map(i => teamDef(i, 1)).filter(d => (d.cls === 'light' || d.cls === 'heavy')); expect(Math.min(...g.map(d => d.cost))).toBe(teamDef('ute', 1).cost); expect(batch('ute', 0)).toBe(2);
   });
 });
 import { Nco, CUE, GAP } from '../src/audio/nco'; import { NCO } from '../src/audio/nco-voice';

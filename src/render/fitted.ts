@@ -1,4 +1,4 @@
-import { Geo, MAT, type Model } from './kit'; import { TOP, type KitKind } from '../sim/levels'; import { GUNNER_AT, gunnerGeo, legsGeo, lidAt, lidGeo, PACTGUN_MUZZLE, pactGunnerGeo, pactRoofgunGeo, ROOFGUN_MUZZLE, roofgunGeo } from './gunner';
+import { Geo, MAT, type Model } from './kit'; import { TOP, type KitKind } from '../sim/levels'; import { WALKER } from '../sim/sides'; import { GAT } from '../parts/v-walker'; import { GUNNER_AT, gunnerGeo, legsGeo, lidAt, lidGeo, PACTGUN_MUZZLE, pactGunnerGeo, pactRoofgunGeo, ROOFGUN_MUZZLE, roofgunGeo } from './gunner';
 /** Where each vehicle carries its top-level weapon: part, x, z, size. Height comes from the model itself, so it always sits on the roof. Pact vehicles are listed only where they differ. */
 const AT: Record<string, [part: string, x: number, z: number, s?: number]> = {
   abrams: ['turret', -0.4, -1.85], abrams_e: ['turret', -0.2, -1.2], m1a1: ['turret', -0.4, -1.75], m1a1_e: ['turret', 0, -0.9], redback: ['turret', 0.75, -0.9], redback_e: ['hull', -1, -1.6], boxer: ['hull', 0, 1.2], boxer_e: ['hull', 0, -2.2],
@@ -67,11 +67,13 @@ function pods(x: number, wing: number, e: boolean): Geo { const g = new Geo(), b
 /** Furthest out a part reaches on +X between two heights and two depths. */
 function side(g: Geo, y0: number, y1: number, z0: number, z1: number): number { let x = 0; const p = g.pos; for (let i = 0; i < p.length; i += 3) if (p[i + 1] >= y0 && p[i + 1] <= y1 && p[i + 2] >= z0 && p[i + 2] <= z1) x = Math.max(x, p[i]); return x; }
 function box(g: Geo) { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], p = g.pos; for (let i = 0; i < p.length; i++) { const a = i % 3; b[a] = Math.min(b[a], p[i]); b[a + 3] = Math.max(b[a + 3], p[i]); } return b; }
+/** Jets whose belly hangs well clear of the ground: their armour goes by the body, not by the height above the wheels they no longer show. */
+const RAISED = new Set(['tiger_e', 'littlebird_e']);
 /** What the first two levels bolt on: side armour blocks, then a slat cage round the stern and turret. Hidden until earned. */
-function extras(m: Model, e: boolean, air: boolean) {
+function extras(m: Model, e: boolean, air: boolean, low = 0) {
   const hull = m.parts[0], B = box(hull.geo), L = B[5] - B[2], H = B[4], a = new Geo(), c = new Geo(), body = e ? 0x7f868a : 0x8a8258, steel = e ? 0x9aa2a8 : 0xa79f86, band = e ? 0xe0672a : 0xd9c25a, zm = (B[2] + B[5]) / 2;
   if (air) { // door armour and belly plate, then stub tanks
-    const y = H * 0.42, x = side(hull.geo, y - 0.4, y + 0.4, zm, zm + L * 0.3) + 0.05; a.mirror(() => { a.mat(MAT.PAINT, body).box(x, y, zm + L * 0.14, 0.12, 0.9, L * 0.2, { bevel: 0.03 }).mat(MAT.FLAT, band).box(x + 0.065, y + 0.28, zm + L * 0.14, 0.02, 0.14, L * 0.17); });
+    const y = low + (H - low) * 0.42, x = side(hull.geo, y - 0.4, y + 0.4, zm, zm + L * 0.3) + 0.05; a.mirror(() => { a.mat(MAT.PAINT, body).box(x, y, zm + L * 0.14, 0.12, 0.9, L * 0.2, { bevel: 0.03 }).mat(MAT.FLAT, band).box(x + 0.065, y + 0.28, zm + L * 0.14, 0.02, 0.14, L * 0.17); });
     c.mirror(() => { c.mat(MAT.PAINT, body).cyl(x + 0.45, y - 0.35, zm + L * 0.1, 0.26, 0.26, L * 0.2, 'z', 10).cyl(x + 0.45, y - 0.35, zm + L * 0.23, 0.26, 0.06, L * 0.06, 'z', 10).mat(MAT.METAL, 0x3a3c3e).box(x + 0.2, y - 0.2, zm + L * 0.1, 0.5, 0.08, 0.4).mat(MAT.FLAT, band).cyl(x + 0.45, y - 0.35, zm + L * 0.15, 0.27, 0.27, 0.16, 'z', 10); });
   } else {
     const y = H * 0.62, n = Math.max(3, Math.round((L * 0.62) / 0.85)), st = (L * 0.62) / n; a.mirror(() => { for (let i = 0; i < n; i++) { const z = zm + L * 0.31 - st * (i + 0.5), x = side(hull.geo, y - H * 0.2, y + H * 0.2, z - st, z + st) + 0.09; a.mat(MAT.PAINT, body).box(x, y, z, 0.2, H * 0.36, st - 0.1, { bevel: 0.04 }); a.mat(MAT.FLAT, band).box(x + 0.105, y + H * 0.1, z, 0.02, 0.07, st * 0.55); } });
@@ -83,7 +85,7 @@ function extras(m: Model, e: boolean, air: boolean) {
 }
 /** Adds the top-level weapon to a vehicle's model as a part called "kit". It stays hidden until the vehicle earns it. Returns its muzzle, in the kit's own space. */
 export function addKit(key: string, m: Model): [number, number, number] | undefined {
-  const e = key.endsWith('_e'), id = key.replace(/_e$/, ''), k = TOP[id]; if (!k) return; extras(m, e, !!POD[key]); crewHatch(key, m); gatling(key, m); if (POD[key]) { const [x, y, z, wing] = POD[key]; m.parts.push({ name: 'kit', geo: pods(x, wing, e), pivot: [0, y, z], parent: 'hull' }); return [x, 0, 0.95]; }
+  const e = key.endsWith('_e'), id = key.replace(/_e$/, ''), k = TOP[id]; if (id === WALKER) { gat[key] = GAT; return; } /* it comes with both arms full and has no crew, no hull sides and no roof */ if (!k) return; extras(m, e, !!POD[key], RAISED.has(key) ? box(m.parts[0].geo)[1] : 0); crewHatch(key, m); gatling(key, m); if (POD[key]) { const [x, y, z, wing] = POD[key]; m.parts.push({ name: 'kit', geo: pods(x, wing, e), pivot: [0, y, z], parent: 'hull' }); return [x, 0, 0.95]; }
   const at = AT[key] ?? AT[id]; if (!at) return; const [part, x, z, s0 = 1] = at, s = s0 * 1.25, p = m.parts.find(q => q.name === part) ?? m.parts[0], h = top(p.geo, x, z), g = e ? pactWeapon(k.kind) : weapon(k.kind), out = new Geo(); if (!Number.isFinite(h)) return;
   out.push(0, 0, 0, 0, 0, 0, s); out.add(g.geo); out.pop(); m.parts.push({ name: 'kit', geo: out, pivot: [x, h - 0.02, z], parent: p.name }); if ('spin' in g && g.spin) { const c = new Geo(); c.push(0, 0, 0, 0, 0, 0, s); c.add(g.spin as Geo); c.pop(); m.parts.push({ name: 'spinK', geo: c, pivot: [0, 0.58 * s, 0.26 * s], parent: 'kit' }); } return g.muz.map(v => v * s) as [number, number, number];
 }
