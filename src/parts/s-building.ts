@@ -39,6 +39,7 @@ float bd_fade(float size, vec2 f){ return 1.0 - smoothstep(0.3 * size, 1.1 * siz
 float bd_box(vec2 p, vec2 h, vec2 f){ vec2 e = max(f, vec2(0.004)), a = 1.0 - smoothstep(h - e, h + e, abs(p)); return a.x * a.y; }
 /** One mended or painted-over rectangle in some cells of a grid. x = how much of it covers this spot, y = a random number for it. Gone before it is small enough to flicker. */
 vec2 bd_panel(vec2 c, vec2 g, float odds, float k, vec2 f){
+  if (max(f.x, f.y) > 0.12 * min(g.x, g.y)) return vec2(0.0);
   vec2 i = floor(c / g), q = (fract(c / g) - 0.5) * g; float r = bd_h2(i + k); if (r > odds) return vec2(0.0);
   vec2 ab = vec2(bd_h1(r * 9170.0 + k), bd_h1(r * 4310.0 + k + 3.0)), h = g * mix(vec2(0.13), vec2(0.34), ab);
   return vec2(bd_box(q - (ab.yx - 0.5) * (g - 2.0 * h) * 0.8, h, f) * bd_fade(min(h.x, h.y) * 1.4, f), bd_h1(r * 7700.0 + 5.0));

@@ -27,7 +27,8 @@
 
 ## Checks
 - 169 tests pass; 0.78 ms a tick.
-- 20 matches only: Australia 11, Pact 9, median 14.9 min. **Fewer than the 60 a release needs: finish the balance run.**
+- 108 matches: Australia 55, Pact 53, median 14.7 min.
+- Frame time at ten minutes, High, 1024x768, three seeds each: round 16 14.8 ms, round 17 15.6 ms. Compare versions over several seeds or a staged scene: one late battle can differ from another by 5 ms.
 
 ## All 409 vehicle details
 
