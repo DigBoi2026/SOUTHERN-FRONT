@@ -1,4 +1,5 @@
-// Civilians. In the first minutes of a skirmish families leave the towns between the armies, on foot and in old cars, and make for the east and west edges of the map.
+// Civilians. Through the first half of a skirmish families run from the towns between the armies, on foot and in old cars, and make for the east and west edges of the map.
+// A footy match is still going on the oval when the war arrives. The players keep at it until troops or shells come close, then they run for it too.
 // They are scenery with a will of their own: nothing can select, target, block or hurt them, and nothing they do reaches a unit, a rule or the main random stream.
 // Nobody is ever shown hurt. When something lands close they throw themselves flat, get up again and run; they always step out of the way of a vehicle.
 // They are frightened only by what moves, fires or bursts, never by a unit sitting still, so they do not point out an ambush.
@@ -6,18 +7,20 @@ import * as THREE from 'three';
 import { Geo } from '../render/kit';
 import { HEAD, LIGHT, shaderMat } from '../render/shaders';
 import type { Emitter } from '../render/fxtypes';
-import { CELL, DT, N, SIZE, cellAt, cellOf, clamp, dist, lerp, smooth, wrap, type Rng } from '../sim/core';
+import { CELL, DT, N, Rng, SIZE, cellAt, cellOf, clamp, dist, lerp, smooth, wrap } from '../sim/core';
 import { S, type MapData } from '../sim/maps';
 import type { Ext } from '../sim/ext';
 import type { Building, Unit, World } from '../sim/world';
 import type { ViewApi } from '../render/extview';
 
-const PEOPLE = 60, CARS = 8, DOGS = 12;
+const PEOPLE = 110, CARS = 10, DOGS = 14;
 /** seconds: last departures, when everybody should have made it, when any straggler fades from the scene */
-const LAST = 265, HOME = 340, GONE = 352;
-const CALM = 3, JOG = 4.4, RUN = 5, SPRINT = 7, DRIVE = 13, FLOOR_IT = 18;
+const LAST = 450, HOME = 560, GONE = 575;
+/** families that come out almost together at the start; the footy stops by itself at this time, seconds */
+const RUSH = 16, SIREN = 75;
+const CALM = 4.6, JOG = 4.8, RUN = 5.6, SPRINT = 7, DRIVE = 13, FLOOR_IT = 18;
 /** what somebody has with them, added together */
-const HAS = { PACK: 1, CASE: 2, CHILD: 4, HAT: 8, LONG: 16 } as const;
+const HAS = { PACK: 1, CASE: 2, CHILD: 4, HAT: 8, LONG: 16, KIT: 32, BALL: 64 } as const;
 const enum K { ADULT, KID, DOG, CAR }
 
 /** One person, dog or car. */
@@ -25,16 +28,16 @@ interface Body {
   id: number; g: number; k: K; x: number; z: number; px: number; pz: number; rot: number; prot: number; v: number; /** stride or wheel angle, radians */ ph: number; pph: number;
   /** steps out of the door at */ t0: number; /** place in the group: metres left of and ahead of whoever they follow */ ox: number; oz: number; /** follows this body closely (a hand held), or -1 */ pal: number; /** where fright has thrown them, metres */ sx: number; sz: number;
   /** keeps low until, lies flat from and until */ duck: number; dive: number; rise: number; /** how low and how flat right now, 0..1 */ c: number; d: number; /** 0..1 there to be seen */ a: number; leaving: boolean;
-  size: number; has: number; look: number;
+  size: number; has: number; look: number; /** a player's place on the field */ mx: number; mz: number; /** 0 not a player, 1 and 2 the teams, 3 the umpire */ side: number;
 }
 interface Party {
   id: number; car: boolean; x: number; z: number; /** heading */ hx: number; hz: number; v: number; /** 0 west, 1 east */ side: number; /** metres they keep to one side of the shortest way */ lane: number; ax: number; az: number;
-  /** waits here until */ hold: number; /** out of everybody's sight since, and well clear of the towns */ lost: number; fear: number; /** away from what frightened them */ fx: number; fz: number; ducked: number; flip: number; /** moving vehicles close by, by unit id */ near: number[]; left: boolean;
+  /** waits here until */ hold: number; /** out of everybody's sight since, and well clear of the towns */ lost: number; fear: number; /** away from what frightened them */ fx: number; fz: number; ducked: number; flip: number; /** moving vehicles close by, by unit id */ near: number[]; left: boolean; /** still playing footy */ play: boolean;
 }
 interface St {
   on: boolean; parties: Party[]; all: Body[]; ids: number; /** buildings people may come out of */ homes: number[]; used: number[]; walks: number; drives: number; nextWalk: number; nextCar: number; maxWalks: number; maxCars: number;
-  /** recent blasts: x, z, time */ hot: number[]; told: [boolean, boolean];
-  n: { people: number; cars: number; dogs: number; peak: number; peakCars: number; frights: number; dives: number; turned: number; away: number; slipped: number; faded: number; fadedInView: number; last: number; seen: [number, number] };
+  /** recent blasts: x, z, time */ hot: number[]; told: [boolean, boolean]; /** the match on the oval is still going */ footy: boolean;
+  n: { people: number; cars: number; dogs: number; peak: number; peakCars: number; frights: number; dives: number; players: number; siren: number; turned: number; away: number; slipped: number; faded: number; fadedInView: number; last: number; seen: [number, number] };
 }
 
 // ---------------------------------------------------------------- the way out: metres-of-effort to each edge, for walkers and for cars, worked out once per map
@@ -100,15 +103,15 @@ const KIN = new Set(['house', 'house2', 'flats', 'shop', 'pub', 'church', 'schoo
 function setup(w: World): St {
   const on = !w.mission && !w.rules.sandbox, homes: number[] = [], big = SIZE > 1000;
   if (on) { ways(w); for (const b of w.buildings) if (KIN.has(b.kind) && w.map.bases.every(q => dist(q.x, q.z, b.x, b.z) > q.r + SIZE * 0.05)) homes.push(b.id); }
-  return { on: on && homes.length > 0, parties: [], all: [], ids: 0, homes, used: [], walks: 0, drives: 0, nextWalk: 5, nextCar: 14, maxWalks: big ? 34 : 12, maxCars: big ? 14 : 5, hot: [], told: [false, false],
-    n: { people: 0, cars: 0, dogs: 0, peak: 0, peakCars: 0, frights: 0, dives: 0, turned: 0, away: 0, slipped: 0, faded: 0, fadedInView: 0, last: 0, seen: [0, 0] } };
+  return { on: on && homes.length > 0, parties: [], all: [], ids: 0, homes, used: [], walks: 0, drives: 0, nextWalk: 5, nextCar: 14, maxWalks: big ? 72 : 12, maxCars: big ? 22 : 5, hot: [], told: [false, false], footy: false,
+    n: { people: 0, cars: 0, dogs: 0, peak: 0, peakCars: 0, frights: 0, dives: 0, players: 0, siren: 0, turned: 0, away: 0, slipped: 0, faded: 0, fadedInView: 0, last: 0, seen: [0, 0] } };
 }
 /** A house to leave from. The first few are beside the points each side starts with, where a player will see them go; later ones are mostly in the towns. */
 function home(w: World, s: St, r: Rng, car: boolean): { b: Building; side: number } | null {
   const early = !car && s.walks < 4 ? w.points.filter(p => p.owner === s.walks % 2) : [], v = car ? DRIVE * 0.85 : JOG * 0.9;
   for (let n = 0; n < 40; n++) {
     const id = r.pick(s.homes), b = w.buildings[id]; if (s.used.includes(id) || b.dead || b.burn > 0 || b.occ.length) continue;
-    const close = (P: World['points'], m: number) => P.some(p => p.circles.some(c => dist(c.x, c.z, b.x, b.z) < m)); if (early.length && n < 32 ? !close(early, 130) : n < 28 && !close(w.points, SIZE * 0.15)) continue;
+    const close = (P: World['points'], m: number) => P.some(p => p.circles.some(c => dist(c.x, c.z, b.x, b.z) < m)); if (early.length && n < 32 ? !close(early, 130) : n < 28 && !close(w.points, s.walks < RUSH ? 170 : SIZE * 0.15)) continue;
     if (s.parties.some(p => p.car === car && dist(p.x, p.z, b.x, b.z) < 45) || w.list.some(u => there(u) && dist(u.x, u.z, b.x, b.z) < 30)) continue;
     if (car && n < 25 && (w.visibleCell(0, b.x, b.z) || w.visibleCell(1, b.x, b.z))) continue;   // cars are already rolling when anybody sees them
     let side = r.chance(smooth(0.3, 0.7, b.x / SIZE)) ? 1 : 0; const heat = (q: number) => { let k = 0; for (let i = 0; i < s.hot.length; i += 3) if (w.time - s.hot[i + 2] < 60 && dist(s.hot[i], s.hot[i + 1], b.x, b.z) < SIZE * 0.2 && (s.hot[i] > b.x) === (q === 1)) k++; return k; };
@@ -117,8 +120,8 @@ function home(w: World, s: St, r: Rng, car: boolean): { b: Building; side: numbe
   }
   return null;
 }
-function party(s: St, car: boolean, x: number, z: number, side: number, lane: number, hold: number): Party { const p: Party = { id: ++s.ids, car, x, z, hx: side ? 1 : -1, hz: 0, v: 0, side, lane, ax: x, az: z, hold, lost: 1e9, fear: 0, fx: 0, fz: 0, ducked: -99, flip: -99, near: [], left: false }; s.parties.push(p); return p; }
-function body(s: St, g: Party, k: K, x: number, z: number, t0: number, o: Partial<Body>): Body { const rot = Math.atan2(g.hx, g.hz), b: Body = { id: ++s.ids, g: g.id, k, x, z, px: x, pz: z, rot, prot: rot, v: 0, ph: 0, pph: 0, t0, ox: 0, oz: 0, pal: -1, sx: 0, sz: 0, duck: -1, dive: -1, rise: -1, c: 0, d: 0, a: 0, leaving: false, size: 1, has: 0, look: 0, ...o }; s.all.push(b); return b; }
+function party(s: St, car: boolean, x: number, z: number, side: number, lane: number, hold: number): Party { const p: Party = { id: ++s.ids, car, x, z, hx: side ? 1 : -1, hz: 0, v: 0, side, lane, ax: x, az: z, hold, lost: 1e9, fear: 0, fx: 0, fz: 0, ducked: -99, flip: -99, near: [], left: false, play: false }; s.parties.push(p); return p; }
+function body(s: St, g: Party, k: K, x: number, z: number, t0: number, o: Partial<Body>): Body { const rot = Math.atan2(g.hx, g.hz), b: Body = { id: ++s.ids, g: g.id, k, x, z, px: x, pz: z, rot, prot: rot, v: 0, ph: 0, pph: 0, t0, ox: 0, oz: 0, pal: -1, sx: 0, sz: 0, duck: -1, dive: -1, rise: -1, c: 0, d: 0, a: 0, leaving: false, size: 1, has: 0, look: 0, mx: x, mz: z, side: 0, ...o }; s.all.push(b); return b; }
 
 function family(w: World, s: St, r: Rng): boolean {
   const q = home(w, s, r, false); if (!q) return false; const { b, side } = q, a = (b.rot * Math.PI) / 2, fx = Math.sin(a), fz = Math.cos(a), ok = w.nav.nearest(0, b.x + fx * (b.d / 2 + 5), b.z + fz * (b.d / 2 + 5), 5); if (!ok) return false;
@@ -140,6 +143,20 @@ function drive(w: World, s: St, r: Rng): boolean {
   s.used.push(q.b.id); s.drives++; s.n.cars++; const g = party(s, true, x, z, q.side, 0, w.time + 1); ahead(d[2 + q.side], q.side, x, z, 3); const l = dist(out[0], out[1], x, z) || 1; g.hx = (out[0] - x) / l; g.hz = (out[1] - z) / l;
   body(s, g, K.CAR, x, z, w.time, { look: r.int(1 << 20), has: r.chance(0.45) ? 1 : 0 }); return true;
 }
+
+/** Two sides of eleven and an umpire, spread over the oval with the match under way. */
+function kickoff(w: World, s: St, r: Rng) {
+  const o = w.map.oval; if (!o) return; s.footy = true; const side = o.x < SIZE / 2 ? 0 : 1;
+  for (let k = 0; k < 4; k++) {
+    const team = 1 + (k % 2), g = party(s, false, o.x + (k < 2 ? -1 : 1) * o.rx * 0.3, o.z + (k % 2 ? 1 : -1) * o.rz * 0.25, side, r.range(-14, 14), 0); g.play = true;
+    for (let i = 0; i < (k < 2 ? 6 : 5) + (k === 3 ? 1 : 0); i++) {
+      const ump = k === 3 && i === 5, a = r.range(0, 6.28), q = Math.sqrt(r.next()) * 0.8, x = o.x + Math.cos(a) * q * o.rx, z = o.z + Math.sin(a) * q * o.rz, ok = w.nav.nearest(0, x, z, 6) ?? [o.x, o.z]; s.n.people++; if (!ump) s.n.players++;
+      body(s, g, K.ADULT, ok[0], ok[1], 0, { ox: r.range(-6, 6), oz: r.range(-7, 4), size: r.range(1, 1.08), has: (r.chance(0.2) ? HAS.LONG : 0) | (ump ? 0 : HAS.KIT) | (k === 0 && i === 0 ? HAS.BALL : 0), look: r.int(1 << 20), side: ump ? 3 : team });
+    }
+  }
+}
+/** The match is over: everybody off. */
+function siren(w: World, s: St, r: Rng) { s.footy = false; s.n.siren = Math.round(w.time); for (const g of s.parties) if (g.play) { g.play = false; g.hold = Math.max(g.hold, w.time + r.range(0.2, 1.6)); } }
 
 // ---------------------------------------------------------------- fright
 /** Something at x, z. k: how bad, 0..1. low: they duck as they go. */
@@ -169,7 +186,7 @@ function lead(w: World, s: St, g: Party, r: Rng) {
   const T = w.time, k = w.tick + g.id; if (k % 10 === 0) look(w, s, g, r); g.fear = Math.max(0, g.fear - DT / 8);
   if (k % 4 === 0) { const d = flow(w, g); let n = g.car ? 4 : 5; for (; n > 1; n -= 2) { ahead(d, g.side, g.x, g.z, n); if (clearLine(w, g.car, g.x, g.z, out[0], out[1])) break; } if (n <= 1) ahead(d, g.side, g.x, g.z, 1); g.ax = out[0]; g.az = out[1]; if (!g.car && n > 1) { const l = dist(g.ax, g.az, g.x, g.z) || 1, ox = (-(g.az - g.z) / l) * g.lane, oz = ((g.ax - g.x) / l) * g.lane; if (clearLine(w, false, g.x, g.z, g.ax + ox, g.az + oz)) { g.ax += ox; g.az += oz; } } }
   let dx = g.ax - g.x, dz = g.az - g.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-  if (g.car) return;
+  if (g.car || g.play) return;
   if (g.fear > 0.15) { const f = g.fear * 1.3, back = dx * g.fx + dz * g.fz; if (back < -0.6) { const q = -dz * g.fx + dx * g.fz >= 0 ? 1 : -1, ox = dx; dx += -dz * q * 0.9; dz += ox * q * 0.9; } dx += g.fx * f; dz += g.fz * f; l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
   g.hx += (dx - g.hx) * 0.25; g.hz += (dz - g.hz) * 0.25; l = Math.hypot(g.hx, g.hz) || 1; g.hx /= l; g.hz /= l;
   const calm = clamp((togo(w, false, g.side, g.x, g.z) * 1.06) / Math.max(5, HOME - 8 - T), CALM, RUN), want = T < g.hold ? 0 : lerp(calm, Math.max(calm, RUN), smooth(0.1, 0.5, g.fear)); g.v += clamp(want - g.v, -8 * DT, 3 * DT);
@@ -194,7 +211,10 @@ function walk(w: World, g: Party, b: Body, who: Body[], cars: Body[]) {
   };
   for (const c of cars) if (c.a > 0.2) dodge(c.x, c.z, c.rot, c.v, 1.3); for (const id of g.near) { const u = w.units.get(id); if (u && there(u)) dodge(u.x, u.z, u.rot, u.speed, u.def.radius); }
   if (sx || sz) { const l = Math.hypot(sx, sz) || 1; vx = (sx / l) * SPRINT; vz = (sz / l) * SPRINT; }
-  else if (!flat) {
+  else if (!flat && g.play) {   // up and down the field after the ball, each from their own place
+    const o = w.map.oval!, bx = o.x + Math.cos(T * 0.19 + 1) * o.rx * 0.6, bz = o.z + Math.sin(T * 0.31) * o.rz * 0.6, f = b.has & HAS.BALL ? 1 : 0.45, dx = lerp(b.mx, bx, f) - b.x, dz = lerp(b.mz, bz, f) - b.z, l = Math.hypot(dx, dz);
+    if (l > 1.5) { const m = Math.min(6, l * 0.7) / l; vx = dx * m; vz = dz * m; }
+  } else if (!flat) {
     const pal = b.pal < 0 ? undefined : who.find(q => q.id === b.pal), open = 1 + g.fear * 1.4; let tx: number, tz: number;
     if (pal) { const X = Math.sin(pal.rot), Z = Math.cos(pal.rot); tx = pal.x + Z * b.ox + X * b.oz; tz = pal.z - X * b.ox + Z * b.oz; } else { const f = smooth(0, 0.5, g.fear); tx = g.x + (g.hz * b.ox + g.hx * b.oz) * open + b.sx * f; tz = g.z + (-g.hx * b.ox + g.hz * b.oz) * open + b.sz * f; }
     const dx = tx - b.x, dz = tz - b.z, l = Math.hypot(dx, dz); if (l > 0.35 || g.v > 0.3) { vx = g.hx * g.v + dx * 1.3; vz = g.hz * g.v + dz * 1.3; const m = Math.hypot(vx, vz), top = T < b.duck ? 1.6 : Math.min(SPRINT, g.v + 1.8); if (m > top) { vx *= top / m; vz *= top / m; } }
@@ -209,11 +229,12 @@ function walk(w: World, g: Party, b: Body, who: Body[], cars: Body[]) {
 // ---------------------------------------------------------------- shapes. The material number carries which limb a face belongs to (times 16) and what it is made of.
 type M = (limb: number, what: number) => Geo;
 const shape = (f: (g: Geo, m: M) => void): THREE.InstancedBufferGeometry | THREE.BufferGeometry => { const g = new Geo(); f(g, (l, q) => g.mat(l * 16 + q)); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(g.nor, 3)); b.setAttribute('mat', new THREE.Float32BufferAttribute(g.mats, 1)); return b; };
-/** 1.72 m tall. Limbs: 0 trunk, 1 2 thighs, 3 4 shins, 5 6 upper arms, 7 8 forearms (left, right), 9 pack, 10 child on the hip, 11 suitcase, 12 hat, 13 long hair, 14 head. Stuff: 0 skin 1 top 2 trousers 3 hair 4 shoes 5 bag 6 hat 7 the small one's jumper. */
+/** 1.72 m tall. Limbs: 0 trunk, 1 2 thighs, 3 4 shins, 5 6 upper arms, 7 8 forearms (left, right), 9 pack, 10 child on the hip, 11 suitcase, 12 hat, 13 long hair, 14 head. Stuff: 0 skin 1 top 2 trousers 3 hair 4 shoes 5 bag 6 hat 7 the small one's jumper 8 footy shorts 9 hoops on a guernsey 10 the ball. */
 const person = () => shape((g, m) => {
   m(0, 2).box(0, 0.94, 0, 0.31, 0.2, 0.2); m(0, 1).box(0, 1.23, 0, 0.32, 0.44, 0.2, { taper: [1.2, 1.05] }); m(0, 0).box(0, 1.47, 0, 0.1, 0.08, 0.1);
   m(14, 0).sphere(0, 1.6, 0.01, 0.1, 0.13, 0.112, 6, 4); m(14, 3).sphere(0, 1.65, -0.022, 0.114, 0.105, 0.118, 6, 4); m(13, 3).box(0, 1.52, -0.1, 0.19, 0.27, 0.08, { taper: [1.1, 1.2] }); m(12, 6).cyl(0, 1.7, 0, 0.21, 0.2, 0.025, 'y', 8).cyl(0, 1.75, 0, 0.125, 0.105, 0.1, 'y', 8);
   for (const s of [1, -1]) { const r = s < 0 ? 1 : 0; m(1 + r, 2).box(s * 0.088, 0.7, 0, 0.12, 0.48, 0.14, { taper: [1.2, 1.15] }); m(3 + r, 2).box(s * 0.088, 0.28, 0, 0.1, 0.42, 0.11, { taper: [1.15, 1.2] }); m(3 + r, 4).box(s * 0.088, 0.045, 0.045, 0.1, 0.09, 0.26); m(5 + r, 1).box(s * 0.225, 1.29, 0, 0.09, 0.32, 0.1); m(7 + r, 0).box(s * 0.225, 1, 0, 0.07, 0.3, 0.075); }
+  m(0, 9).box(0, 1.31, 0, 0.385, 0.1, 0.225).box(0, 1.12, 0, 0.36, 0.08, 0.22); for (const s of [1, -1]) m(s < 0 ? 2 : 1, 8).box(s * 0.09, 0.83, 0, 0.165, 0.24, 0.19); m(7, 10).sphere(0.225, 0.86, 0.07, 0.09, 0.09, 0.14, 6, 4);
   m(9, 5).box(0, 1.24, -0.19, 0.29, 0.42, 0.18, { taper: [0.85, 0.75] }); m(11, 5).box(-0.235, 0.63, 0, 0.13, 0.36, 0.5);
   m(10, 7).box(0.1, 1.24, 0.19, 0.2, 0.32, 0.17); m(10, 2).box(0.19, 1.02, 0.17, 0.08, 0.24, 0.1).box(0.02, 1.02, 0.19, 0.08, 0.24, 0.1); m(10, 0).sphere(0.1, 1.5, 0.17, 0.085, 0.1, 0.09, 6, 4); m(10, 3).sphere(0.1, 1.54, 0.185, 0.094, 0.08, 0.094, 6, 4);
 });
@@ -240,7 +261,7 @@ float has(float f,float k){ return step(0.5,mod(floor(f/k+0.001),2.0)); }`;
 const VEND = `mat4 mm=modelMatrix*instanceMatrix; vec4 wp=mm*vec4(p,1.0); vWp=wp.xyz; vN=normalize(mat3(mm)*n); vF=iB.x; gl_Position=projectionMatrix*viewMatrix*wp; }`;
 /* iA: stride, how hard they run, how low, how flat. iB: shown, what they have, size of the head, a number of their own. iC: top, skin. iD: trousers, hair. A positive angle swings a hanging limb forward. */
 const PERSON_VS = `${VTOP}
-void main(){ vec3 p=position,n=normal; float L=floor(mat/16.0+0.001),R=floor(mat-L*16.0+0.5),g=iA.y,c=iA.z,d=iA.w,F=iB.y; float sg=mod(L,2.0)>0.5?1.0:-1.0,s=sin(iA.x)*sg,k=cos(iA.x)*sg; bool gone=(L==9.0&&has(F,1.0)<0.5)||(L==11.0&&has(F,2.0)<0.5)||(L==10.0&&has(F,4.0)<0.5)||(L==12.0&&has(F,8.0)<0.5)||(L==13.0&&has(F,16.0)<0.5);
+void main(){ vec3 p=position,n=normal; float L=floor(mat/16.0+0.001),R=floor(mat-L*16.0+0.5),g=iA.y,c=iA.z,d=iA.w,F=iB.y; float sg=mod(L,2.0)>0.5?1.0:-1.0,s=sin(iA.x)*sg,k=cos(iA.x)*sg,K=has(F,32.0); bool gone=(L==9.0&&has(F,1.0)<0.5)||(L==11.0&&has(F,2.0)<0.5)||(L==10.0&&has(F,4.0)<0.5)||(L==12.0&&has(F,8.0)<0.5)||(L==13.0&&has(F,16.0)<0.5)||((R==8.0||R==9.0)&&K<0.5)||(R==10.0&&has(F,64.0)<0.5);
  if(L>0.5&&L<4.5){ vec3 H=vec3(p.x,0.92,0.0),Q=vec3(p.x,0.48,0.0); if(L>2.5){ float a=-(g*(0.2+1.2*max(0.0,k))+c*2.2); p=Q+rx(p-Q,a); n=rx(n,a); } float a=g*0.8*s+c*1.55; p=H+rx(p-H,a); n=rx(n,a); }
  else { if((L>4.5&&L<8.5)||L==11.0){ if(L==11.0) sg=-1.0,s=-sin(iA.x); vec3 H=vec3(p.x,1.42,0.0),Q=vec3(p.x,1.14,0.0); float a=-g*0.85*s+c*1.9+d*2.6,e=0.2+g*1.1+c*0.9-d*0.2; if(sg>0.0&&has(F,4.0)>0.5){ a=0.5; e=1.5; } if(sg<0.0&&has(F,2.0)>0.5){ a=a*0.3; e=0.08; } if(L>6.5){ p=Q+rx(p-Q,e); n=rx(n,e); } p=H+rx(p-H,a); n=rx(n,a); }
   if(L>11.5) p=vec3(0.0,1.45,0.0)+(p-vec3(0.0,1.45,0.0))*iB.z;
@@ -248,7 +269,7 @@ void main(){ vec3 p=position,n=normal; float L=floor(mat/16.0+0.001),R=floor(mat
  if(gone) p=vec3(0.0,0.92,0.0);
  p.y+=g*0.055*abs(cos(iA.x))-c*0.52; p=rx(p,-1.5708*d); n=rx(n,-1.5708*d); p.y+=0.14*d; p.z-=0.85*d;
  vec3 hair=iD.w<0.5?mix(vec3(0.42,0.27,0.11),vec3(0.13,0.06,0.03),iD.w*2.0):mix(vec3(0.03,0.022,0.018),vec3(0.42,0.41,0.39),smoothstep(0.8,0.95,iD.w)); float q=iB.w;
- vC=R<0.5?mix(vec3(0.62,0.37,0.26),vec3(0.16,0.075,0.045),iC.w):R<1.5?iC.rgb:R<2.5?iD.rgb:R<3.5?hair:R<4.5?vec3(0.09,0.08,0.075):R<5.5?(q<0.33?vec3(0.03,0.06,0.16):q<0.66?vec3(0.33,0.05,0.04):vec3(0.2,0.12,0.055)):R<6.5?vec3(0.5,0.38,0.2):(q<0.5?vec3(0.62,0.42,0.08):vec3(0.1,0.36,0.42));
+ vec3 skin=mix(vec3(0.62,0.37,0.26),vec3(0.16,0.075,0.045),iC.w); vC=R<0.5||(K>0.5&&((R==1.0&&L>4.5&&L<6.5)||(R==2.0&&L>0.5&&L<2.5)))?skin:R==8.0||R==9.0?iD.rgb:R==10.0?vec3(0.42,0.05,0.02):K>0.5&&R==2.0&&L>2.5?iC.rgb:R<1.5?iC.rgb:R<2.5?iD.rgb:R<3.5?hair:R<4.5?vec3(0.09,0.08,0.075):R<5.5?(q<0.33?vec3(0.03,0.06,0.16):q<0.66?vec3(0.33,0.05,0.04):vec3(0.2,0.12,0.055)):R<6.5?vec3(0.5,0.38,0.2):(q<0.5?vec3(0.62,0.42,0.08):vec3(0.1,0.36,0.42));
  ${VEND}`;
 const DOG_VS = `${VTOP}
 void main(){ vec3 p=position,n=normal; float L=floor(mat/16.0+0.001),R=floor(mat-L*16.0+0.5),g=iA.y; if(L>0.5&&L<2.5){ vec3 H=vec3(p.x,0.42,p.z>0.0?0.24:-0.25); float a=g*0.85*sin(iA.x+(L>1.5?3.1416:0.0)); p=H+rx(p-H,a); n=rx(n,a); } else if(L>2.5){ vec3 H=vec3(0.0,0.5,-0.3); p=H+rx(p-H,-0.45+0.8*iA.z+0.12*sin(iA.x)); }
@@ -266,6 +287,8 @@ const FRAG = (rough: number) => `${VARY} ${HEAD} ${LIGHT} void main(){ if(vF<0.9
 let MATS: THREE.ShaderMaterial[] | undefined;
 const lin = (L: number[]) => L.map(h => new THREE.Color().setHex(h));
 const TOPS = lin([0xd8d2c4, 0xb8433a, 0x3f6d9e, 0xd9a53a, 0x5d8a5a, 0xe3e6e8, 0x7a4f7d, 0xd9774a, 0x3a4552, 0x8fb3c4, 0xc98a9a, 0x9a8f6a]), LEGS = lin([0x35455f, 0x23262e, 0x8a7a5c, 0x4d6076, 0x5a4a3c, 0x6d6f70]), COATS = lin([0x7a4a24, 0x24211f, 0xb98a50, 0x8d8f92, 0xd8cfc0]), PAINT = lin([0xe4e1d6, 0x9b2f28, 0x35557a, 0xc6a86a, 0x4e6a52, 0xa9adb0, 0x7a5636, 0x86a3a8]);
+/** guernsey and the colour of its hoops and shorts: bottle green and white, maroon and gold, and the umpire */
+const KIT = [lin([0x14503a, 0xe8e6dc]), lin([0x5e1626, 0xe0a92c]), lin([0xd9e05a, 0x1c1f24])];
 const pick = <T,>(L: T[], n: number, k: number) => L[Math.floor(n / k) % L.length];
 /** Many moving copies of one shape, four vectors of our own for each. */
 class Crowd {
@@ -283,15 +306,16 @@ export const fx: Record<string, Emitter[]> = { x_civilians_dust: [{ sprite: 'dus
 export const radio = { x_civilians_out: { who: 'hq', pri: 1, own: false, calm: ['Civilians on the road. Watch your fire.', 'Families are leaving the towns. Watch your fire.'], hard: ['Civilians on the road. Watch your fire.'] } };
 
 export const ext: Ext<St> = {
-  id: 'civilians', name: 'Civilians', blurb: 'Early in a skirmish families flee the towns, on foot and in loaded cars.',
+  id: 'civilians', name: 'Civilians', blurb: 'In the first half families run from the towns, and a footy match breaks up in a hurry.',
   state: setup,
   sim: {
     tick(w, s, r) {
-      if (!s.on) return; const T = w.time;
-      if (T >= s.nextWalk && T < LAST && s.walks < s.maxWalks) { let n = 0; for (const b of s.all) if (b.k === K.ADULT || b.k === K.KID) n++; const ok = n <= PEOPLE - 4 && family(w, s, r), busy = s.hot.length > 0 && T - s.hot[s.hot.length - 1] < 30; s.nextWalk = T + (ok ? (s.walks < 4 ? r.range(6, 10) : busy ? r.range(5, 11) : r.range(9, 16)) : 3) * (SIZE > 1000 ? 1 : 1.8); }
+      if (!s.on) return; const T = w.time; if (w.tick <= 1 && !s.n.people) kickoff(w, s, r);
+      if (T >= s.nextWalk && T < LAST && s.walks < s.maxWalks) { let n = 0; for (const b of s.all) if (b.k === K.ADULT || b.k === K.KID) n++; const ok = n <= PEOPLE - 4 && family(w, s, r), busy = s.hot.length > 0 && T - s.hot[s.hot.length - 1] < 30; s.nextWalk = T + (ok ? (s.walks < RUSH ? r.range(1.6, 3.4) : busy ? r.range(3, 7) : r.range(5, 9)) : 2) * (SIZE > 1000 ? 1 : 1.8); }
       if (T >= s.nextCar && T < LAST && s.drives < s.maxCars) { let n = 0; for (const b of s.all) if (b.k === K.CAR) n++; s.nextCar = T + (n < CARS && drive(w, s, r) ? r.range(9, 21) * (SIZE > 1000 ? 1 : 2.5) : 3); }
       if (!s.all.length) { if (T > LAST || (s.walks >= s.maxWalks && s.drives >= s.maxCars)) { s.on = false; s.parties.length = 0; } return; }
       const cars: Body[] = [], by = new Map<number, Body[]>(); let people = 0; for (const b of s.all) { const L = by.get(b.g); if (L) L.push(b); else by.set(b.g, [b]); b.px = b.x; b.pz = b.z; b.prot = b.rot; b.pph = b.ph; if (b.k === K.CAR) cars.push(b); else if (b.k !== K.DOG) people++; } s.n.peak = Math.max(s.n.peak, people); s.n.peakCars = Math.max(s.n.peakCars, cars.length);
+      if (s.footy && s.parties.some(g => g.play && g.fear > 0.3)) siren(w, s, r);
       let ended = false; for (const g of s.parties) {
         const who = by.get(g.id); if (!who) { g.left = true; continue; } lead(w, s, g, r); for (const b of who) {
           if (T < b.t0) continue; if (g.car) wheel(w, s, g, b); else walk(w, g, b, who, cars);
@@ -303,8 +327,9 @@ export const ext: Ext<St> = {
     },
     second(w, s) {
       if (!s.on || !s.all.length) return;
+      if (s.footy) { const o = w.map.oval!; if (w.time > SIREN || w.list.some(u => there(u) && dist(u.x, u.z, o.x, o.z) < 170)) siren(w, s, new Rng(w.tick + 11)); }
       // walkers a long way from any town whom neither side has seen for a while have got clear: that leaves room for others where people are looking
-      for (const g of s.parties) { const seen = w.visibleCell(0, g.x, g.z) || w.visibleCell(1, g.x, g.z); if (g.car || seen || SIZE < 1000 || rest(g.side, g.x) > SIZE * 0.19 || w.points.some(p => p.circles.some(c => dist(c.x, c.z, g.x, g.z) < 230))) g.lost = 1e9; else if (g.lost > w.time) g.lost = w.time; }
+      for (const g of s.parties) { const seen = w.visibleCell(0, g.x, g.z) || w.visibleCell(1, g.x, g.z); if (g.car || g.play || seen || SIZE < 1000 || rest(g.side, g.x) > SIZE * 0.19 || w.points.some(p => p.circles.some(c => dist(c.x, c.z, g.x, g.z) < 230))) g.lost = 1e9; else if (g.lost > w.time) g.lost = w.time; }
       for (const t of [0, 1] as const) { let n = 0; for (const b of s.all) if (b.a > 0.5 && w.visibleCell(t, b.x, b.z)) n++; if (n > s.n.seen[t]) s.n.seen[t] = n; if (n >= 2 && !s.told[t] && w.time < 200) { s.told[t] = true; const c = w.cmds.find(q => q.team === t && q.human) ?? w.cmds.find(q => q.team === t); if (c) w.radio('x_civilians_out', c.id, t, undefined, 10); } }
     },
     on(w, e, s, r) {
@@ -332,7 +357,7 @@ export const ext: Ext<St> = {
           const paint = pick(PAINT, L, 7); A.setXYZW(i, ph, Math.sin(ph * 1.7) * Math.min(1, b.v / 8), b.has & 1, (L % 100) / 100); B.setXYZW(i, shown, 0, 1, 0); P.setXYZW(i, paint.r, paint.g, paint.b, 0);
           const was = at.get(b.id); if (!was) at.set(b.id, [x, z]); else if (b.v > 4 && dist(x, z, was[0], was[1]) > 4.5) { was[0] = x; was[1] = z; const g = w.map.surf[cellAt(x, z)]; if (w.rain < 0.05 && g !== S.ASPHALT && g !== S.CONCRETE && g !== S.WATER && v.far(x, y, z) < 420) v.fx('x_civilians_dust', x - X * 2.3, y + 0.4, z - Z * 2.3, 1, [-X * 0.8, 0.6, -Z * 0.8]); }
         } else if (b.k === K.DOG) { const q = pick(COATS, L, 7), e = pick(COATS, L, 97); A.setXYZW(i, ph, clamp(b.v / 3.5, 0, 1), b.c, b.d); B.setXYZW(i, shown, 0, 1, 0); P.setXYZW(i, q.r, q.g, q.b, 0); Q.setXYZW(i, e.r, e.g, e.b, 0); }
-        else { const q = pick(TOPS, L, 7), e = pick(LEGS, L, 97), n = (L >> 11) % 100; A.setXYZW(i, ph, clamp(b.v / 4.2, 0, 1.1) * (1 - b.d) * (1 - 0.6 * b.c), b.c * (1 - b.d), b.d); B.setXYZW(i, shown, b.has, b.k === K.KID ? 1.32 : 1.06, (L % 89) / 89); P.setXYZW(i, q.r, q.g, q.b, n < 70 ? n / 300 : 0.3 + (n - 70) / 45); Q.setXYZW(i, e.r, e.g, e.b, b.k === K.KID ? ((L >> 5) % 75) / 100 : ((L >> 5) % 100) / 100); }
+        else { const kit = b.side ? KIT[b.side - 1] : null, q = kit ? kit[0] : pick(TOPS, L, 7), e = kit ? kit[1] : pick(LEGS, L, 97), n = (L >> 11) % 100; A.setXYZW(i, ph, clamp(b.v / 4.2, 0, 1.1) * (1 - b.d) * (1 - 0.6 * b.c), b.c * (1 - b.d), b.d); B.setXYZW(i, shown, b.has, b.k === K.KID ? 1.32 : 1.06, (L % 89) / 89); P.setXYZW(i, q.r, q.g, q.b, n < 70 ? n / 300 : 0.3 + (n - 70) / 45); Q.setXYZW(i, e.r, e.g, e.b, b.k === K.KID ? ((L >> 5) % 75) / 100 : ((L >> 5) % 100) / 100); }
         M4.compose(PO.set(x, y + 0.02, z), QT.setFromEuler(EU.set(pitch, rot, roll, 'YXZ')), SC.set(size, size, size)); c.mesh.setMatrixAt(i, M4);
       }
       for (const c of C) c.done();
@@ -342,5 +367,5 @@ export const ext: Ext<St> = {
     // a family's dog, now and then, when they are frightened close to the camera
     frame(a, w, s, dt) { if (!s.all.length) return; for (const b of s.all) if (b.k === K.DOG && b.a > 0.5 && b.v > 3.5 && Math.random() < dt * 0.25 && a.far(b.x, b.z) < 130 && (a.team < 0 || w.visibleCell(a.team as 0 | 1, b.x, b.z))) a.play('bark', 0.3, { x: b.x, y: w.ground(b.x, b.z) + 0.6, z: b.z, ref: 18, rate: 1.1 + Math.random() * 0.25, gap: 2 }); },
   },
-  probe: (_, s) => ({ families: s.walks, people: s.n.people, dogs: s.n.dogs, cars: s.n.cars, mostPeople: s.n.peak, mostCars: s.n.peakCars, frights: s.n.frights, dives: s.n.dives, turnedBack: s.n.turned, reachedEdge: s.n.away, slippedAway: s.n.slipped, faded: s.n.faded, fadedInView: s.n.fadedInView, lastGone: Math.round(s.n.last), still: s.all.length, mostSeenByUs: s.n.seen[0], mostSeenByThem: s.n.seen[1] }),
+  probe: (_, s) => ({ families: s.walks, people: s.n.people, players: s.n.players, siren: s.n.siren, dogs: s.n.dogs, cars: s.n.cars, mostPeople: s.n.peak, mostCars: s.n.peakCars, frights: s.n.frights, dives: s.n.dives, turnedBack: s.n.turned, reachedEdge: s.n.away, slippedAway: s.n.slipped, faded: s.n.faded, fadedInView: s.n.fadedInView, lastGone: Math.round(s.n.last), still: s.all.length, mostSeenByUs: s.n.seen[0], mostSeenByThem: s.n.seen[1] }),
 };

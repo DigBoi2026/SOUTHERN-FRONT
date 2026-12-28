@@ -3,13 +3,13 @@
 import type { Building, World } from '../sim/world';
 import type { Ext } from '../sim/ext';
 import type { BuildingKind } from '../sim/maps';
-import { S } from '../sim/maps';
+import { S, brief } from '../sim/maps';
 import { CELL, dist } from '../sim/core';
 
 interface St { /** houses that came down before the end, and the seconds of the first and last (-1 for none) */ fell: number; first: number; last: number; /** when the first substation came down */ sub: number; /** when the power went off (-1 while it is on), and how long earlier cuts lasted */ off: number; dark: number; /** trees that fire took */ burnt: number }
 
 /** The places people would ask after by name, most missed first. */
-const NAMED: [BuildingKind, string, string][] = [['school', 'school', 'schools'], ['church', 'church', 'churches'], ['hall', 'town hall', 'halls'], ['pavilion', 'cricket pavilion', 'pavilions'], ['station', 'railway station', 'railway stations'], ['pub', 'hotel', 'hotels'], ['brewery', 'brewery', 'breweries'], ['chippy', 'fish and chip shop', 'fish and chip shops'], ['servo', 'service station', 'service stations'], ['silo', 'grain silos', 'sets of grain silos'], ['tank', 'water tank', 'water tanks']];
+const NAMED: [BuildingKind, string, string][] = [['school', 'school', 'schools'], ['church', 'church', 'churches'], ['hall', 'town hall', 'halls'], ['pavilion', 'cricket pavilion', 'pavilions'], ['station', 'railway station', 'railway stations'], ['pub', 'hotel', 'hotels'], ['brewery', 'brewery', 'breweries'], ['chippy', 'fish and chip shop', 'fish and chip shops'], ['stadium', 'grandstand', 'grandstands'], ['gym', 'gym', 'gyms'], ['servo', 'service station', 'service stations'], ['silo', 'grain silos', 'sets of grain silos'], ['tank', 'water tank', 'water tanks']];
 const WORK: [BuildingKind, string, string][] = [['shop', 'shop', 'shops'], ['shed', 'industrial shed', 'industrial sheds'], ['barn', 'farm shed', 'farm sheds'], ['office', 'office block', 'office blocks']];
 const SCRUB = 4, WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
@@ -43,7 +43,7 @@ function places(w: World, dead: boolean, kinds: typeof NAMED): { t: string[]; ma
 /** Where houses were hit hardest, when one part of the map plainly was. */
 function worst(w: World, houses: Building[]): string {
   let best = '', rate = Math.max(0.5, gone(houses) / Math.max(1, houses.length) + 0.1);
-  for (const p of w.points) { const near = houses.filter(b => p.circles.some(c => dist(b.x, b.z, c.x, c.z) < 90)), d = gone(near); if (near.length < 5 || d / near.length < rate) continue; rate = d / near.length; best = ` Around ${/^The |Street$|Hill$/.test(p.name) ? p.name.replace(/^The /, 'the ') : `the ${p.name}`} it is ${d === near.length ? `all ${d}` : `${d} of ${near.length}`}.`; }
+  for (const p of w.points) { const near = houses.filter(b => p.circles.some(c => dist(b.x, b.z, c.x, c.z) < 90)), d = gone(near); if (near.length < 5 || d / near.length < rate) continue; rate = d / near.length; best = ` Around ${/^The |Street$|Hill$/.test(p.name) ? p.name.replace(/^The /, 'the ') : `the ${brief(p.name)}`} it is ${d === near.length ? `all ${d}` : `${d} of ${near.length}`}.`; }
   return best;
 }
 function homes(w: World, s: St): string {

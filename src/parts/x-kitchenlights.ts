@@ -16,9 +16,11 @@ import { buildings as school } from './b-school';
 import { buildings as sheds } from './b-sheds';
 import { buildings as brewery } from './b-brewery';
 import { buildings as chippy } from './b-chippy';
+import { buildings as stadium } from './b-stadium';
+import { buildings as gym } from './b-gym';
 
 type Make = (s: { w: number; d: number; h: number }, r: () => number) => BuildingModel;
-const MAKE: Record<string, Make> = { ...houses, ...shops, ...city, ...civic, ...school, ...sheds, ...brewery, ...chippy };
+const MAKE: Record<string, Make> = { ...houses, ...shops, ...city, ...civic, ...school, ...sheds, ...brewery, ...chippy, ...stadium, ...gym };
 interface St { /** when the grid went, -1 while it is up */ off: number; /** where it failed: the substation, or the blast */ x: number; z: number; /** when each building lost its own supply, -1 if it has not */ out: number[]; hits: number }
 
 const STREET = 45, WAVE = 0.75, DIE = 1.7;
@@ -73,7 +75,7 @@ function read(g: Geo, trade: boolean) {
 function build(v: ViewApi, w: World) {
   const pos: number[] = [], lp: number[] = [], ln: number[] = [], uv: number[] = [], col: number[] = [], aB: number[] = [], aP: number[] = [], cache = new Map<string, ReturnType<typeof read>>();
   for (const b of w.buildings) {
-    const fn = MAKE[b.kind]; if (!fn || b.kind === 'substation') continue; const vr = b.seed % 5, key = `${b.kind}|${b.w}|${b.d}|${b.h}|${vr}`, trade = b.kind === 'shop' || b.kind === 'pub' || b.kind === 'servo' || b.kind === 'brewery' || b.kind === 'chippy', home = b.kind === 'house' || b.kind === 'house2' || b.kind === 'flats' || b.kind === 'pub';
+    const fn = MAKE[b.kind]; if (!fn || b.kind === 'substation') continue; const vr = b.seed % 5, key = `${b.kind}|${b.w}|${b.d}|${b.h}|${vr}`, trade = b.kind === 'shop' || b.kind === 'pub' || b.kind === 'servo' || b.kind === 'brewery' || b.kind === 'chippy' || b.kind === 'stadium' || b.kind === 'gym', home = b.kind === 'house' || b.kind === 'house2' || b.kind === 'flats' || b.kind === 'pub';
     let m = cache.get(key); if (!m) { const r = new Rng(vr * 7919 + b.kind.length * 31 + 5); m = read(fn({ w: b.w, d: b.d, h: b.h }, () => r.next()).geo, trade); cache.set(key, m); }
     const [ew, ed] = b.rot % 2 ? [b.d, b.w] : [b.w, b.d]; let y = 1e9; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.min(y, v.ground(b.x + (sx * ew) / 2, b.z + (sz * ed) / 2)); y = Math.max(y, v.ground(b.x, b.z) - 0.8) + 0.02; // the same seat the game gives it
     const a = (b.rot * Math.PI) / 2, C = Math.cos(a), S = Math.sin(a), g = m.g, seed = (b.seed % 1000) / 1000, r = new Rng(b.seed * 31 + b.id);
@@ -90,7 +92,7 @@ function build(v: ViewApi, w: World) {
       if (r.chance(0.72)) pick(1); if (r.chance(b.kind === 'pub' ? 0.9 : 0.34)) pick(2); if (b.kind === 'flats') { pick(1); if (r.chance(0.6)) pick(2); }
     }
     for (const t of m.glass) if (!mine.has(t)) for (let i = t; i < t + 3; i++) vert(i, 0, 0, 0);
-    if (trade && (r.chance(0.8) || b.kind === 'chippy' /* open late */)) { for (const t of m.signs) for (let i = t; i < t + 3; i++) vert(i, 3, 0, 0); if (m.signs.length && (b.kind === 'shop' || b.kind === 'chippy')) { const i = m.signs[0] * 3; pool(0, b.d / 2 + 0.3, 0, 1, b.w * 0.42, 5.5, 4, [0.55 + g.col[i] * 0.45, 0.46 + g.col[i + 1] * 0.45, 0.32 + g.col[i + 2] * 0.45]); } }
+    if (trade && (r.chance(0.8) || b.kind === 'chippy' || b.kind === 'gym' /* open late */)) { for (const t of m.signs) for (let i = t; i < t + 3; i++) vert(i, 3, 0, 0); if (m.signs.length && (b.kind === 'shop' || b.kind === 'chippy' || b.kind === 'gym')) { const i = m.signs[0] * 3; pool(0, b.d / 2 + 0.3, 0, 1, b.w * 0.42, 5.5, 4, [0.55 + g.col[i] * 0.45, 0.46 + g.col[i + 1] * 0.45, 0.32 + g.col[i + 2] * 0.45]); } }
   }
   return { pos, lp, ln, uv, col, aB, aP };
 }

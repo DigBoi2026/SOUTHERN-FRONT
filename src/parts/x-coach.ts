@@ -5,7 +5,7 @@ import { watch } from './x-tags';
 import type { Unit, World } from '../sim/world';
 import type { HudApi } from '../ui/exttypes';
 import { CELL, N, dist } from '../sim/core';
-import { KINDS } from '../sim/maps';
+import { KINDS, brief } from '../sim/maps';
 import { isFinal, ABILITIES, ABILITY_KEY, SUPPORT, supportAs, supportCost, UNITS, type SupportId } from '../sim/units';
 
 /** A unit's name as this side says it. */
@@ -33,7 +33,7 @@ function fKey(k: Look): string {
 }
 function nextPoint(k: Look): string {
   const u = k.ready.find(q => q.def.cls !== 'air'); if (!u) return ''; let best = '', bd = Infinity;
-  for (const p of k.w.points) { if (p.owner === u.team) continue; for (const c of p.circles) { const d = dist(c.x, c.z, u.x, u.z); if (d < bd) { bd = d; best = p.name; } } }
+  for (const p of k.w.points) { if (p.owner === u.team) continue; for (const c of p.circles) { const d = dist(c.x, c.z, u.x, u.z); if (d < bd) { bd = d; best = brief(p.name); } } }
   if (!best) return ''; const how = k.w.rules.capture;
   return how === 'both' ? `Hold every circle at ${best} at the same time to take it. Then you can move on.` : `Move units into the circles at ${best} to take it. ${how === 'either' ? 'Squads in buildings at the edge count too.' : 'More units take it faster.'}`;
 }
@@ -54,7 +54,7 @@ function bringIn(k: Look): string {
 }
 function go(k: Look): string {
   const u = k.ready.find(q => q.def.cls !== 'air'); if (!u) return ''; let best = '', bd = Infinity;
-  for (const p of k.w.points) for (const c of p.circles) { const d = dist(c.x, c.z, u.x, u.z); if (d < bd) { bd = d; best = p.name; } }
+  for (const p of k.w.points) for (const c of p.circles) { const d = dist(c.x, c.z, u.x, u.z); if (d < bd) { bd = d; best = brief(p.name); } }
   return k.sel.length ? `*Right-click* the ground near ${best}. Everyone selected goes together.` : `Select your units, then *right-click* the ground near ${best}.`;
 }
 /** a fire upwind of one of the player's ground units, close enough to reach it */

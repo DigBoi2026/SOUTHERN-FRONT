@@ -10,7 +10,7 @@ import { JOB, tag } from './x-tags';
 /** Furthest a building may stand from the edge of a capture circle, metres. */ const NEAR = 70;
 /** Share of full strength given back each second. Supply crates give 0.022, engineers about 0.02 to a light vehicle. */ const RATE = 0.008;
 /** Seconds without firing or being hit before a squad counts as out of the fight. Walking about the yard is fine: computer commanders shuffle their squads constantly. */ const REST = 5;
-const KIND = ['school', 'hall', 'pavilion'];
+const KIND = ['school', 'hall', 'pavilion', 'stadium'];
 
 interface Post { team: number; b: number }
 interface St { posts: Post[]; until: Map<number, number>; told: number[]; opened: number; lost: number; secs: number; full: number; men: [number, number]; strength: number }
@@ -65,7 +65,7 @@ export const models: Record<string, (r: () => number) => Model> = { x_aidpost_bo
 
 /** Where the porch goes along and out from the front wall, clear of each building's own steps and verandah. Follows the building artists' own random draws, so it meets their entrance. */
 function entrance(b: Building): [number, number] {
-  if (b.kind === 'hall') return [0, b.d / 2 + 0.95]; const r = new Rng((b.seed % 5) * 7919 + b.kind.length * 31 + 5);
+  if (b.kind === 'stadium') return [6, b.d / 2 - 0.6]; if (b.kind === 'hall') return [0, b.d / 2 + 0.95]; const r = new Rng((b.seed % 5) * 7919 + b.kind.length * 31 + 5);
   if (b.kind === 'pavilion') return [r.next() < 0.5 ? -1.87 : 1.87, b.d / 2 + 0.95];
   for (let i = 0; i < 4; i++) r.next(); const e = 1 + Math.floor(r.next() * 3); return [-b.w / 2 + 0.3 + (e * (b.w - 6.2)) / 4 + 2.8, b.d / 2 + 1.2];
 }
@@ -95,7 +95,7 @@ export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Ar
 const say = (w: World, id: string, team: number, p: number) => { const c = w.cmds.find(q => q.team === team); if (c) w.radio(id, c.id, c.team, { point: w.points[p].name }, 90, w.points[p].circles[0].x, w.points[p].circles[0].z); };
 
 export const ext: Ext<St> = {
-  id: 'aidpost', name: 'Aid posts', blurb: 'Hurt squads slowly recover at a school, hall or pavilion near a point you hold.',
+  id: 'aidpost', name: 'Aid posts', blurb: 'Hurt squads slowly recover at a school, hall or grandstand near a point you hold.',
   state: () => ({ posts: [], until: new Map(), told: [], opened: 0, lost: 0, secs: 0, full: 0, men: [0, 0], strength: 0 }),
   sim: {
     second(w, s) {

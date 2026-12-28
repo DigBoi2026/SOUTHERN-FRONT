@@ -61,7 +61,7 @@ function lay(v: ViewApi, s: Shown, b: Baked) {
 }
 function follow(m: Mem, s: Shown) { if (!s.g) return; s.g.updateMatrixWorld(true); s.hull.copy(s.g.matrixWorld); if (s.tg) s.turret.copy(s.tg.matrixWorld); settle(s, m.baked.get(s.k.key)!); }
 /** Down on its rims. */
-function settle(s: Shown, b: Baked) { if (s.k.air || !b.drop) return; const e = s.hull.elements, x = e[4] * b.drop, y = e[5] * b.drop, z = e[6] * b.drop; for (const q of [e, s.turret.elements]) { q[12] -= x; q[13] -= y; q[14] -= z; } }
+function settle(s: Shown, b: Baked) { if (s.k.air || !b.drop || s.hull.elements[5] < 0.4) return; const e = s.hull.elements, x = e[4] * b.drop, y = e[5] * b.drop, z = e[6] * b.drop; for (const q of [e, s.turret.elements]) { q[12] -= x; q[13] -= y; q[14] -= z; } }
 /** Write (or with s null, blank) one place in the far buffer. */
 function sheet(m: Mem, i: number, s: Shown | null) {
   const g = m.far.geometry, w = FAR * 3, at = i * w, P = g.attributes.position as THREE.BufferAttribute; if (!s) { (P.array as Float32Array).fill(0, at * 3, (at + w) * 3); P.addUpdateRange(at * 3, w * 3); P.needsUpdate = true; return; }
@@ -82,7 +82,7 @@ function frame(v: ViewApi, w: World, s: St) {
   if (m.rev !== s.rev || m.live.size || m.shown.length < Math.min(s.list.length, m.room)) {
     let work = 2; const ids = new Set(s.list.map(k => k.id)); for (const q of [...m.shown]) if (!ids.has(q.k.id)) drop(m, q); m.rev = s.rev; const start = Math.max(0, s.list.length - m.room);
     for (let i = s.list.length - 1; i >= start && work > 0; i--) {
-      const k = s.list[i]; if (m.have.has(k.id) || (w.time - k.t < SETTLE && w.time >= k.t)) continue; const L = m.live.get(k.id); if (L && v.visual(k.id)?.group === L.g) continue; /* still the renderer's */ if (!(L?.g.visible === true || v.seeGround(k.x, k.z) || (w.time - k.t > 0 && m.old > k.t && (v.team < 0 || w.explored[v.team as 0 | 1][clamp(k.z >> 2, 0, w.map.n - 1) * w.map.n + clamp(k.x >> 2, 0, w.map.n - 1)])))) continue; // not found yet
+      const k = s.list[i]; if (m.have.has(k.id) || (w.time - k.t < SETTLE && w.time >= k.t)) continue; const L = m.live.get(k.id); if (L && (v.visual(k.id)?.group === L.g || L.g.userData.busy)) continue; /* still the renderer's */ if (!(L?.g.visible === true || v.seeGround(k.x, k.z) || (w.time - k.t > 0 && m.old > k.t && (v.team < 0 || w.explored[v.team as 0 | 1][clamp(k.z >> 2, 0, w.map.n - 1) * w.map.n + clamp(k.x >> 2, 0, w.map.n - 1)])))) continue; // not found yet
       const b = m.baked.get(k.key); if (!b) { let J = m.jobs.get(k.key); if (!J) m.jobs.set(k.key, (J = bake(v, k))); const end = performance.now() + 0.8; for (;;) { const q = J.next(); if (q.done) { m.baked.set(k.key, q.value); m.jobs.delete(k.key); break; } if (performance.now() > end) break; } break; }
       if (m.shown.length >= m.room) { let worst: Shown | null = null, bs = -1; m.shown.forEach((q, j) => { const f = dist(q.k.x, q.k.z, c.x, c.z) / 600 + (1 - j / m.shown.length); if (f > bs) { bs = f; worst = q; } }); drop(m, worst!); }
       const q: Shown = { k, at: w.time, slot: null, hull: new THREE.Matrix4(), turret: new THREE.Matrix4(), g: L?.g ?? null, tg: L?.t ?? null, d: 0 }; if (q.g) { follow(m, q); q.g.removeFromParent(); m.live.delete(k.id); } else lay(v, q, b);

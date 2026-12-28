@@ -1,5 +1,5 @@
 /** Particle effects are lists of emitters. One effect = all its emitters fired at one point. */
-export type Sprite = 'puff' /* soft lit smoke */ | 'fire' | 'spark' /* thin streak along velocity */ | 'dust' /* low wispy */ | 'debris' /* hard dark chip */ | 'ring' /* flat ground ring */ | 'flash' /* star glow */ | 'ember';
+export type Sprite = 'puff' /* soft lit smoke */ | 'fire' /* a rolling ball of burning fuel */ | 'flame' /* licking tongues standing on what burns */ | 'spark' /* thin streak along velocity */ | 'dust' /* low wispy */ | 'debris' /* hard dark chip */ | 'ring' /* flat ground ring */ | 'flash' /* star glow */ | 'ember';
 export interface Emitter {
   sprite: Sprite;
   n: number;                              // particles (at effect scale 1)

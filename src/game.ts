@@ -13,7 +13,7 @@ import { Hud } from './ui/hud';
 import { PART } from './parts';
 import { extent } from './sim/nav';
 import { RAMP } from './sim/pace'; import { GAP, layout, routeLayout } from './sim/formation'; import { aimable, aimer, aimValue, type Aim } from './sim/aimed'; import { routeOf, stance, type Trace } from './ui/route'; import { already, partName } from './parts/x-aimed'; import { FLIMSY } from './sim/nav';
-import { KINDS } from './sim/maps';
+import { KINDS, brief } from './sim/maps';
 import { DECISIONS as D } from './decisions';
 import { G } from './render/shaders';
 import type { Debrief, Settings, Setup } from './ui/types';
@@ -219,7 +219,7 @@ export class Game {
   private tipOf(u: Unit): string { const w = this.w!, L = w.xr.map(x => { try { return x.e.hud?.tip?.(w, u, x.s) ?? ''; } catch { return ''; } }).filter(Boolean); return L.length ? [w.unitName(u), ...L].join('\n') : ''; }
   /** Keeps the player's own captures, kills and deliveries for the debrief timeline. */
   private note(e: Ev) {
-    const w = this.w!, add = (text: string, big: number) => this.beats.push({ t: w.time, text, big, mine: true }); if (e.t === 'points' && e.c === this.me) { const p = w.points.find(q => e.why === q.name + ' taken'); if (p) add(`You take the ${p.name}`, 4); else if (e.why === 'Transport') add('You carry a squad forward and set it down', 1); }
+    const w = this.w!, add = (text: string, big: number) => this.beats.push({ t: w.time, text, big, mine: true }); if (e.t === 'points' && e.c === this.me) { const p = w.points.find(q => e.why === q.name + ' taken'); if (p) add(`You take the ${brief(p.name)}`, 4); else if (e.why === 'Transport') add('You carry a squad forward and set it down', 1); }
     if (e.t === 'died' && !this.hitBy.has(e.u)) { const u = w.units.get(e.u), b = w.units.get(e.by); if (u && b && b.owner === this.me && u.team !== this.team && !u.def.fort && u.def.cost >= 450) { this.hitBy.add(e.u); const n = w.unitName(u); add(`Your ${w.unitName(b)} ${u.def.cls === 'air' ? 'shoots down' : 'knocks out'} ${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`, 2 + u.def.cost / 1000); } }
   }
   private handle(evs: Ev[]) {

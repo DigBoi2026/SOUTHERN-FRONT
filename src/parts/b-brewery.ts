@@ -1,4 +1,4 @@
-// Tarrin Brewing Co.: a red-brick brew house under a sawtooth roof, copper behind the glass, a malt tower, a stack, and a farm of steel tanks.
+// Get That Up Ya Brewing Co.: a red-brick brew house under a sawtooth roof, copper behind the glass, a malt tower, a stack, and a farm of steel tanks.
 import { Geo, MAT, type BuildingModel, type Rand } from '../render/kit';
 import { text } from './d-bigeast';
 
@@ -36,7 +36,7 @@ function brewery(s: Size, r: Rand): BuildingModel {
   function clampX(x: number) { return Math.min(X1 - 0.45, Math.max(X0 + 0.45, x)); }
   for (let i = 0; i < 5; i++) { const x = X0 + (i + 0.5) * bay; g.mat(MAT.PMETAL, DARK); const bar = (a: number, b: number, c: number, d: number) => g.quad([a, b, ZF - 0.16], [c, b, ZF - 0.16], [c, d, ZF - 0.16], [a, d, ZF - 0.16]); for (const o of [-0.8, 0.8]) bar(x + o - 0.05, 1.15, x + o + 0.05, 5.7); for (const y of [2.7, 4.3]) bar(x - bay / 2 + 0.4, y, x + bay / 2 - 0.4, y + 0.09); g.mat(MAT.LIGHT, 0xffdca0).box(x, 5.55, 5, 1.8, 0.08, 0.24); windows.push([x, 1.5, ZF, 0]); }
   g.mat(MAT.RENDER, band); span(g, X0 - 0.08, 5.55, ZF, X1, 5.75, ZF + 0.14); span(g, X0 - 0.08, EV - 0.05, ZF - 0.05, X1, EV + 0.14, ZF + 0.14); span(g, X0 - 0.08, EV - 0.05, ZB - 0.1, X1, EV + 0.14, ZB + 0.1);
-  text(g, 'TARRIN BREWING CO', (X0 + X1) / 2, 7.22, ZF + 0.29, 0.245, 0xf6efdc, MAT.SIGN); g.mat(MAT.SIGN, 0x1f3f36); span(g, X0 + 1.1, 5.86, ZF + 0.02, X1 - 1.1, 7.36, ZF + 0.27);
+  text(g, 'GET THAT UP YA', (X0 + X1) / 2, 7.3, ZF + 0.29, 0.275, 0xf6efdc, MAT.SIGN); g.mat(MAT.SIGN, 0x1f3f36); span(g, X0 + 1.1, 5.86, ZF + 0.02, X1 - 1.1, 7.36, ZF + 0.27);
   // the copper: three kettles, domed, with swan necks through to the wall
   for (const [x, k] of [[-18, 1], [-11.6, 1.12], [-5.2, 1]] as const) {
     g.mat(MAT.BRICK, 0xd8d2c2).cyl(x, 0.95, 4.6, 2.1 * k, 2.1 * k, 0.75, 'y', 12, false); g.mat(MAT.METAL, COPPER).cyl(x, 2.1, 4.6, 1.95 * k, 1.95 * k, 1.7, 'y', 14, false).sphere(x, 2.95, 4.6, 1.98 * k, 1.35 * k, 1.98 * k, 12, 6).cyl(x, 4.7, 4.6, 0.5 * k, 0.28, 1.5, 'y', 8, false);
@@ -59,8 +59,8 @@ function brewery(s: Size, r: Rand): BuildingModel {
   for (const z of [ZF + 0.32, ZB + 0.18]) g.mat(MAT.BRICK, brick).push(0, 0, z, 0, PI / 2).profile([[X1, TOP], [T1, TOP], [cx, RZ - 0.2]], 0, 0.36).pop();
   for (const x of [cx - 2.4, cx + 2.4]) { fire(x, 5.7, ZF + 0.5, 0, 1.5, 1.8); fire(x, 5.7, ZB, PI, 1.5, 1.8); fire(x, 9, ZB, PI, 1.5, 1.8); }
   for (const z of [-7, -1.5, 4]) { fire(T1, 12.4, z, PI / 2, 1.4, 1.7); fire(X1, 12.4, z, -PI / 2, 1.4, 1.7); }
-  text(g, 'TARRIN', cx, 11.2, ZF + 0.53, 0.33, 0xf6efdc, MAT.SIGN); text(g, '1888', cx, 9.3, ZF + 0.53, 0.24, 0xe0b64c, MAT.SIGN);
-  g.push(cx, 0, ZB, 0, PI); text(g, 'TARRIN', 0, 14.8, 0.03, 0.33, 0xe9dfc6); g.pop();
+  text(g, 'BREWING', cx, 11.3, ZF + 0.53, 0.29, 0xf6efdc, MAT.SIGN); text(g, 'CO', cx, 9.55, ZF + 0.53, 0.29, 0xe0b64c, MAT.SIGN);
+  g.push(cx, 0, ZB, 0, PI); text(g, 'GET THAT', 0, 15.1, 0.03, 0.25, 0xe9dfc6); text(g, 'UP YA', 0, 13.6, 0.03, 0.32, 0xe9dfc6); g.pop();
   // hoist cabin over the dock
   g.mat(MAT.WEATHERBOARD, 0x355a4c); span(g, cx - 1.6, 12.6, ZF + 0.4, cx + 1.6, 15.4, ZF + 2.3); g.mat(MAT.CORRUGATED, tin); sheet(g, [cx - 2, 15.3, ZF + 0.4], [cx - 2, 15.3, ZF + 2.6], [cx, 16.7, ZF + 2.6], [cx, 16.7, ZF + 0.4]); sheet(g, [cx + 2, 15.3, ZF + 2.6], [cx + 2, 15.3, ZF + 0.4], [cx, 16.7, ZF + 0.4], [cx, 16.7, ZF + 2.6]);
   g.mat(MAT.WINDOW, 0x46565c).box(cx, 14.1, ZF + 2.31, 1.5, 1.3, 0.05); windows.push([cx, 13.6, ZF + 2.3, 0]); g.mat(MAT.METAL, DARK); rod(g, [cx, 12.6, ZF + 1.7], [cx, 9.6, ZF + 1.7], 0.03, 4); g.box(cx, 9.4, ZF + 1.7, 0.3, 0.4, 0.2);

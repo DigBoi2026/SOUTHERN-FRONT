@@ -4,7 +4,7 @@
 // Signs are scenery: they never block, hide or slow anything, they only collect bullet holes and lean.
 import { Geo, MAT, type Model } from '../render/kit';
 import { SIZE, cellAt, clamp, dist } from '../sim/core';
-import { S, segDist } from '../sim/maps';
+import { S, brief, segDist } from '../sim/maps';
 import type { Ext } from '../sim/ext';
 import type { World } from '../sim/world';
 
@@ -63,7 +63,7 @@ function compose(w: World, g: Net, ways: Way[], a: number, b: number, reach: num
   for (const i of on) {
     let t = 0;
     if (parted) { const J: P2 = [g.x[j], g.z[j]], o = along(g, ways[i], j, 18), ax = J[0] - g.x[prev], az = J[1] - g.z[prev], ox = o[0] - J[0], oz = o[1] - J[1]; t = Math.round(Math.atan2(ox * -az + oz * ax, ox * ax + oz * az) / (Math.PI / 4)); if (Math.abs(t) > 3) return null; }
-    rows.push({ name: w.points[i].name, m: Math.max(50, Math.round(ways[i].d[a] / 50) * 50), a: t, p: i });
+    rows.push({ name: brief(w.points[i].name), m: Math.max(50, Math.round(ways[i].d[a] / 50) * 50), a: t, p: i });
   }
   if (!base && new Set(rows.map(r => r.a)).size < 2) return null;
   rows.sort((p, q) => rank(p.a) - rank(q.a) || p.m - q.m);

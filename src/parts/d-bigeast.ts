@@ -3,7 +3,7 @@ import { Geo, MAT, type Model } from '../render/kit';
 export const budget = 3000;
 const one = (geo: Geo): Model => ({ parts: [{ name: 'hull', geo }] });
 const GALV = 0x9aa0a0, STEEL = 0x5b5f60, CONC = 0xa8a499, WHITE = 0xecebe4, BLACK = 0x1b1c1d, GREEN = 0x1f5a3c, BRICK = 0x9a4f38;
-const FONT: Record<string, string> = { A: '75755', B: '65656', C: '74447', D: '65556', E: '74647', F: '74644', G: '74557', H: '55755', I: '72227', K: '55655', L: '44447', M: '57755', N: '75555', O: '75557', P: '75744', R: '75655', S: '74717', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', '.': '00002' };
+const FONT: Record<string, string> = { A: '75755', B: '75657', C: '74447', D: '65556', E: '74647', F: '74644', G: '74557', H: '55755', I: '72227', K: '55655', L: '44447', M: '57755', N: '75555', O: '75557', P: '75744', R: '75655', S: '74717', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', '.': '00002' };
 /** Block letters centred on x with the top at y, facing +Z. px is one dot in metres. */
 export function text(g: Geo, s: string, x: number, y: number, z: number, px: number, color: number, mat: number = MAT.FLAT) {
   g.mat(mat, color); let cx = x - (s.length * 4 - 1) * px / 2;
@@ -73,6 +73,12 @@ function coaches(): Model {
   const g = new Geo(); g.mat(MAT.FLAT, CONC).box(0, 0, 0, 9, 0.5, 3.2).mat(MAT.PMETAL, 0x24304a).box(0, 1.5, -1.35, 8.6, 2.5, 0.12).box(0, 2.8, -0.1, 9, 0.14, 3, { rx: 0.09 }); for (const x of [-4.3, 0, 4.3]) g.box(x, 1.5, -0.1, 0.12, 2.5, 2.5); g.mat(MAT.PMETAL, 0xc8352b).box(0, 2.72, 1.42, 9, 0.34, 0.08); text(g, 'TIGERSNAKES', 0, 2.86, 1.47, 0.055, WHITE);
   g.mat(MAT.TIMBER, 0x8a7a62).box(0, 0.72, -0.8, 8.2, 0.08, 0.5); g.mat(MAT.GLASS, 0x9fb6bb); for (const x of [-2.15, 2.15]) g.box(x, 0.75, 1.3, 4, 1, 0.05); g.mat(MAT.FLAT, 0xe07a2c).cyl(3.4, 0.55, 0.4, 0.26, 0.26, 0.6, 'y', 10); g.mat(MAT.FLAT, 0x9c3b22).sphere(-1.2, 0.42, 0.6, 0.15, 0.1, 0.1, 8, 5); return one(g);
 }
+/** Pie and drinks stall for match days: hatch up, urn on, faces +Z. */
+function kiosk(): Model {
+  const g = new Geo(); g.mat(MAT.FLAT, CONC).box(0, 0, 0, 5.4, 0.4, 3.4).mat(MAT.WEATHERBOARD, WHITE).box(0, 1.4, -1.4, 5, 2.5, 0.12); for (const x of [-2.45, 2.45]) g.box(x, 1.4, 0, 0.12, 2.5, 2.9); g.box(0, 0.7, 1.4, 5, 1.1, 0.12); for (const x of [-2.1, 2.1]) g.box(x, 1.9, 1.4, 0.8, 1.5, 0.12);
+  g.mat(MAT.PMETAL, 0x24304a).box(0, 2.78, 0, 5.8, 0.14, 3.8, { rx: 0.05 }).mat(MAT.PMETAL, 0xc8352b).box(0, 2.5, 2.1, 3.4, 0.07, 1.5, { rx: -0.15 }).mat(MAT.PMETAL, 0x24304a).box(0, 3.2, 1.6, 3.6, 0.8, 0.1); text(g, 'PIES', 0, 3.5, 1.67, 0.125, WHITE);
+  g.mat(MAT.TIMBER, 0x9a8462).box(0, 1.28, 1.6, 3.4, 0.08, 0.5).mat(MAT.METAL, GALV).cyl(-0.9, 1.6, 1.5, 0.18, 0.18, 0.5, 'y', 8).mat(MAT.LIGHT, 0xffdca0).box(0, 2.6, 0.2, 2, 0.06, 0.2); return one(g);
+}
 /** Yard wall, 2.4 m to a panel, brick with a pier and a stone cap. */
 function yardwall(): Model {
   const g = new Geo(); g.mat(MAT.BRICK, 0x984532).box(0, 0.6, 0, 2.42, 2, 0.26).box(-1.02, 0.72, 0, 0.42, 2.24, 0.42).mat(MAT.RENDER, 0xd2c6a8).box(0, 1.65, 0, 2.42, 0.12, 0.36).box(-1.02, 1.89, 0, 0.52, 0.12, 0.52); return one(g);
@@ -87,4 +93,4 @@ function fishpole(): Model {
   g.mat(MAT.PMETAL, 0x14708f).box(0, 8.6, 0, 7.4, 3.4, 0.5).mat(MAT.PMETAL, 0xf3b32e).box(0, 10.4, 0, 7.8, 0.22, 0.7).box(0, 6.8, 0, 7.8, 0.22, 0.7).mat(MAT.LIGHT, 0xffe7b0).box(0, 6.1, 0, 5, 0.9, 0.4); for (const a of [0, Math.PI]) { g.push(0, 0, 0, 0, a); text(g, 'FISH N', 0, 10, 0.27, 0.26, 0xfff1cf, MAT.SIGN); text(g, 'CHIPS', 0, 8.45, 0.27, 0.26, 0xffd45e, MAT.SIGN); text(g, 'OPEN LATE', 0, 6.36, 0.22, 0.11, 0xd8432f); g.pop(); }
   g.mat(MAT.PMETAL, 0xeaa032).sphere(0.2, 11.9, 0, 2.5, 0.95, 0.6, 14, 8); for (const s of [-1, 1]) { const p: [number, number, number][] = [[-2, 11.95, 0], [-3.4, 13, 0], [-3, 11.9, 0], [-3.4, 10.8, 0]]; g.mat(MAT.PMETAL, 0xd9822a); if (s > 0) g.tri(p[0], p[1], p[2]).tri(p[0], p[2], p[3]); else g.tri(p[2], p[1], p[0]).tri(p[3], p[2], p[0]); g.mat(MAT.FLAT, WHITE).sphere(1.75, 12.15, s * 0.42, 0.24, 0.24, 0.12, 8, 5).mat(MAT.FLAT, BLACK).sphere(1.8, 12.15, s * 0.51, 0.12, 0.12, 0.07, 6, 4); } return one(g);
 }
-export const models: Record<string, (r: () => number) => Model> = { bigeast_gantry: gantry, bigeast_chimney: chimney, bigeast_mast: mast, bigeast_scoreboard: scoreboard, bigeast_memorial: memorial, bigeast_bricks: bricks, bigeast_tunnel: tunnel, bigeast_footyposts: footyposts, bigeast_floodlight: floodlight, bigeast_coaches: coaches, bigeast_kegs: kegs, bigeast_fishpole: fishpole, fence_brick: yardwall };
+export const models: Record<string, (r: () => number) => Model> = { bigeast_gantry: gantry, bigeast_chimney: chimney, bigeast_mast: mast, bigeast_scoreboard: scoreboard, bigeast_memorial: memorial, bigeast_bricks: bricks, bigeast_tunnel: tunnel, bigeast_footyposts: footyposts, bigeast_floodlight: floodlight, bigeast_coaches: coaches, bigeast_kiosk: kiosk, bigeast_kegs: kegs, bigeast_fishpole: fishpole, fence_brick: yardwall };

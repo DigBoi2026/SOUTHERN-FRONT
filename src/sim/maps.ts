@@ -2,7 +2,7 @@ import { CELL, N, SIZE, setGrid, Rng, clamp, fbm, idx, smooth, cellOf, dist } fr
 
 export const S = { GRASS: 0, DIRT: 1, ASPHALT: 2, CONCRETE: 3, WATER: 4, CROP: 5, SAND: 6, BALLAST: 7, LAWN: 8 } as const;
 
-export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank' | 'brewery' | 'chippy';
+export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank' | 'brewery' | 'chippy' | 'stadium' | 'gym';
 interface KindInfo { name: string; w: number; d: number; h: number; hp: number; cap: number; fuel: number; }
 export const KINDS: Record<BuildingKind, KindInfo> = {
   house:      { name: 'Brick veneer house', w: 15, d: 11, h: 5.5, hp: 620, cap: 1, fuel: 1 },
@@ -22,9 +22,14 @@ export const KINDS: Record<BuildingKind, KindInfo> = {
   barn:       { name: 'Shearing shed', w: 22, d: 13, h: 7, hp: 760, cap: 2, fuel: 1.4 },
   substation: { name: 'Power substation', w: 18, d: 14, h: 5, hp: 900, cap: 0, fuel: 1 },
   tank:       { name: 'Water tank', w: 8, d: 8, h: 11, hp: 500, cap: 0, fuel: 0 },
-  brewery:    { name: 'Tarrin Brewery', w: 44, d: 22, h: 12, hp: 3000, cap: 4, fuel: 0.6 },
+  brewery:    { name: 'Get That Up Ya Brewing Co', w: 44, d: 22, h: 12, hp: 3000, cap: 4, fuel: 0.6 },
   chippy:     { name: 'The Golden Batter', w: 30, d: 18, h: 6, hp: 1100, cap: 2, fuel: 1.6 },
+  stadium:    { name: 'Tigersnakes grandstand', w: 44, d: 20, h: 10, hp: 2400, cap: 4, fuel: 0.6 },
+  gym:        { name: 'Ironbark Fitness', w: 32, d: 18, h: 8, hp: 1900, cap: 3, fuel: 0.5 },
 };
+/** A point's name cut down for running text and tight places, where the full one will not fit or will not read. */
+const BRIEF: Record<string, string> = { 'Get That Up Ya Brewing Co': 'Brewery' };
+export const brief = (name: string) => BRIEF[name] ?? name;
 export interface BuildingSpec { x: number; z: number; w: number; d: number; h: number; rot: number; kind: BuildingKind; seed: number; }
 export interface TreeSpec { x: number; z: number; s: number; r: number; k: number; }   // k: 0-2 gums, 3 cypress, 4 scrub
 export interface Road { pts: [number, number][]; w: number; kind: 'asphalt' | 'dirt' | 'rail'; }

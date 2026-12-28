@@ -1,6 +1,7 @@
 // Finding the way: the route a selected unit will really take and when it gets there, how long a move to the cursor would take, arrows at the screen edge for things that matter, and place names on the ground.
 // Drawing only. `routeOf` and `clock` are also used by the full map (src/ui/bigmap.ts).
 import { SIZE, cellAt, clamp, dist, smooth } from '../sim/core';
+import { brief } from '../sim/maps';
 import type { Ext } from '../sim/ext';
 import type { OrderKind, Unit, World } from '../sim/world';
 import type { HudApi } from '../ui/exttypes';
@@ -55,8 +56,8 @@ function edges(h: HudApi, w: World): Edge[] {
   const hit: { x: number; z: number; n: number }[] = []; for (const u of w.list) { if (u.owner !== h.me || u.state === 'dead' || u.state === 'embarked' || u.def.fort || w.time - u.hitT > 4 || w.time < u.hitT || !off(u.x, u.z)) continue; const g = hit.find(q => dist(q.x, q.z, u.x, u.z) < 90); if (g) g.n++; else hit.push({ x: u.x, z: u.z, n: 1 }); }
   for (const q of hit.sort((a, b) => b.n - a.n).slice(0, 2)) L.push({ x: q.x, z: q.z, text: 'Under fire', col: '#ff9a70', pri: 0 });
   const mid = (p: World['points'][0]) => { let x = 0, z = 0; for (const c of p.circles) { x += c.x / p.circles.length; z += c.z / p.circles.length; } return { x, z }; }, P = w.points.map(p => ({ p, ...mid(p) }));
-  const hot = P.filter(q => (q.p.contested || q.p.prog > 0) && off(q.x, q.z)).sort((a, b) => far(a.x, a.z) - far(b.x, b.z)); for (const q of hot.slice(0, 3)) L.push({ x: q.x, z: q.z, text: q.p.name, col: '#ffd987', pri: 1 });
-  if (!hot.length) { let W = P; if (w.mission) { const ids = w.mission.goals.filter((_, i) => { const g = w.goals[i]; return g?.shown && !g.done && !g.failed; }); const some = ids.map(g => g.point).filter((n): n is 0 | 1 | 2 => n !== undefined); W = some.length ? P.filter(q => some.includes(q.p.id as 0)) : ids.some(g => g.kind === 'captureAll') ? P.filter(q => q.p.owner !== T) : []; } else W = P.filter(q => q.p.owner !== T); W = [...W].sort((a, b) => far(a.x, a.z) - far(b.x, b.z)); const q = W[0]; if (q && off(q.x, q.z)) L.push({ x: q.x, z: q.z, text: q.p.name, col: q.p.owner < 0 ? '#e9e2d0' : q.p.owner === T ? h.us : h.them, pri: 2 }); }
+  const hot = P.filter(q => (q.p.contested || q.p.prog > 0) && off(q.x, q.z)).sort((a, b) => far(a.x, a.z) - far(b.x, b.z)); for (const q of hot.slice(0, 3)) L.push({ x: q.x, z: q.z, text: brief(q.p.name), col: '#ffd987', pri: 1 });
+  if (!hot.length) { let W = P; if (w.mission) { const ids = w.mission.goals.filter((_, i) => { const g = w.goals[i]; return g?.shown && !g.done && !g.failed; }); const some = ids.map(g => g.point).filter((n): n is 0 | 1 | 2 => n !== undefined); W = some.length ? P.filter(q => some.includes(q.p.id as 0)) : ids.some(g => g.kind === 'captureAll') ? P.filter(q => q.p.owner !== T) : []; } else W = P.filter(q => q.p.owner !== T); W = [...W].sort((a, b) => far(a.x, a.z) - far(b.x, b.z)); const q = W[0]; if (q && off(q.x, q.z)) L.push({ x: q.x, z: q.z, text: brief(q.p.name), col: q.p.owner < 0 ? '#e9e2d0' : q.p.owner === T ? h.us : h.them, pri: 2 }); }
   const b = w.map.bases[T]; if (!h.sel.size && h.camDist < 110 && far(b.x, b.z) > (w.big ? 500 : 220) && off(b.x, b.z)) L.push({ x: b.x, z: b.z, text: 'Base', col: h.us, pri: 3 });
   return L.sort((a, b) => a.pri - b.pri).slice(0, 5);
 }

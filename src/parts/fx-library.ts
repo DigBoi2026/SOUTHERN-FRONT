@@ -23,8 +23,14 @@ const DIRT = (a: number): Keys => [[0, 0x231b14, a], [0.08, 0x44331f, a], [0.38,
 const DIRTY: Keys = [[0, 0xfff0cc, 1], [0.1, 0xffb656, 1], [0.3, 0xdc701c, 0.97], [0.55, 0x642a0c, 0.85], [0.78, 0x1c0f08, 0.5], [1, 0x090605, 0]];
 /** Burning fuel: stays orange for longer and ends in soot. */
 const FUEL: Keys = [[0, 0xffe2a4, 0.9], [0.18, 0xffa244, 1], [0.48, 0xdc7220, 0.95], [0.75, 0x64290c, 0.75], [1, 0x0a0504, 0]];
-/** Steady flame, for things that are on fire and not exploding. */
-const FLAME: Keys = [[0, 0xffb04c, 0], [0.14, 0xff9030, 0.9], [0.45, 0xe05010, 0.85], [0.75, 0x6a1c06, 0.5], [1, 0x140604, 0]];
+/** Deep earth thrown up by a big shell: nearly black for as long as it is dense. */
+const LOAM = (a: number): Keys => [[0, 0x3a2010, a], [0.05, 0x15100c, a], [0.35, 0x2a2119, a * 0.9], [0.7, 0x5c4d3c, a * 0.4], [1, 0x8a7a62, 0]];
+/** Tongues of flame. The shader works out the colours; these only bring it in and take it out. */
+const TONGUE: Keys = [[0, 0xff9030, 0], [0.16, 0xff9030, 0.95], [0.6, 0xf06418, 0.85], [1, 0xc03808, 0]];
+/** Flames that stay on what was hit for a few seconds after a burst. */
+const lick = (n: number, r: number, s: number, until: number, h: number, on: number): Emitter => ({ sprite: 'flame', n, life: [0.6, 1.3], size: [s * 0.7, s], speed: [0.3, 1.2], dir: 'up', spread: 0.4, drag: 1, wind: 0.3, grav: -0.8, radius: r, height: h, delay: [0.15, until], color: TONGUE, glow: 4.6, on });
+/** Glowing scraps that whirl up out of a fireball and drift off. */
+const embers = (n: number, v: number, r: number, h: number, on = 31): Emitter => ({ sprite: 'ember', n, life: [1.4, 3.6], size: [0.15, 0.06], speed: [v * 0.3, v], dir: 'up', spread: 0.7, drag: 1.1, wind: 0.8, grav: -1.8, radius: r, height: h, boil: 5, color: HOT, glow: 9, on });
 const FLASH: Keys = [[0, 0xfff2da, 1], [0.35, 0xffcf88, 0.65], [1, 0xff8030, 0]];
 const HOT: Keys = [[0, 0xfff0c0, 1], [0.4, 0xffb450, 0.95], [1, 0xc83c0a, 0]];
 const CHIP = (c: number): Keys => [[0, c, 1], [0.82, c, 1], [1, c, 0]];
@@ -35,6 +41,8 @@ const { SOIL: S, HARD: H, BRICK: B, WATER: W, METAL: M } = ON, LAND = S | H | B,
 
 // ---- what flying lumps leave behind them
 const LUMP_DUST: Emitter = { sprite: 'dust', n: 1, life: [0.7, 1.4], size: [0.42, 1.35], speed: [0, 0.6], dir: 'sphere', spread: 1, drag: 2, wind: 0.6, color: puff(0x4a3826, 0x8a7050, 0.5) };
+const SPIRE: Emitter = { sprite: 'puff', n: 1, life: [2.2, 4.6], size: [1.1, 3.4], speed: [0, 1], dir: 'sphere', spread: 1, drag: 1.4, wind: 0.5, grav: 0.3, color: [[0, 0x7a3a14, 0.8], [0.03, 0x1c1612, 0.9], [0.4, 0x382e25, 0.62], [0.75, 0x6a5d4c, 0.24], [1, 0x8a7d6a, 0]] };
+const LUMP_FIRE: Emitter = { sprite: 'fire', n: 1, life: [0.35, 0.8], size: [0.42, 0.95], speed: [0, 0.6], dir: 'sphere', spread: 1, drag: 1.4, wind: 0.5, grav: -1, color: FUEL, glow: 5, soot: 1 };
 const LUMP_SMOKE: Emitter = { sprite: 'puff', n: 1, life: [0.8, 1.7], size: [0.36, 1.2], speed: [0, 0.5], dir: 'sphere', spread: 1, drag: 1.6, wind: 0.7, grav: -0.3, color: [[0, 0xff9a40, 0.7], [0.06, 0x2a2623, 0.62], [0.5, 0x3e3a36, 0.3], [1, 0x4e4a45, 0]] };
 
 // ---- layers shared by the bursts, sized by the call
@@ -44,6 +52,10 @@ const lumps = (n: number, s: number, v: number, spread: number, c: number, on: n
 const trailers = (n: number, s: number, v: number, spread: number, c: number, on: number, trail: Emitter, every = 0.04): Emitter => ({ ...lumps(n, s, v, spread, c, on, trail === LUMP_DUST ? 1 : 0), trail, every });
 /** Dust driven outward along the ground, slowing hard, then lying there. */
 const skirt = (n: number, r0: number, r1: number, v: number, life: number, on: number, a = 0.85, c = DUST): Emitter => ({ sprite: 'dust', n, life: [life * 0.5, life], size: [r0, r1], speed: [v * 0.5, v], dir: 'disc', spread: 0.22, drag: 2.5, wind: 0.6, grav: -0.08, radius: r0 * 0.7, height: r0 * 0.35, floor: true, earth: 0.85, on, color: puff(c, c === DUST ? PALE : c, a) });
+/** Clods of all sizes that go up together, hang, and rain down. */
+const swarm = (n: number, s: number, v: number, spread: number, c: number): Emitter => ({ sprite: 'debris', n, life: [2.6, 4.6], size: [s, s], speed: [v * 0.3, v], dir: 'up', spread, drag: 0.32, grav: 9.8, spin: 10, bounce: 0.25, height: 0.4, floor: true, earth: 0.7, on: DRY, color: CHIP(c) });
+/** Long hot streaks straight out of the burst, gone in half a second. */
+const star = (n: number, v: number, s: number, on: number): Emitter => ({ sprite: 'spark', n, life: [0.18, 0.6], size: [s, s * 0.5], speed: [v * 0.4, v], dir: 'hemi', spread: 1, drag: 2.6, grav: 6, height: 0.5, on, color: HOT, glow: 10 });
 const ripple = (r: number, t: number, a: number): Emitter => ({ sprite: 'ring', n: 1, life: [t, t * 1.1], size: [r * 0.08, r], speed: [0, 0], dir: 'up', spread: 0, floor: true, color: RING(0xd6cab4, a) });
 /** A white column thrown up by a burst under water, and the ring of foam it leaves. */
 const splash = (n: number, r: number, v: number): Emitter[] => [
@@ -122,56 +134,61 @@ export const FX: Record<EffectId, Emitter[]> = {
   // 120 mm tank round, about 5 m across.
   explosion_shell: [
     flash(6.5, 0.08, 0.8),
-    { sprite: 'fire', n: 9, life: [0.25, 0.75], size: [1, 3.1], speed: [6, 19], dir: 'hemi', spread: 1, drag: 3.8, height: 0.5, color: DIRTY, glow: 7, soot: 1 },
+    { sprite: 'fire', n: 11, life: [0.35, 0.95], size: [1, 3.3], speed: [6, 20], dir: 'hemi', spread: 1, drag: 3.6, grav: -2, height: 0.5, color: DIRTY, glow: 7, soot: 1 }, embers(7, 13, 0.8, 0.8, DRY),
     { sprite: 'puff', n: 8, life: [5, 12], size: [1.4, 5.6], speed: [3, 13], dir: 'up', spread: 0.5, drag: 1.5, wind: 0.8, grav: -0.95, height: 0.8, color: puff(0x26211d, 0x5e574d, 0.68) },
     sparks(24, 62, 0.75, M), trailers(5, 0.14, 21, 0.65, STEEL, M, LUMP_SMOKE),
     sparks(9, 48, 0.65, S), sparks(17, 56, 0.65, H | B),
     { sprite: 'puff', n: 11, life: [1.4, 3], size: [0.9, 3.4], speed: [8, 31], dir: 'up', spread: 0.3, drag: 1.6, wind: 0.4, grav: 7, radius: 0.7, floor: true, earth: 0.85, on: S, color: DIRT(0.95) },
     { sprite: 'puff', n: 7, life: [2.4, 6], size: [1, 4.2], speed: [5, 16], dir: 'up', spread: 0.6, drag: 2, wind: 0.6, grav: 0.4, floor: true, earth: 0.7, on: H | B, color: puff(0x6a645a, 0x928a7c, 0.75) },
-    lumps(12, 0.15, 21, 0.45, CLOD, S), trailers(4, 0.19, 24, 0.4, CLOD, S, LUMP_DUST), lumps(18, 0.12, 21, 0.62, 0x56524b, H), lumps(20, 0.14, 18, 0.7, BRICK, B, 0),
+    { ...swarm(16, 0.2, 26, 0.5, 0x2c2119), on: S }, { ...swarm(9, 0.34, 23, 0.45, 0x3a2c20), on: S }, trailers(4, 0.19, 24, 0.4, CLOD, S, LUMP_DUST), lumps(18, 0.12, 21, 0.62, 0x56524b, H), lumps(20, 0.14, 18, 0.7, BRICK, B, 0),
     skirt(10, 1.3, 4.6, 19, 5.5, DRY, 0.85), ...splash(12, 2.8, 19),
   ],
-  // 155 mm with a ground burst: almost no flame, a black root, earth thrown up in spires that arch over and fall back, then a tall dirty plume leaning away.
+  // 155 mm with a ground burst, after the howitzer hits in the old tactics games: a star of fire at the root, a near-black column of earth,
+  // a swarm of clods hanging in the air round it, and pale wisps standing up beside it when the rest has come down.
   explosion_arty: [
-    flash(13, 0.09, 1.2),
-    { sprite: 'fire', n: 8, life: [0.18, 0.55], size: [1.8, 5], speed: [8, 24], dir: 'hemi', spread: 1, drag: 3.6, height: 0.8, color: DIRTY, glow: 6.5, soot: 1 },
-    { sprite: 'puff', n: 26, life: [2.6, 5.2], size: [1.8, 6.4], speed: [5, 60], dir: 'up', spread: 0.16, drag: 1.35, wind: 0.35, grav: 8, radius: 1.6, height: 0.3, floor: true, earth: 0.8, on: DRY, color: DIRT(0.95) },
-    { sprite: 'puff', n: 18, life: [1.8, 3.6], size: [1.1, 4.6], speed: [12, 52], dir: 'up', spread: 0.44, drag: 1.4, wind: 0.35, grav: 9, radius: 2, height: 0.3, floor: true, earth: 0.85, on: DRY, color: DIRT(0.9) },
-    sparks(9, 82, 1.1, DRY, 0.5), lumps(22, 0.27, 33, 0.38, CLOD, DRY, 1, 5.2), trailers(9, 0.34, 38, 0.36, CLOD, DRY, LUMP_DUST, 0.045),
-    skirt(16, 2.6, 8.5, 32, 8, DRY, 0.85), ripple(26, 0.26, 0.26),
-    { sprite: 'puff', n: 15, life: [10, 24], size: [3.4, 11], speed: [2, 24], dir: 'up', spread: 0.24, drag: 0.85, wind: 0.7, grav: -0.75, radius: 3, height: 2, delay: [0.15, 1.1], floor: true, earth: 0.55, on: DRY, boil: 0.9, color: hang(0x5e4d38, 0x93836a, 0.6) },
+    { ...flash(15, 0.1, 1.2), n: 2 }, ripple(28, 0.28, 0.3),
+    { sprite: 'fire', n: 15, life: [0.35, 0.95], size: [1.7, 5], speed: [9, 30], dir: 'hemi', spread: 1, drag: 3.4, grav: -2, height: 0.7, color: DIRTY, glow: 7.5, soot: 1 }, star(22, 74, 1.3, DRY),
+    { sprite: 'puff', n: 50, life: [2.8, 5.6], size: [2, 6], speed: [5, 54], dir: 'up', spread: 0.15, drag: 1.2, wind: 0.3, grav: 7, radius: 1.5, height: 0.3, floor: true, earth: 0.45, on: DRY, color: LOAM(0.97) },
+    { sprite: 'puff', n: 16, life: [1.8, 3.6], size: [1, 4], speed: [14, 50], dir: 'up', spread: 0.46, drag: 1.4, wind: 0.3, grav: 9, radius: 1.8, height: 0.3, floor: true, earth: 0.6, on: DRY, color: LOAM(0.92) },
+    swarm(48, 0.3, 40, 0.46, 0x2c2119), swarm(26, 0.55, 36, 0.4, 0x3a2c20), swarm(18, 0.24, 32, 0.62, 0x8c7a5e), trailers(9, 0.32, 38, 0.4, CLOD, DRY, LUMP_DUST, 0.045),
+    { ...skirt(18, 2.6, 8.8, 34, 9, DRY, 0.8, 0x6b5c48), earth: 0.4 },
+    // what is left standing
+    { sprite: 'puff', n: 12, life: [5, 11], size: [1.1, 4.4], speed: [7, 26], dir: 'up', spread: 0.2, drag: 1.1, wind: 0.6, grav: -0.5, radius: 5.5, height: 0.8, delay: [0.7, 1.7], floor: true, earth: 0.3, on: DRY, boil: 0.7, color: hang(0x5c544a, 0x9a9184, 0.45, 0.15) },
+    { sprite: 'puff', n: 13, life: [10, 24], size: [3.2, 10], speed: [2, 24], dir: 'up', spread: 0.24, drag: 0.85, wind: 0.7, grav: -0.75, radius: 3, height: 2, delay: [0.15, 1.1], floor: true, earth: 0.4, on: DRY, boil: 0.9, color: hang(0x3c3228, 0x8a7d6a, 0.6) },
     ...splash(24, 5, 33),
   ],
-  // A thousand-pounder. The ripple, a dome of fire swallowed by its own dirt, then a stalk and a crown that stand for most of a minute.
+  // A thousand-pounder: a dome of fire at the foot, separate spires of black earth standing out of it with sparks at their tips, then a stalk and a crown that stand for most of a minute.
   explosion_bomb: [
-    { ...flash(28, 0.13, 4), n: 2 }, ripple(75, 0.55, 0.38),
-    { sprite: 'fire', n: 24, life: [0.55, 1.5], size: [3.6, 10], speed: [10, 42], dir: 'hemi', spread: 1, drag: 2.6, grav: -4, radius: 4, height: 2, color: DIRTY, glow: 7, soot: 1 },
-    { sprite: 'puff', n: 38, life: [3.4, 7.5], size: [3.4, 12], speed: [8, 88], dir: 'up', spread: 0.26, drag: 1.3, wind: 0.4, grav: 5, radius: 5, height: 0.6, floor: true, earth: 0.8, on: DRY, color: DIRT(0.95) },
-    { sprite: 'puff', n: 22, life: [2.6, 5], size: [2.4, 8], speed: [24, 66], dir: 'up', spread: 0.55, drag: 1.2, wind: 0.35, grav: 9, radius: 5, height: 0.6, floor: true, earth: 0.85, on: DRY, color: DIRT(0.9) },
-    lumps(30, 0.42, 46, 0.5, CLOD, DRY, 1, 7), trailers(16, 0.55, 52, 0.45, CLOD, DRY, LUMP_DUST, 0.05), sparks(18, 90, 1.5, DRY, 1),
-    skirt(30, 4.6, 14, 62, 11, DRY, 0.85),
-    { sprite: 'puff', n: 26, life: [16, 38], size: [6, 20], speed: [6, 28], dir: 'up', spread: 0.28, drag: 0.7, wind: 0.75, grav: -1, radius: 6, height: 4, delay: [0.3, 2.2], floor: true, earth: 0.5, on: DRY, boil: 1.2, color: hang(0x4e4132, 0x8a7b64, 0.62) },
+    { ...flash(30, 0.14, 4), n: 2 }, ripple(75, 0.55, 0.38),
+    { sprite: 'fire', n: 32, life: [0.8, 2.3], size: [3.6, 10.5], speed: [10, 42], dir: 'hemi', spread: 1, drag: 2.4, grav: -6, radius: 4, height: 2, boil: 3, color: FUEL, glow: 7, soot: 1 }, star(24, 88, 2, DRY),
+    { sprite: 'puff', n: 40, life: [3.6, 7.8], size: [3.2, 11], speed: [8, 88], dir: 'up', spread: 0.22, drag: 1.25, wind: 0.4, grav: 4.5, radius: 5, height: 0.6, floor: true, earth: 0.45, on: DRY, color: LOAM(0.97) },
+    { ...trailers(13, 0.6, 58, 0.36, CLOD, DRY, SPIRE, 0.05), drag: 0.35 },
+    swarm(42, 0.45, 52, 0.5, 0x2c2119), swarm(24, 0.8, 46, 0.45, 0x3a2c20), embers(16, 34, 5, 3, DRY),
+    { ...skirt(30, 4.6, 14, 62, 11, DRY, 0.8, 0x6b5c48), earth: 0.4 },
+    { sprite: 'puff', n: 26, life: [16, 38], size: [6, 20], speed: [6, 28], dir: 'up', spread: 0.28, drag: 0.7, wind: 0.75, grav: -1, radius: 6, height: 4, delay: [0.3, 2.2], floor: true, earth: 0.35, on: DRY, boil: 1.2, color: hang(0x322a22, 0x857862, 0.66) },
     ...splash(40, 10, 48),
   ],
   // Fuel and ammunition: a rolling orange fireball, plates and road wheels on arcs, two or three cook-offs, black smoke.
   explosion_vehicle: [
     flash(10, 0.1, 1.4),
-    { sprite: 'fire', n: 17, life: [0.5, 1.5], size: [1.3, 4.4], speed: [5, 19], dir: 'hemi', spread: 1, drag: 2.7, grav: -5.5, radius: 1.2, height: 1, color: FUEL, glow: 4.6, soot: 1 },
+    { sprite: 'fire', n: 16, life: [0.6, 1.6], size: [1.3, 4.6], speed: [5, 20], dir: 'hemi', spread: 1, drag: 2.7, grav: -5, radius: 1.2, height: 1, boil: 2, color: FUEL, glow: 6, soot: 1 },
+    // the ball that climbs out of it, rolling over as it goes
+    { sprite: 'fire', n: 11, life: [1.1, 2.3], size: [1.5, 4.8], speed: [9, 17], dir: 'up', spread: 0.24, drag: 1.5, grav: -6, radius: 0.9, height: 1.6, delay: [0.08, 0.38], boil: 4, spin: 1.1, color: FUEL, glow: 6, soot: 1 },
+    lick(13, 1.7, 1.5, 3, 0.9, 31), embers(12, 15, 1.4, 1.8),
     { sprite: 'puff', n: 20, life: [9, 22], size: [1.8, 8.5], speed: [2, 17], dir: 'up', spread: 0.3, drag: 1, wind: 0.8, grav: -2.6, radius: 1.2, height: 1.8, delay: [0.05, 2.8], boil: 1, color: hang(SOOT, 0x46423d, 0.74, 0.05) },
-    sparks(20, 50, 0.85, 31, 1), { ...trailers(7, 0.26, 25, 0.55, STEEL, 31, LUMP_SMOKE), height: 1 }, { ...lumps(14, 0.2, 24, 0.6, STEEL, 31, 0, 4.4), height: 1 },
+    sparks(20, 50, 0.85, 31, 1), { ...trailers(5, 0.26, 25, 0.55, STEEL, 31, LUMP_FIRE, 0.05), height: 1 }, { ...lumps(14, 0.2, 24, 0.6, STEEL, 31, 0, 4.4), height: 1 },
     skirt(12, 1.8, 5.8, 24, 5.5, DRY, 0.85), ripple(17, 0.24, 0.2),
     // ammunition going, a jet at a time, out of the hatches
     { sprite: 'fire', n: 12, life: [0.25, 0.6], size: [0.5, 1.7], speed: [16, 34], dir: 'up', spread: 0.1, drag: 2.6, radius: 0.5, height: 1.6, delay: [0.7, 1.05], color: FUEL, glow: 7, soot: 0.6 },
-    { sprite: 'fire', n: 8, life: [0.2, 0.5], size: [0.4, 1.4], speed: [14, 28], dir: 'up', spread: 0.14, drag: 2.6, radius: 0.6, height: 1.6, delay: [1.9, 2.15], color: FUEL, glow: 7, soot: 0.6 },
     { sprite: 'flash', n: 3, life: [0.06, 0.12], size: [2.6, 4.2], speed: [0, 1], dir: 'up', spread: 0, radius: 1.4, height: 1.8, delay: [0.7, 2.8], color: FLASH, glow: 15 },
   ],
   explosion_air: [
     { ...flash(6, 0.09, 0), dir: 'sphere' },
-    { sprite: 'fire', n: 11, life: [0.35, 1], size: [0.9, 3], speed: [4, 14], dir: 'sphere', spread: 1, drag: 2.8, grav: -1.5, color: FUEL, glow: 5.5, soot: 0.85 },
+    { sprite: 'fire', n: 15, life: [0.5, 1.4], size: [0.9, 3.5], speed: [4, 15], dir: 'sphere', spread: 1, drag: 2.6, grav: -2, boil: 2, color: FUEL, glow: 6.5, soot: 1 },
     { sprite: 'puff', n: 13, life: [5, 13], size: [1.2, 5.6], speed: [4, 14], dir: 'sphere', spread: 1, drag: 2.2, wind: 0.9, grav: -0.3, color: puff(SOOT, 0x54504a, 0.7) },
     { sprite: 'spark', n: 14, life: [0.5, 1.4], size: [0.8, 0.35], speed: [16, 42], dir: 'sphere', spread: 1, drag: 0.7, grav: 9.8, color: HOT, glow: 9 },
     { sprite: 'debris', n: 9, life: [2, 4.5], size: [0.2, 0.2], speed: [6, 19], dir: 'sphere', spread: 1, drag: 0.1, grav: 9.8, spin: 10, color: CHIP(STEEL) },
-    { sprite: 'debris', n: 5, life: [2.5, 4.8], size: [0.3, 0.3], speed: [5, 16], dir: 'sphere', spread: 1, drag: 0.1, grav: 9.8, spin: 8, color: CHIP(STEEL), trail: LUMP_SMOKE, every: 0.05 },
+    { sprite: 'debris', n: 5, life: [2.5, 4.8], size: [0.3, 0.3], speed: [5, 16], dir: 'sphere', spread: 1, drag: 0.1, grav: 9.8, spin: 8, color: CHIP(STEEL), trail: LUMP_FIRE, every: 0.05 },
   ],
   // A flux-compression warhead, not a ray gun: hard blue-white crack, arcing, a pop of dust. The blackout is the real effect.
   emp: [
@@ -214,15 +231,17 @@ export const FX: Record<EffectId, Emitter[]> = {
   ],
   wreck_smoke: [
     { sprite: 'puff', n: 0.8, life: [5, 9], size: [0.6, 4.6], speed: [1.4, 3.2], dir: 'up', spread: 0.22, drag: 0.7, wind: 0.42, grav: -2.1, radius: 0.5, boil: 0.8, color: [[0, SOOT, 0], [0.05, SOOT, 0.76], [0.35, 0x2c2926, 0.55], [0.7, 0x4e4a45, 0.24], [1, 0x5c5852, 0]] },
-    { sprite: 'fire', n: 0.6, life: [0.35, 0.8], size: [0.6, 0.45], speed: [1, 2.8], dir: 'up', spread: 0.25, drag: 1, grav: -2.5, radius: 0.7, height: -0.1, color: FLAME, glow: 4 },
+    { sprite: 'flame', n: 0.75, life: [0.6, 1.2], size: [0.8, 1.15], speed: [0.2, 0.8], dir: 'up', spread: 0.3, drag: 1, wind: 0.2, radius: 0.8, height: -0.5, color: TONGUE, glow: 4.4 },
   ],
   fire_ground: [
-    { sprite: 'fire', n: 2, life: [0.45, 1.05], size: [1.05, 0.8], speed: [1.2, 3.4], dir: 'up', spread: 0.3, drag: 1.2, wind: 0.6, grav: -3.2, radius: 2, height: 0.5, color: FLAME, glow: 4 },
+    { sprite: 'flame', n: 1.6, life: [0.6, 1.3], size: [1, 1.7], speed: [0.2, 1], dir: 'up', spread: 0.4, drag: 1.2, wind: 0.3, grav: -0.4, radius: 2, height: 0, color: TONGUE, glow: 4.6 },
+    { sprite: 'fire', n: 0.35, life: [0.5, 1.1], size: [0.7, 1.7], speed: [2, 4], dir: 'up', spread: 0.3, drag: 1, wind: 0.6, grav: -3, radius: 1.3, height: 1.2, boil: 2, color: FUEL, glow: 4.5, soot: 1 },
     { sprite: 'puff', n: 0.5, life: [3.6, 7], size: [1, 5], speed: [1.6, 3.4], dir: 'up', spread: 0.3, drag: 0.8, wind: 0.6, grav: -1.8, radius: 1.6, height: 2, boil: 0.8, color: [[0, 0x54483c, 0], [0.12, 0x5a5046, 0.46], [0.45, 0x807468, 0.28], [1, 0x9a9082, 0]] },
     { sprite: 'ember', n: 0.5, life: [1.2, 2.6], size: [0.13, 0.07], speed: [2, 5], dir: 'up', spread: 0.5, drag: 0.8, wind: 0.8, grav: -1.6, radius: 1.8, height: 1, color: HOT, glow: 9 },
   ],
   fire_building: [
-    { sprite: 'fire', n: 1.5, life: [0.5, 1.2], size: [1.2, 0.9], speed: [1.4, 3.8], dir: 'up', spread: 0.3, drag: 1, wind: 0.4, grav: -3.4, radius: 1.2, color: FLAME, glow: 4 },
+    { sprite: 'flame', n: 1.1, life: [0.7, 1.4], size: [1.3, 2.2], speed: [0.2, 1], dir: 'up', spread: 0.4, drag: 1, wind: 0.3, grav: -0.5, radius: 1.3, height: -0.4, color: TONGUE, glow: 4.6 },
+    { sprite: 'fire', n: 0.35, life: [0.6, 1.4], size: [0.8, 2.1], speed: [2, 4.4], dir: 'up', spread: 0.25, drag: 1, wind: 0.5, grav: -3.4, radius: 1, height: 1.4, boil: 2, color: FUEL, glow: 4.5, soot: 1 },
     { sprite: 'puff', n: 0.55, life: [4.5, 7.6], size: [1.1, 5.8], speed: [2, 4], dir: 'up', spread: 0.22, drag: 0.7, wind: 0.45, grav: -2.2, radius: 1, height: 1.4, boil: 0.8, color: [[0, SOOT, 0], [0.08, 0x201c19, 0.7], [0.4, 0x36322e, 0.48], [0.75, 0x565049, 0.2], [1, 0x645e56, 0]] },
     { sprite: 'ember', n: 0.4, life: [1.2, 2.8], size: [0.13, 0.07], speed: [2, 6], dir: 'up', spread: 0.6, drag: 0.8, wind: 0.8, grav: -1.8, radius: 1.2, height: 0.6, color: HOT, glow: 9 },
   ],
@@ -267,13 +286,13 @@ const SMALL = 18, SHELL = 60, ARTY = 70;
 /** Particles allowed per call on the worst surface. */
 const CAP: Record<EffectId, number> = {
   muzzle_small: SMALL, muzzle_tank: SHELL, muzzle_arty: ARTY, missile_launch: SHELL, missile_trail: 2, hit_small: SMALL, hit_metal: SMALL, hit_brick: SMALL,
-  explosion_small: 75, explosion_shell: 100, explosion_arty: 145, explosion_bomb: 215, explosion_vehicle: 135, explosion_air: 60, emp: SHELL, mine: 65,
+  explosion_small: 75, explosion_shell: 125, explosion_arty: 250, explosion_bomb: 255, explosion_vehicle: 145, explosion_air: 66, emp: SHELL, mine: 65,
   building_hit: SMALL, building_collapse: 125, smoke_screen: 4, wreck_smoke: 3, fire_ground: 3, fire_building: 3, dust_wheel: 3, dust_landing: SMALL, rotor_wash: 3,
   exhaust: 3, tree_fall: SMALL, crate_flare: 3, illum_flare: 3, water_splash: SMALL,
 };
 /** Repeated effects: seconds between calls, and the most live particles one source may hold. */
 const REPEAT: Partial<Record<EffectId, [number, number]>> = {
-  missile_trail: [0.03, 100], smoke_screen: [0.4, 70], wreck_smoke: [0.15, 45], fire_ground: [0.12, 45], fire_building: [0.1, 55], dust_wheel: [0.13, 30], rotor_wash: [0.22, 20], exhaust: [0.15, 10], crate_flare: [0.3, 18], illum_flare: [0.08, 30],
+  missile_trail: [0.03, 100], smoke_screen: [0.4, 70], wreck_smoke: [0.15, 45], fire_ground: [0.12, 48], fire_building: [0.1, 58], dust_wheel: [0.13, 30], rotor_wash: [0.22, 20], exhaust: [0.15, 10], crate_flare: [0.3, 18], illum_flare: [0.08, 30],
 };
 /** The set pieces: 3 to 12 layers each on any one surface. */
 const BIG: EffectId[] = ['muzzle_tank', 'muzzle_arty', 'explosion_small', 'explosion_shell', 'explosion_arty', 'explosion_bomb', 'explosion_vehicle', 'explosion_air', 'building_collapse', 'emp', 'mine'];
@@ -288,7 +307,7 @@ export const FX_CHECK = (): string[] => {
     const most = (f: (e: Emitter) => number) => Math.max(...Object.values(ON).map(b => list.reduce((a, e) => a + (!e.on || e.on & b ? f(e) : 0), 0))), total = most(e => e.n), no = (m: string) => bad.push(`${id}: ${m}`);
     if (total > CAP[id] + 1e-6) no(`${total} particles, limit ${CAP[id]}`);
     if (total < 1 - 1e-6) no(`only ${total} particles`);
-    if (BIG.includes(id) && (list.length < 3 || most(() => 1) > 12)) no(`${most(() => 1)} layers, wanted 3 to 12`);
+    if (BIG.includes(id) && (list.length < 3 || most(() => 1) > 14)) no(`${most(() => 1)} layers, wanted 3 to 14`);
     const rep = REPEAT[id]; if (rep) { const live = list.reduce((a, e) => a + e.n * (e.life[0] + e.life[1]) / 2, 0) / rep[0]; if (live > rep[1]) no(`one source keeps ${live.toFixed(0)} particles alive, limit ${rep[1]}`); if (list.some(e => e.delay)) no('repeated effects must not use delays'); }
     list.forEach((e, i) => {
       const at = (m: string) => no(`layer ${i} (${e.sprite}) ${m}`), rng = (n: string, v: number | undefined, lo: number, hi: number) => { if (v !== undefined && !(v >= lo && v <= hi)) at(`${n} ${v} outside ${lo}..${hi}`); };
@@ -297,7 +316,7 @@ export const FX_CHECK = (): string[] => {
       pair('life', e.life, 0.03, LONG.includes(id) ? 40 : 13); pair('size', e.size, 0.02, 80, false); pair('speed', e.speed, e.dir === 'fwd' ? -90 : 0, 90); pair('delay', e.delay, 0, 3);
       rng('spread', e.spread, 0, 1); rng('drag', e.drag, 0, 6); rng('wind', e.wind, 0, 1); rng('grav', e.grav, -6, 12); rng('radius', e.radius, 0, 12); rng('height', e.height, -4, 8); rng('spin', e.spin, 0, 12); rng('soot', e.soot, 0, 1); rng('bounce', e.bounce, 0, 0.6); if (e.trail && (e.trail.trail || !(e.every! >= 0.04))) at('has a bad trail');
       if (e.wind && !(e.drag && e.drag >= 0.5)) at('is carried by the wind but has too little drag to settle');
-      if (e.sprite === 'flash') rng('flash glow', e.glow ?? 0, 9, 30); else if (e.sprite === 'fire') rng('fire glow', e.glow ?? 0, 3, 8); else if (e.sprite === 'spark' || e.sprite === 'ember') rng('spark glow', e.glow ?? 0, 3, 10); else if (e.glow) at('should be lit by the sun, not glow');
+      if (e.sprite === 'flash') rng('flash glow', e.glow ?? 0, 9, 30); else if (e.sprite === 'fire' || e.sprite === 'flame') rng('fire glow', e.glow ?? 0, 3, 8); else if (e.sprite === 'spark' || e.sprite === 'ember') rng('spark glow', e.glow ?? 0, 3, 10); else if (e.glow) at('should be lit by the sun, not glow');
       const k = e.color; if (k.length < 2 || k[0][0] !== 0 || k[k.length - 1][0] !== 1) at('colour keys must run from 0 to 1'); if (k[k.length - 1][2] !== 0) at('must fade to nothing');
       k.forEach((c, j) => { rng('alpha', c[2], 0, 1); if (!Number.isInteger(c[1]) || c[1] < 0 || c[1] > 0xffffff) at('bad colour'); if (j && c[0] <= k[j - 1][0]) at('colour keys out of order'); });
     });

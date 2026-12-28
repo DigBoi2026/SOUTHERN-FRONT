@@ -62,6 +62,8 @@ export class Rolling {
     const u = v.u; if (u.def.cls === 'inf' || u.def.cls === 'struct' || !v.grp) return; const R = v.parts.run?.userData.gait as Gait | undefined, show = v.grp.visible && this.h.seen(u.x, u.z);
     if (R) for (const p of free(v.key, R.lost)) this.off(v, R, p, show, p.wheel ? 1.75 : 1.5); if (show) this.scrap.shards(u.def.cls === 'heavy' ? 14 : 9, u.x, v.grp.position.y + 1.5, u.z, 6.5, u.team); for (const k of ['gunner', 'gunlegs']) if (v.parts[k]) v.parts[k].visible = false;
   }
+  /** Only what holds the nose up: the front lift plates and whatever else is loose ahead of the middle. */
+  nose(v: Body) { const R = v.parts.run?.userData.gait as Gait | undefined, show = !!v.grp?.visible; if (R) for (const p of free(v.key, R.lost)) if (p.at.z > 0.6) this.off(v, R, p, show, 1.9); for (const k of ['gunner', 'gunlegs']) if (v.parts[k]) v.parts[k].visible = false; }
   step(dt: number) { this.scrap.step(dt); }
 
   /** The gunner: stands at his gun watching the ground, swings it on to the target, takes the recoil in his shoulders, drops below the rim when the vehicle is hit and comes up again.

@@ -3,6 +3,7 @@
 import type { Ext } from '../sim/ext';
 import type { Shell, Unit, World } from '../sim/world';
 import { dist } from '../sim/core';
+import { brief } from '../sim/maps';
 /** in the order a set-piece runs, which is also the order the sentence lists them */
 const JOBS = ['transport', 'spotting', 'artillery', 'air', 'airdefence', 'armour', 'infantry', 'repair'] as const;
 type Job = (typeof JOBS)[number];
@@ -62,7 +63,7 @@ const and = (L: string[]) => (L.length < 2 ? L.join('') : `${L.slice(0, -1).join
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 function tell(w: World, A: Action, me: number): string[] {
   const end = A.res[A.res.length - 1], the = (n: string) => 'the ' + n.replace(/^the /i, ''); let place = '', d = 1e9;
-  for (const p of w.points) for (const c of p.circles) { const q = dist(c.x, c.z, end.x, end.z); if (q < d) { d = q; place = `${q < c.r + 12 ? 'at' : q < 130 ? 'near' : 'out from'} ${the(p.name)}`; } }
+  for (const p of w.points) for (const c of p.circles) { const q = dist(c.x, c.z, end.x, end.z); if (q < d) { d = q; place = `${q < c.r + 12 ? 'at' : q < 130 ? 'near' : 'out from'} ${the(brief(p.name))}`; } }
   const who: number[] = []; for (const e of A.picks) if (!who.includes(e.c)) who.push(e.c);
   const did = who.map(c => `${c === me ? 'you' : w.cmds[c].name} ${and(A.picks.filter(e => e.c === c).map(e => e.how))}`), time = `${Math.floor(A.t0 / 60)}:${String(Math.floor(A.t0 % 60)).padStart(2, '0')}`;
   const lost = A.res.filter(r => r.lost).sort((p, q) => q.v - p.v), n = lost.length - 1, took = [...new Set(A.res.filter(r => r.point).map(r => the(r.point)))], sec = Math.max(1, Math.ceil(A.t1 - A.t0));

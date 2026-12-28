@@ -10,7 +10,7 @@ import type { Batch, ViewApi } from '../render/extview';
 /** how much further a rooftop squad sees */ const SIGHT = 1.22;
 /** corrected shells land at this share of their usual distance from the aim point: about a third more rounds near the middle */ const PULL = 0.87;
 /** below this share of its strength the roof is no place to stand */ const ROOF = 0.4;
-const TALL: Partial<Record<BuildingKind, true>> = { flats: true, office: true, hall: true, silo: true, pub: true, church: true, brewery: true };
+const TALL: Partial<Record<BuildingKind, true>> = { flats: true, office: true, hall: true, silo: true, pub: true, church: true, brewery: true, stadium: true };
 /** Missions that aim at a spot. Smoke and suppression are meant to spread, so they are left alone. */
 const AIMED: Record<string, true> = { standard: true, concentrated: true, rolling: true, arty: true, heavyarty: true };
 
@@ -67,7 +67,7 @@ export const budget = 1600;
 export const models: Record<string, (r: () => number) => Model> = { x_rooftop_post: () => ({ parts: [{ name: 'stand', geo: stand() }, { name: 'watchers', geo: watchers() }, { name: 'pennon', geo: pennon(), pivot: [-1.3, 3, -1.1] }] }) };
 
 /** Where the planking goes on each kind of roof, measured from the building models: x, y, z in the building's own metres. */
-const SPOT: Partial<Record<BuildingKind, [number, number, number]>> = { flats: [0, 12.2, 0], office: [0, 20.88, -1], hall: [0, 21.3, 5.5] /* top of the clock tower, around the flagpole */, silo: [-11, 23.9, -1.2], pub: [0, 9.88, 0], church: [0, 9.88, -1], brewery: [2.8, 18.75, 0] /* the malt tower's ridge */ };
+const SPOT: Partial<Record<BuildingKind, [number, number, number]>> = { flats: [0, 12.2, 0], office: [0, 20.88, -1], hall: [0, 21.3, 5.5] /* top of the clock tower, around the flagpole */, silo: [-11, 23.9, -1.2], pub: [0, 9.88, 0], church: [0, 9.88, -1], brewery: [2.8, 18.75, 0] /* the malt tower's ridge */, stadium: [0, 10.3, -4.6] /* over the arms, where the tin is stiffest */ };
 const SCALE = 1.2, MAX = 48;
 /** World position of a post, following how the game seats and turns its buildings. */
 function place(w: World, b: Building): [number, number, number, number] {

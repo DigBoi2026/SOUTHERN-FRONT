@@ -33,7 +33,7 @@ Replaces the nuke (user's choice; supersedes round 14). A wing of uncrewed jets 
 
 ## The Outer East: four objectives
 Order in `points`: Fish and Chip Shop (starts Pact), Footy Field, Main Street, Brewery (starts Australian). The brickworks is only a place now.
-- **Brewery** (`b-brewery.ts`, Tarrin Brewing Co) favours Australia in defence: walled yards, 23 garrison places within 60 m, 27 m of clear view toward the enemy.
+- **Brewery** (`b-brewery.ts`, Get That Up Ya Brewing Co) favours Australia in defence: walled yards, 23 garrison places within 60 m, 27 m of clear view toward the enemy.
 - **Fish and Chip Shop** (`b-chippy.ts`, The Golden Batter) favours the Pact: open car park on a rise, 3 garrison places, 80 m of clear view, 54% of the ground out to 240 m in sight.
 - **Footy Field**: the circles are on the oval, which has AFL posts, floodlights and a fence with gaps. Fair to both.
 - Brick walls slow vehicles (`nav.ts`). New point names use the general taken/lost radio lines; no new speech was made.

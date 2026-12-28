@@ -3,6 +3,7 @@
 import type { Ext } from '../sim/ext';
 import type { Unit, World } from '../sim/world';
 import { SIZE, dist } from '../sim/core';
+import { brief } from '../sim/maps';
 
 /** k: 0 squad, 1 vehicle, 2 aircraft. t is when it was knocked out, not when the wreck finally burnt. */
 interface Loss { id: number; t: number; x: number; z: number; team: 0 | 1; k: 0 | 1 | 2 }
@@ -31,7 +32,7 @@ const nearest = (w: World, x: number, z: number) => { let p = w.points[0], d = I
 const called = (n: string) => (/ (Street|Hill)$/.test(n) ? n : `the ${n.replace(/^The /, '')}`);
 function place(w: World, team: number, x: number, z: number): string {
   const B = w.map.bases, b = B.findIndex(q => dist(q.x, q.z, x, z) < q.r); if (b >= 0) return `in ${b === team ? 'our' : 'their'} landing zone`;
-  if (!w.points.length) return 'out in the open'; const n = nearest(w, x, z), name = called(n.p.name); if (n.d < 32) return `at ${name}`;
+  if (!w.points.length) return 'out in the open'; const n = nearest(w, x, z), name = called(brief(n.p.name)); if (n.d < 32) return `at ${name}`;
   const way = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][(Math.round(Math.atan2(z - n.cz, x - n.cx) / (Math.PI / 4)) + 8) % 8];
   return `${Math.round(n.d / 10) * 10} m ${way} of ${name}`;
 }
@@ -58,7 +59,7 @@ function map(w: World, L: Loss[], team: number): string {
   const rings = w.points.map(p => p.circles.map(c => `<circle cx="${f1(c.x * K)}" cy="${f1(c.z * K)}" r="${f1(c.r * K)}"/>`).join('')).join('');
   const text = (x: number, y: number, t: string, css: string, a = 'middle') => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${a}" style="font-size:13px;font-weight:600;paint-order:stroke;stroke:#1b1e15;stroke-width:3px;stroke-linejoin:round;${css}">${esc(t)}</text>`;
   const W = worst(L), hot = W.length >= 3, c = mean(W); let R = 0; for (const m of M) if (hot && W.includes(m.l)) R = Math.max(R, Math.hypot(m.x - c.x * K, m.y - c.z * K)); R += 9; const hx = c.x * K, hy = c.z * K, low = hy + R + 20 > PX - 24;
-  const names = w.points.map(p => { const xs = p.circles.map(q => q.x * K), t = p.name.replace(/^The /, ''), half = t.length * 3.2 + 4, x = Math.min(PX - half, Math.max(half, (Math.min(...xs) + Math.max(...xs)) / 2)); let y = Math.min(...p.circles.map(q => (q.z - q.r) * K)) - 7; if (hot && Math.abs(x - hx) < half + R && Math.abs(y - 4 - hy) < R + 9) y = Math.min(y, hy - R - 11); return text(x, Math.max(28, y), t, 'fill:#bdb6a1'); }).join('');
+  const names = w.points.map(p => { const xs = p.circles.map(q => q.x * K), t = brief(p.name).replace(/^The /, ''), half = t.length * 3.2 + 4, x = Math.min(PX - half, Math.max(half, (Math.min(...xs) + Math.max(...xs)) / 2)); let y = Math.min(...p.circles.map(q => (q.z - q.r) * K)) - 7; if (hot && Math.abs(x - hx) < half + R && Math.abs(y - 4 - hy) < R + 9) y = Math.min(y, hy - R - 11); return text(x, Math.max(28, y), t, 'fill:#bdb6a1'); }).join('');
   let marks = ''; for (let g = 0; g < 3; g++) for (const T of [1 - team, team]) { const q = M.filter(m => m.l.team === T && Math.min(2, Math.floor((m.l.t / end) * 3)) === g); if (q.length) marks += `<path d="${q.map(m => shape(m.l.k, m.x, m.y)).join('')}" style="${paint(T === team)};opacity:${SHADE[g]}"/>`; }
   const ring = hot ? `<g style="fill:none;stroke:#f2bd5b;stroke-width:2"><circle cx="${f1(hx)}" cy="${f1(hy)}" r="${f1(R)}"/><path d="M${f1(hx - R - 6)} ${f1(hy)}h6M${f1(hx + R)} ${f1(hy)}h6M${f1(hx)} ${f1(hy - R - 6)}v6M${f1(hx)} ${f1(hy + R)}v6"/></g>` + text(Math.min(PX - 54, Math.max(54, hx)), low ? hy - R - 10 : hy + R + 19, `Worst minute, ${clock(Math.min(...W.map(l => l.t)))}`, 'fill:#f2bd5b;font-weight:700') : '';
   const base = (b: number) => text(w.map.bases[b].x * K, w.map.bases[b].z < SIZE / 2 ? 15 : PX - 7, b === team ? 'Our landing zone' : 'Their landing zone', `fill:${colour(b === team)}`);
