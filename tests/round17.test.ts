@@ -8,8 +8,8 @@ import { UNITS } from '../src/sim/units';
 const specs = [0, 1].map(t => ({ name: 'c' + t, team: t as 0 | 1, human: true, role: 'armour' as const }));
 const world = () => { const w = new World(MAPS.bigeast.make(), 5, specs as never, { ext: false } as never); w.ais.length = 0; return w; };
 const woods = (w: World) => w.buildings.filter(b => b.kind === 'copse');
-test('eight stands of gums, four a side, twinned about the centre and well away from the oval', () => {
-  const w = world(), L = woods(w); expect(L.length).toBe(8); for (const b of L) { expect(L.some(q => Math.abs(q.x + b.x - SIZE) < 0.1 && Math.abs(q.z + b.z - SIZE) < 0.1)).toBe(true); expect(dist(b.x, b.z, 482, 1020)).toBeGreaterThan(200); expect(w.map.trees.filter(t => Math.abs(t.x - b.x) < b.w / 2 && Math.abs(t.z - b.z) < b.d / 2).length).toBeGreaterThanOrEqual(12); const y = [[-9, -7], [9, -7], [-9, 7], [9, 7]].map(([i, j]) => w.ground(b.x + i, b.z + j)); expect(Math.max(...y) - Math.min(...y)).toBeLessThan(0.9); }
+test('sixteen stands of gums, eight a side, twinned about the centre and well away from the oval', () => {
+  const w = world(), L = woods(w); expect(L.length).toBe(16); for (const b of L) { expect(L.some(q => Math.abs(q.x + b.x - SIZE) < 0.1 && Math.abs(q.z + b.z - SIZE) < 0.1)).toBe(true); expect(dist(b.x, b.z, 482, 1020)).toBeGreaterThan(200); expect(w.map.trees.filter(t => Math.abs(t.x - b.x) < b.w / 2 && Math.abs(t.z - b.z) < b.d / 2).length).toBeGreaterThanOrEqual(12); const y = [[-9, -7], [9, -7], [-9, 7], [9, 7]].map(([i, j]) => w.ground(b.x + i, b.z + j)); expect(Math.max(...y) - Math.min(...y)).toBeLessThan(0.9); }
 });
 test('a squad can hold one: better than open trees, worse than a house, and seen from the ground', () => {
   const w = world(), b = woods(w)[0], u = w.spawn('rifle', 0, 0, b.x + 16, b.z), gun = UNITS.rifle.weapons[0]; expect(w.enter(u, b)).toBe(true); expect(w.freeRoom(b)).toBe(1); expect(w.eye(u) - w.ground(b.x, b.z)).toBeLessThan(2.5);

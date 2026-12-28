@@ -215,9 +215,8 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
   swarm_flat: (sr, r) => { const k = new Take(sr, r, 0.9), f = k.u(230, 320); k.osc(0, 0.6, t => f * Math.exp(-t * 2.4), t => 0.3 * (1 - smooth(0.4, 0.6, t)), SAW).blast(0.62, 0.0015, 0.5).grit(0.62, 0.14, flat(90), dec(0.05, 0.3), 700, 3800, 0.004, 0.02); return k.out(0.7, 0.05, 110); },
   swarm_pop: (sr, r) => { const k = new Take(sr, r, 0.8), v = k.u(0.9, 1.12); k.blast(0.002, 0.0011, 2.2).noise(0.002, 0.12, LP, 0.8, glide(5200 * v, 500, 0.03), dec(0.03, 1.4)).osc(0.002, 0.16, glide(210 * v, 70, 0.03), dec(0.045, 0.7)).crackle(0.02, 0.2, flat(110), dec(0.06, 0.4)); return k.echo([[0.09, 0.18, 1500]]).space(0.1, 0.4, 2000, 0.9).out(1.8, 0.1, 60); },
   // a Shrike has something in its sights: three seconds of short tones closing up, the last held
-  lock_on: (sr, r) => {
-    const k = new Take(sr, r, 3.15); let t = 0.02, gap = 0.5; while (t < 2.6) { k.osc(t, 0.07, flat(1240), ad(0.004, 0.022, 0.5)).osc(t, 0.07, flat(1862), ad(0.004, 0.016, 0.2)); t += gap; gap = Math.max(0.1, gap * 0.82); }
-    k.osc(2.62, 0.4, flat(1480), x => 0.42 * smooth(0, 0.01, x) * (1 - smooth(0.3, 0.38, x))); return k.space(0.12, 0.5, 2200, 0.8).out(1.1, 0.05);
+  lock_on: (sr, r) => { // no tone: the operator's trigger, a relay, and the set breaking squelch
+    const k = new Take(sr, r, 0.6); tick(k, 0.001, 900, 1, 0.8); k.osc(0.001, 0.1, glide(170, 90, 0.02), dec(0.018, 0.6)).noise(0.06, 0.4, BP, 1.1, glide(2200, 1300, 0.08), t => 0.7 * smooth(0, 0.004, t) * (1 - smooth(0.2, 0.24, t))).crackle(0.06, 0.24, flat(220), flat(0.4), 0.0002); tick(k, 0.31, 1100, 0.7, 0.6); return k.out(1.9, 0.05);
   },
   // a tank's capacitors filling: coils ticking over faster and faster under a whine that climbs until it is almost too high, then the breaker
   rail_charge: (sr, r) => {
@@ -492,36 +491,37 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
     k.ring(0.55, SPANNER, 0.5, v).ring(0.55, PLATE, 0.16, 1.1).ring(0.74, SPANNER, 0.6, v * 1.02).ring(0.74, PLATE, 0.2, 1.1); for (const t of [0.55, 0.74]) k.noise(t, 0.03, BP, 0.8, flat(2600), dec(0.004, 0.9)).osc(t, 0.12, glide(240, 130, 0.02), dec(0.025, 0.5));
     k.ring(1.02, SPANNER, 0.2, v * 0.86).ring(1.075, SPANNER, 0.12, v * 0.9).ring(1.11, SPANNER, 0.07, v * 0.88); return k.space(0.12, 0.45, 3000, 0.7).out(1.3, 0.2);
   },
-  capture: (sr, r) => {
-    const k = new Take(sr, r, 1.9); k.osc(0, 0.5, glide(120, 62, 0.03), ad(0.003, 0.11, 0.8)).noise(0, 0.12, BP, 0.8, flat(1500), dec(0.014, 0.5));
-    horn(k, 0.01, 0.5, 196, 0.5); horn(k, 0.21, 0.55, 261.63, 0.55); horn(k, 0.42, 1.4, 392, 0.55); horn(k, 0.42, 1.4, 293.66, 0.35); horn(k, 0.42, 1.4, 196, 0.35); return k.space(0.24, 1.3, 2400, 0.8).out(1.1, 0.4);
+  capture: (sr, r) => { // no fanfare: a hatch thrown back, boots, and somebody keying the set
+    const k = new Take(sr, r, 1.8), v = k.u(0.95, 1.05); k.blast(0, 0.003, 0.8).osc(0, 0.6, glide(120 * v, 44, 0.05), ad(0.003, 0.13, 1.5)).noise(0, 0.3, LP, 0.8, glide(1600, 220, 0.03), dec(0.05, 1.6)).ring(0.004, PLATE, 0.22, 0.6 * v);
+    for (const [t, g] of [[0.3, 0.5], [0.52, 0.42], [0.73, 0.34]]) k.noise(t, 0.1, LP, 0.8, glide(700, 160, 0.02), dec(0.025, 1.5 * g)).grit(t, 0.12, flat(120), dec(0.03, 0.22 * g), 900, 3800, 0.001, 0.004);
+    tick(k, 0.98, 1300, 0.45, 0.6); k.noise(1, 0.3, BP, 1.1, glide(2400, 1500, 0.05), t => 0.6 * smooth(0, 0.004, t) * (1 - smooth(0.2, 0.25, t))); return k.space(0.2, 0.9, 1300, 0.9).out(2, 0.3);
   },
-  lost_point: (sr, r) => {
-    const k = new Take(sr, r, 1.9); k.osc(0, 0.7, glide(96, 46, 0.05), ad(0.004, 0.17, 1)).noise(0, 0.2, LP, 0.8, glide(900, 200, 0.03), dec(0.04, 0.9));
-    horn(k, 0.01, 0.6, 261.63, 0.5); horn(k, 0.26, 0.6, 233.08, 0.5); horn(k, 0.52, 1.3, 155.56, 0.6); horn(k, 0.52, 1.3, 103.83, 0.45); return k.space(0.26, 1.5, 1500, 0.9).out(1.2, 0.4);
+  lost_point: (sr, r) => { // something big coming down a long way off, and what falls after it
+    const k = new Take(sr, r, 2.6); k.blast(0.01, 0.012, 0.6).osc(0, 1.6, glide(74, 27, 0.12), ad(0.008, 0.4, 1.9)).noise(0, 2.2, LP, 0.9, glide(520, 90, 0.2), ad(0.012, 0.42, 2.6)).noise(0.15, 1.9, BP, 0.7, glide(900, 260, 0.4), t => 0.5 * smooth(0, 0.2, t) * Math.exp(-t / 0.45)).grit(0.35, 1.5, dec(0.5, 90), dec(0.5, 0.22), 300, 1900, 0.003, 0.012);
+    return k.echo([[0.31, 0.26, 420], [0.78, 0.16, 280]]).space(0.3, 2.2, 700, 1.4).out(2.1, 0.5);
   },
-  alarm: (sr, r) => {
-    const k = new Take(sr, r, 1.5); for (let i = 0; i < 3; i++) { const t = i * 0.44, on = (d: number): Curve => x => smooth(0, 0.012, x) * (1 - smooth(d - 0.03, d, x)); k.osc(t, 0.2, flat(587), on(0.2), HORN).osc(t + 0.2, 0.2, flat(440), on(0.2), HORN).osc(t, 0.2, flat(1174 * 1.003), x => 0.2 * on(0.2)(x), SAW).osc(t + 0.2, 0.2, flat(880 * 1.003), x => 0.2 * on(0.2)(x), SAW); }
-    return k.space(0.14, 0.4, 2600, 0.6).out(0.55, 0.12);
+  alarm: (sr, r) => { // a hand-cranked klaxon: a diaphragm rasping, not an electronic tone
+    const k = new Take(sr, r, 1.5), f = (t: number) => 92 + 74 * smooth(0, 0.3, t) - 80 * smooth(0.75, 1.3, t), a = (t: number) => smooth(0, 0.08, t) * (1 - smooth(0.9, 1.35, t)); k.osc(0, 1.4, f, t => 0.7 * a(t), HORN).osc(0, 1.4, t => f(t) * 1.013, t => 0.45 * a(t), SAW).noise(0, 1.4, BP, 2.2, t => f(t) * 9, t => 1.5 * a(t) * (0.45 + 0.55 * Math.sin(t * 6.283 * 41) ** 2)).crackle(0, 1.2, t => 2 * f(t), t => 0.4 * a(t), 0.0004);
+    return k.space(0.16, 0.6, 1600, 0.8).out(2, 0.15);
   },
-  ui_click: (sr, r) => { const k = new Take(sr, r, 0.09); tick(k, 0.0005, 1650 * k.u(0.98, 1.02), 1, 0.6); tick(k, 0.021, 2300, 0.35, 0.2); return k.out(1.2, 0.02); },
-  ui_hover: (sr, r) => { const k = new Take(sr, r, 0.045); tick(k, 0.0005, 2500 * k.u(0.98, 1.02), 1, 0.15); return k.out(1, 0.015); },
-  ui_deny: (sr, r) => { const k = new Take(sr, r, 0.27); for (const [t, g] of [[0, 1], [0.105, 0.85]]) k.osc(t, 0.14, glide(210, 128, 0.02), ad(0.002, 0.03, g)).osc(t, 0.12, glide(420, 262, 0.02), ad(0.002, 0.018, g * 0.45)).noise(t, 0.05, BP, 1, flat(900), dec(0.007, g * 0.9)); return k.out(1.5, 0.05); },
-  ui_open: (sr, r) => { const k = new Take(sr, r, 0.24); tick(k, 0.0005, 1250, 0.55, 0.6); k.noise(0.012, 0.12, BP, 1.6, t => 1300 + 13000 * t, t => 0.5 * Math.sin(Math.PI * Math.min(1, t / 0.115))); tick(k, 0.125, 1900, 1, 0.8); return k.out(1.2, 0.05); },
+  ui_click: (sr, r) => { const k = new Take(sr, r, 0.12); k.noise(0.0005, 0.03, BP, 0.8, flat(900 * k.u(0.94, 1.06)), dec(0.004, 1.3)).osc(0.0005, 0.08, glide(190, 105, 0.012), dec(0.012, 0.9)).noise(0.03, 0.03, BP, 0.8, flat(620), dec(0.006, 0.5)); return k.out(1.7, 0.03); }, // a stiff rubber-booted switch
+  ui_hover: (sr, r) => { const k = new Take(sr, r, 0.05); k.noise(0.0005, 0.03, LP, 0.8, flat(500), dec(0.006, 1)); return k.out(1, 0.015); },
+  ui_deny: (sr, r) => { const k = new Take(sr, r, 0.3); k.noise(0.0005, 0.05, LP, 0.9, flat(520), dec(0.012, 2)).osc(0.0005, 0.16, glide(112, 62, 0.02), dec(0.032, 1.1)).noise(0.09, 0.14, BP, 1.2, flat(1500), t => 0.35 * smooth(0, 0.004, t) * (1 - smooth(0.08, 0.1, t))).crackle(0.09, 0.1, flat(200), flat(0.3), 0.0002); return k.out(1.9, 0.05); }, // a dead switch and a scrap of static
+  ui_open: (sr, r) => { const k = new Take(sr, r, 0.34); k.noise(0, 0.16, BP, 0.7, t => 700 + 2600 * t, t => 0.7 * Math.sin(Math.PI * Math.min(1, t / 0.15)) * (0.6 + 0.4 * Math.sin(t * 310))).noise(0.15, 0.05, BP, 0.8, flat(800), dec(0.008, 1.6)).osc(0.15, 0.12, glide(160, 84, 0.015), dec(0.022, 1)); return k.out(1.7, 0.05); }, // a canvas flap and a clasp
   radio_on: (sr, r) => { // press-to-talk switch, then the squelch opening
     const k = new Take(sr, r, 0.2); tick(k, 0.0005, 1500, 0.9, 0.5); k.noise(0.022, 0.17, BP, 1.1, glide(2600, 1700, 0.04), t => 1.5 * smooth(0, 0.004, t) * (0.25 + 0.75 * Math.exp(-t / 0.035))).noise(0.022, 0.17, BP, 4, flat(820), dec(0.05, 0.8)); return k.out(1.8, 0.06);
   },
   radio_off: (sr, r) => {
     const k = new Take(sr, r, 0.27); k.noise(0, 0.17, BP, 1.1, flat(1900), t => 1.4 * smooth(0, 0.01, t) * (1 - smooth(0.145, 0.158, t))).noise(0, 0.17, BP, 5, flat(1050), t => 0.8 * (1 - smooth(0.14, 0.155, t))).crackle(0, 0.15, flat(160), flat(0.6), 0.0002); tick(k, 0.185, 1300, 1, 0.6); return k.out(1.8, 0.05);
   },
-  order_ack: (sr, r) => {
-    const k = new Take(sr, r, 0.3); tick(k, 0.0005, 1500, 0.6, 0.5); for (const [t, f] of [[0.03, 740], [0.105, 988]]) k.osc(t, 0.13, flat(f), ad(0.004, 0.028, 0.8)).osc(t, 0.09, flat(f * 2), ad(0.003, 0.014, 0.18)); return k.noise(0.02, 0.2, BP, 1.2, flat(1900), dec(0.05, 0.16)).out(1.2, 0.08);
+  order_ack: (sr, r) => { // the handset keyed twice: an acknowledgement nobody has to speak
+    const k = new Take(sr, r, 0.34); for (const [t, d] of [[0.001, 0.055], [0.12, 0.09]]) { tick(k, t, 1000, 0.6, 0.6); k.noise(t + 0.008, d, BP, 1.1, flat(1700 * k.u(0.94, 1.06)), x => 0.9 * smooth(0, 0.003, x) * (1 - smooth(d - 0.012, d - 0.002, x))).noise(t + 0.008, d, BP, 3, flat(640), flat(0.35)); } return k.out(1.9, 0.05);
   },
-  ping: (sr, r) => {
-    const k = new Take(sr, r, 1); for (const [t, g] of [[0, 1], [0.17, 0.62]]) k.ring(t, [[880, 1, 0.13], [883, 0.5, 0.17], [1760, 0.3, 0.07], [2637, 0.16, 0.035], [4750, 0.1, 0.012]], g).osc(t, 0.12, flat(440), ad(0.002, 0.03, 0.35 * g)); return k.space(0.16, 0.8, 3500, 0.8).out(1.05, 0.25);
+  ping: (sr, r) => { // a burst of squelch and a knuckle on the map board
+    const k = new Take(sr, r, 0.5); k.noise(0, 0.2, BP, 1.1, glide(2300, 1400, 0.05), t => 0.9 * smooth(0, 0.003, t) * (1 - smooth(0.12, 0.15, t))).crackle(0, 0.15, flat(240), flat(0.4), 0.0002); for (const [t, g] of [[0.2, 1], [0.31, 0.75]]) k.noise(t, 0.05, BP, 0.9, flat(480), dec(0.009, 1.8 * g)).osc(t, 0.12, glide(150, 98, 0.02), dec(0.022, 1.1 * g)); return k.out(1.9, 0.06);
   },
-  points: (sr, r) => {
-    const k = new Take(sr, r, 0.55); for (const [t, f, g] of [[0, 1174.66, 0.75], [0.075, 1567.98, 1]]) k.ring(t, [[f, 1, 0.07], [f * 2.76, 0.24, 0.022], [f * 5.4, 0.1, 0.007]], g); return k.space(0.12, 0.4, 5000, 0.6).out(1.05, 0.15);
+  points: (sr, r) => { // a pencil stroke on paper
+    const k = new Take(sr, r, 0.2); k.noise(0, 0.12, BP, 0.9, t => 2300 + 1500 * t, t => 0.8 * Math.sin(Math.PI * Math.min(1, t / 0.11)) * (0.6 + 0.4 * Math.sin(t * 520))); return k.out(1.2, 0.04);
   },
   tree_crack: (sr, r) => {
     const k = new Take(sr, r, 2.6), snap = (t: number, g: number) => { k.blast(t, k.u(0.0006, 0.0013), g).noise(t, 0.08, BP, 1.3, glide(2400, 900, 0.01), dec(0.011, g * 1.5)).ring(t, [[k.u(300, 380), 0.6, 0.018], [k.u(700, 900), 0.6, 0.012], [k.u(1500, 1900), 0.4, 0.008]], g * 0.7); }; // hardwood, so it goes in splits
@@ -537,3 +537,17 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
     return k.echo([[0.31, 0.32, 1300], [0.74, 0.2, 800]]).space(0.26, 2.2, 1500, 1.5).out(1.25, 0.9);
   },
 };
+
+/** The last stage on anything that fires or goes off. An overloaded microphone, hot air tearing behind the crack, the weight below it, and distance taking the glassy top off. Same length and same peak as before. */
+const rough = (o: Float32Array, sr: number, drive: number, dust: number, top: number): Float32Array => {
+  let e = 0, lo = 0, z = 0, y1 = 0, s = 0x2f6e2b1, pk = 1e-9; const up = 1 - Math.exp(-1 / (sr * 0.001)), dn = 1 - Math.exp(-1 / (sr * 0.05)), cl = 1 - Math.exp(-TAU * 170 / sr), ct = 1 - Math.exp(-TAU * top / sr), n = o.length, R = 1 - TAU * 20 / sr;
+  for (let i = 0; i < n; i++) { const x = o[i], m = x < 0 ? -x : x; e += (m > e ? up : dn) * (m - e); lo += cl * (x - lo); s ^= s << 13; s ^= s >>> 17; s ^= s << 5; const v = clip((x + 0.55 * lo + e * dust * s * 4.656612873e-10) * drive + 0.12 * e); z += ct * (v - z); const d = 0.75 * z + 0.25 * v; o[i] = d; }
+  let x1 = 0; for (let i = 0; i < n; i++) { const x = o[i]; y1 = x - x1 + R * y1; x1 = x; const q = n - 1 - i; o[i] = q < 64 ? y1 * (q / 64) : y1; const m = Math.abs(o[i]); if (m > pk) pk = m; } const g = 0.9 / pk; for (let i = 0; i < n; i++) o[i] *= g; return o;
+};
+/** [drive, torn air, where the top starts to go in Hz]. The Pact's rails keep their whip crack, so they get only a little. */
+const GRIT: Partial<Record<SfxId, [number, number, number]>> = {
+  rifle: [1.7, 0.3, 6500], rifle_3030: [1.7, 0.3, 6500], pistol: [1.5, 0.25, 7000], mg: [1.9, 0.32, 5600], autocannon: [2, 0.34, 5000], tank_gun: [2, 0.3, 4600], arty_fire: [1.9, 0.28, 4000], missile: [1.8, 0.34, 5200], sam: [1.8, 0.34, 5200], rocket: [1.9, 0.36, 4800], gau8: [1.6, 0.25, 5500],
+  explosion_small: [1.8, 0.32, 5000], explosion_shell: [1.9, 0.32, 4600], explosion_arty: [1.9, 0.3, 4200], explosion_bomb: [1.9, 0.3, 3900], collapse: [1.5, 0.2, 5000], metal_hit: [1.7, 0.28, 5200], ricochet: [1.4, 0.3, 6000], land_thud: [1.5, 0.2, 4500],
+  rail_tank: [1.35, 0.16, 7500], rail_burst: [1.35, 0.18, 7500], railgun: [1.3, 0.14, 8000], laser_hit: [1.5, 0.3, 5500], plasma_hit: [1.5, 0.3, 5000], plasma: [1.4, 0.24, 5500], plasma_big: [1.4, 0.24, 5000], laser: [1.4, 0.24, 6000], laser_heavy: [1.4, 0.24, 5500],
+};
+for (const [id, q] of Object.entries(GRIT) as [SfxId, [number, number, number]][]) { const was = SFX[id]; SFX[id] = (sr, r) => rough(was(sr, r), sr, ...q); }

@@ -1,9 +1,9 @@
-/** Development only. Press / to freeze the battle, pin things on screen and bank notes for Claude. Notes go together, when the player says so. Never part of a release build. */
+/** In every copy of the game. Press / to freeze the battle, pin things on screen and bank notes for Claude. Notes stay banked until the player sends them all in one go; `link.ts` decides where they go. */
+import { connect, type Link, type State } from './link';
 import type { Game } from '../game';
 import type { Unit } from '../sim/world';
 
 interface Pin { n: number; x: number; y: number; what: string }
-interface State { live: boolean; bank: { id: string; text: string; shot: boolean; pins: number }[]; sent: { name: string; seen: boolean }[]; replies: { batch: string; at: string; text: string }[] }
 /** The parts of the game this panel reaches into. */
 interface Inner { draw(dt: number): void; keys: Set<string>; recipe: { map: string; seed: number; specs: unknown; rules: unknown; mission: { title: string } | null; log: unknown[]; me: number; team: number } | null }
 
@@ -27,10 +27,6 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 const errors: string[] = [];
 const wasErr = console.error.bind(console); console.error = (...a: unknown[]) => { errors.push(a.map(x => (x instanceof Error ? x.message : String(x))).join(' ').slice(0, 300)); if (errors.length > 10) errors.shift(); wasErr(...a); };
 addEventListener('error', e => { errors.push(e.message); });
-
-async function call(op: string, body?: unknown): Promise<State & { batch?: string }> {
-  const r = await fetch('/__notes/' + op, { method: body ? 'POST' : 'GET', headers: { 'x-notes': '1' }, body: body ? JSON.stringify(body) : undefined }), v = await r.json(); if (!r.ok) throw new Error(v.error ?? 'The dev server refused'); return v;
-}
 
 // ---------------------------------------------------------------- the picture
 let sheet: Promise<string> | null = null;
@@ -87,27 +83,28 @@ function under(g: Game, px: number, py: number): string {
 // ---------------------------------------------------------------- the panel
 export function notes(g: Game): void {
   const css = document.createElement('style'); css.id = 'dn-css'; css.textContent = CSS; document.head.append(css); const room = document.createElement('style'); room.textContent = '#hud .h-goals{top:50px}#shell:not(:empty)~#dn #dn-tab{left:240px;top:2px}'; document.head.append(room); // mission goals start below the button; in menus it sits beside the title
-  const root = document.createElement('div'); root.id = 'dn'; root.innerHTML = `<button id="dn-tab" title="Pause and write a note (/)">Dev notes</button><div id="dn-veil"></div><section id="dn-side" aria-label="Notes to Claude"><div><h2>Notes to Claude</h2><p id="dn-live"></p></div>
+  const root = document.createElement('div'); root.id = 'dn'; root.innerHTML = `<button id="dn-tab" title="Pause, write a note and bank it (/). Send them all in one go">Dev notes</button><div id="dn-veil"></div><section id="dn-side" aria-label="Notes to Claude"><div><h2>Notes to Claude</h2><p id="dn-live"></p></div>
 <textarea id="dn-text" aria-label="Note" placeholder="What did you notice?"></textarea><div id="dn-pic"><img id="dn-img" alt="Screenshot that goes with this note"><p id="dn-pins"></p></div><div id="dn-opt" class="row" style="justify-content:space-between"><label><input type="checkbox" id="dn-shot" checked>Attach screenshot</label><button class="t" data-n="unpin">Clear pins</button></div>
 <div class="row"><button class="b go" data-n="bank" id="dn-bank">Bank note</button><button class="b" data-n="close">Back to game</button></div><div id="dn-err" role="alert"></div>
-<h3 id="dn-h"></h3><div id="dn-list"></div><textarea id="dn-cover" aria-label="Overall comment" placeholder="Overall comment (optional)"></textarea><button class="b go" data-n="send" id="dn-send">Send all</button><h3 id="dn-rh">Replies</h3><div id="dn-rep"></div></section>`; document.body.append(root);
+<h3 id="dn-h"></h3><div id="dn-list"></div><textarea id="dn-cover" aria-label="Overall comment" placeholder="Overall comment (optional)"></textarea><button class="b go" data-n="send" id="dn-send">Send all</button><button class="t" data-n="again" id="dn-again">Save the last file again</button><h3 id="dn-rh">Replies</h3><div id="dn-rep"></div></section>`; document.body.append(root);
   const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById('dn-' + i) as T, text = $<HTMLTextAreaElement>('text'), cover = $<HTMLTextAreaElement>('cover'), shot = $<HTMLInputElement>('shot'), veil = $('veil');
-  let open = false, resume = false, pins: Pin[] = [], pic: { cv: HTMLCanvasElement; hud: boolean } | null = null, ctx: Record<string, unknown> = {}, recipe: unknown = null, st: State | null = null, editing: string | null = null, busy = false, read = +(localStorage.getItem('sf.dn.read') ?? 0);
+  let open = false, resume = false, pins: Pin[] = [], pic: { cv: HTMLCanvasElement; hud: boolean } | null = null, ctx: Record<string, unknown> = {}, recipe: unknown = null, st: State | null = null, editing: string | null = null, busy = false, read = 0, link: Link | null = null; try { read = +(localStorage.getItem('sf.dn.read') ?? 0); } catch { /* no storage here */ }
+  const call = async (op: string, body?: Parameters<Link['call']>[1]) => { if (!link) throw new Error('Still connecting. Try again in a moment.'); return link.call(op, body); };
   try { cover.value = localStorage.getItem('sf.dn.cover') ?? ''; text.value = localStorage.getItem('sf.dn.text') ?? ''; } catch { /* private window */ }
 
   const paint = () => {
     const n = st?.bank.length ?? 0, fresh = (st?.replies.length ?? 0) - read, last = st?.sent.at(-1), waiting = last && !st!.replies.some(r => r.batch === last.name);
     $('tab').textContent = fresh > 0 ? 'Claude replied' : n ? `Dev notes (${n})` : 'Dev notes'; $('tab').classList.toggle('new', fresh > 0);
-    $('live').textContent = !st ? 'The dev server is not answering. Nothing can be saved.' : waiting && last.seen ? 'Claude has your last batch and is working on it.' : st.live ? 'Claude is listening. Click the game or the picture to pin things.' : 'Claude is not listening now. Sent notes will wait; say "check the notes" in the chat.';
+    $('live').textContent = !link ? 'Connecting. You can write now and bank it in a moment.' : !st ? 'Notes cannot be saved here just now.' : st.mode === 'file' ? 'Notes are banked in this browser. Send all saves them as one file: drop it into the chat with Claude.' : st.mode === 'page' ? 'Notes are banked with this page. Send all, then say "check the notes" in the chat with Claude.' : waiting && last.seen ? 'Claude has your last batch and is working on it.' : st.live ? 'Claude is listening. Click the game or the picture to pin things.' : 'Claude is not listening now. Sent notes will wait; say "check the notes" in the chat.';
     $('h').textContent = n ? `Banked (${n})` : 'Nothing banked yet'; $('list').innerHTML = (st?.bank ?? []).map(b => `<div class="n"><div>${esc(b.text) || 'Screenshot only'}</div><div class="row"><span>${[b.shot ? 'screenshot' : '', b.pins ? `${b.pins} pin${b.pins > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')}</span><span class="row"><button class="t" data-n="edit" data-id="${b.id}">Edit</button><button class="t" data-n="drop" data-id="${b.id}">Delete</button></span></div></div>`).join('');
-    $<HTMLButtonElement>('send').disabled = busy || !st || !(n || cover.value.trim()); $('send').textContent = n ? `Send ${n} to Claude` : 'Send to Claude'; $<HTMLButtonElement>('bank').disabled = busy || !st; $('bank').textContent = editing ? 'Save changes' : 'Bank note'; $('pic').style.display = !editing && shot.checked && pic ? '' : 'none'; $('opt').style.display = editing ? 'none' : '';
-    $('rh').style.display = st?.replies.length ? '' : 'none'; $('rep').innerHTML = (st?.replies ?? []).slice(-6).reverse().map(r => `<div class="n"><div>${esc(r.text)}</div><div class="row"><span>${esc(r.batch)}</span></div></div>`).join('');
+    $<HTMLButtonElement>('send').disabled = busy || !st || !(n || cover.value.trim()); $('send').textContent = st?.mode === 'file' ? (n ? `Save ${n} as one file` : 'Save as one file') : n ? `Send ${n} to Claude` : 'Send to Claude'; $<HTMLButtonElement>('bank').disabled = busy || !st; $('bank').textContent = editing ? 'Save changes' : 'Bank note'; $('pic').style.display = !editing && shot.checked && pic ? '' : 'none'; $('opt').style.display = editing ? 'none' : '';
+    $('again').style.display = st?.mode === 'file' && st.sent.length ? '' : 'none'; $('rh').style.display = st?.replies.length ? '' : 'none'; $('rep').innerHTML = (st?.replies ?? []).slice(-6).reverse().map(r => `<div class="n"><div>${esc(r.text)}</div><div class="row"><span>${esc(r.batch)}</span></div></div>`).join('');
     veil.innerHTML = editing ? '' : pins.map(p => `<div class="pin" style="left:${p.x}px;top:${p.y}px">${p.n}</div>`).join(''); $('pins').textContent = pins.map(p => `${p.n}: ${p.what}`).join('\n'); $('pins').style.whiteSpace = 'pre-wrap';
   };
   const keep = () => { try { localStorage.setItem('sf.dn.cover', cover.value); if (!editing) localStorage.setItem('sf.dn.text', text.value); } catch { /* private window */ } };
   const fresh = () => { pins = []; if (pic) $<HTMLImageElement>('img').src = finish(pic.cv, pins); };
-  const tell = (e: unknown) => { $('err').textContent = e instanceof Error ? e.message : String(e); };
-  const pull = async () => { try { st = await call('state'); } catch { st = null; } if (st && st.replies.length < read) read = st.replies.length; if (open && st) { read = st.replies.length; localStorage.setItem('sf.dn.read', String(read)); } paint(); };
+  const tell = (e: unknown) => { $('err').textContent = (e as Error | null)?.message ?? String(e); };
+  const pull = async () => { try { st = await call('state'); } catch { st = null; } if (st && st.replies.length < read) read = st.replies.length; if (open && st) { read = st.replies.length; try { localStorage.setItem('sf.dn.read', String(read)); } catch { /* no storage here */ } } paint(); };
 
   async function show() {
     if (open || busy) return; busy = true; const fighting = !!g.w && !g.attract, n = g as unknown as Inner; resume = fighting && !g.paused; if (fighting) g.paused = true; n.keys.clear();
@@ -128,7 +125,7 @@ export function notes(g: Game): void {
 
   root.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return; if (b.id === 'dn-tab') { void show(); return; } const id = b.dataset.id ?? '';
-    switch (b.dataset.n) { case 'bank': void bank(); break; case 'send': void send(); break; case 'close': hide(); break; case 'unpin': fresh(); paint(); break; case 'drop': if (editing === id) { editing = null; text.value = ''; } void run(() => call('drop', { id })); break; case 'edit': editing = id; text.value = st!.bank.find(q => q.id === id)?.text ?? ''; paint(); text.focus(); break; }
+    switch (b.dataset.n) { case 'bank': void bank(); break; case 'send': void send(); break; case 'close': hide(); break; case 'again': void run(() => call('again')); break; case 'unpin': fresh(); paint(); break; case 'drop': if (editing === id) { editing = null; text.value = ''; } void run(() => call('drop', { id })); break; case 'edit': editing = id; text.value = st!.bank.find(q => q.id === id)?.text ?? ''; paint(); text.focus(); break; }
   });
   shot.addEventListener('change', paint); root.addEventListener('input', () => { keep(); $<HTMLButtonElement>('send').disabled = !st || !(st.bank.length || cover.value.trim()); });
   const pin = (x: number, y: number) => { if (editing || !pic || pins.length >= 9) return; pins.push({ n: pins.length + 1, x, y, what: under(g, x, y) }); shot.checked = true; $<HTMLImageElement>('img').src = finish(pic.cv, pins); paint(); text.focus(); };
@@ -142,5 +139,5 @@ export function notes(g: Game): void {
     e.stopImmediatePropagation(); if (e.isComposing) return; if (e.key === 'Escape') { e.preventDefault(); if (editing) { editing = null; text.value = localStorage.getItem('sf.dn.text') ?? ''; paint(); } else hide(); }
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } else if (e.key === 'Enter' && !e.shiftKey && e.target === text) { e.preventDefault(); void bank(); }
   }, true);
-  void pull(); setInterval(() => { if (!busy) void pull(); }, 3000); setTimeout(() => void styles(), 3000);
+  void connect().then(l => { link = l; void pull(); if (l.every) setInterval(() => { if (!busy && (open || l.mode === 'live' || !document.hidden)) void pull(); }, l.every); }); setTimeout(() => void styles(), 3000);
 }

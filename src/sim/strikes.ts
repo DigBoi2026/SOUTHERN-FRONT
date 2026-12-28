@@ -6,7 +6,7 @@ import { STRIKE_DMG, SUPPORT, type SupportId } from './units';
 import type { Shell, Strike, Unit, World } from './world'; import { drop } from './ghostbat';
 
 /** The rounds these supports use. The renderer draws them itself and must not treat them as ordinary shells. */
-export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'cessna', 'sea', 'pass', 'napalm']);
+export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'cessna', 'sea', 'pass', 'napalm', 'guided']);
 /** Seconds the fuel hangs in the air before it lights; seconds from the quiet entry to the ground letting go; how long a pilotless plane is in sight; seconds between sea missiles. */
 export const MIST = 2.4, HEAVE = 1.3, FLIGHT = 11, SEA_GAP = 0.55, SEA_N = 5;
 /** The low pass: seconds along the line, half its width, and how long a squad in the open is knocked silly. */
@@ -34,7 +34,7 @@ export function call(w: World, id: SupportId, T: Team, c: number, sid: number, t
   else if (id === 'bushfire') { const n = 9; for (let i = 0; i < n; i++) put('napalm', lerp(x, x2, i / (n - 1)) + w.rng.range(-3, 3), lerp(z, z2, i / (n - 1)) + w.rng.range(-3, 3), t + i * 0.12, 190, 10); }
   else if (id === 'seastrike') {
     const L = w.list.filter(u => !ours(u, T) && (up(u) || u.state === 'disabled') && u.def.cls !== 'air' && dist(u.x, u.z, x, z) < r && w.spotted(u, T)).sort((a, b) => b.def.cost - a.def.cost), used = new Set<number>(); st.pts = [];
-    for (let i = 0; i < SEA_N; i++) { const u = L.find(q => !used.has(q.bld >= 0 && q.state === 'garrison' ? -1 - q.bld : q.id)); let px: number, pz: number; if (u) { used.add(u.bld >= 0 && u.state === 'garrison' ? -1 - u.bld : u.id); px = u.x; pz = u.z; } else { const a = w.rng.range(0, 6.283), q = r * 0.7 * Math.sqrt(w.rng.next()); px = x + Math.cos(a) * q; pz = z + Math.sin(a) * q; } st.pts.push({ x: px, z: pz, t: t + i * SEA_GAP, u: u ? u.id : -1 }); put('sea', px, pz, t + i * SEA_GAP, 1150, 11); }
+    for (let i = 0; i < SEA_N; i++) { const u = L.find(q => !used.has(q.bld >= 0 && q.state === 'garrison' ? -1 - q.bld : q.id)); let px: number, pz: number; if (u) { used.add(u.bld >= 0 && u.state === 'garrison' ? -1 - u.bld : u.id); px = u.x; pz = u.z; } else { const a = w.rng.range(0, 6.283), q = r * 0.7 * Math.sqrt(w.rng.next()); px = x + Math.cos(a) * q; pz = z + Math.sin(a) * q; } st.pts.push({ x: px, z: pz, t: t + i * SEA_GAP, u: u ? u.id : -1 }); put('sea', px, pz, t + i * SEA_GAP, 1500, 14); }
   } else return false;
   return true;
 }

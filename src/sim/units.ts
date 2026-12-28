@@ -20,7 +20,7 @@ export interface Weapon {
   salvo?: number;                      // missiles before the long reload
 }
 
-export type AbilityId = 'sprint' | 'tandem' | 'mines' | 'lase' | 'dismount' | 'detect' | 'smoke' | 'heavyround' | 'overwatch' | 'overdrive' | 'flares' | 'rocketrun' | 'entrench' | 'release' | 'dome';
+export type AbilityId = 'sprint' | 'tandem' | 'mines' | 'lase' | 'dismount' | 'detect' | 'smoke' | 'heavyround' | 'overwatch' | 'overdrive' | 'flares' | 'rocketrun' | 'entrench' | 'release' | 'dome' | 'airburst' | 'gustav' | 'crewshot' | 'skyshot' | 'thermo' | 'antimat' | 'lowshot';
 export interface AbilityDef { id: AbilityId; name: string; cd: number; dur: number; desc: string; }
 export const ABILITIES: Record<AbilityId, AbilityDef> = {
   sprint:     { id: 'sprint', name: 'Sprint', cd: 35, dur: 8, desc: 'Move at double pace for 8 seconds.' },
@@ -34,21 +34,36 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   overwatch:  { id: 'overwatch', name: 'Radar overwatch', cd: 50, dur: 15, desc: 'Range up 30% and reload halved for 15 seconds.' },
   overdrive:  { id: 'overdrive', name: 'Field overhaul', cd: 50, dur: 12, desc: 'Triple repair rate for 12 seconds.' },
   flares:     { id: 'flares', name: 'Flares', cd: 30, dur: 6, desc: 'Incoming missiles miss for 6 seconds.' },
-  rocketrun:  { id: 'rocketrun', name: 'Rocket run', cd: 45, dur: 0, desc: 'Click a target: saturates the area with Hydra rockets.' },
+  rocketrun:  { id: 'rocketrun', name: 'Missile salvo', cd: 45, dur: 0, desc: 'Click a target. Click a spot on the map: eight heavy missiles land there one after another. Hold F while they fly to drag them with the mouse.' },
+  airburst:   { id: 'airburst', name: 'Airburst shell', cd: 45, dur: 0, desc: 'Click an aircraft: a proximity-fused shell bursts beside it. The only way the main gun can touch one.' },
+  gustav:     { id: 'gustav', name: 'Anti-tank rocket', cd: 45, dur: 0, desc: 'Click a tank or vehicle: a shoulder-fired rocket that bites through armour nothing else they carry can scratch.' },
+  crewshot:   { id: 'crewshot', name: 'Anti-tank rocket', cd: 45, dur: 0, desc: 'Click a tank or vehicle: the crew lean out and fire a shoulder rocket at it.' },
+  skyshot:    { id: 'skyshot', name: 'Anti-air missile', cd: 45, dur: 0, desc: 'Click an aircraft: one homing missile, straight away.' },
+  thermo:     { id: 'thermo', name: 'Thermobaric rocket', cd: 45, dur: 0, desc: 'Click infantry: a pressure blast that clears squads out of buildings, trenches and sandbags.' },
+  antimat:    { id: 'antimat', name: 'Armour-piercing round', cd: 40, dur: 0, desc: 'Click a vehicle: one heavy round straight through the engine bay.' },
+  lowshot:    { id: 'lowshot', name: 'Low-angle shot', cd: 50, dur: 0, desc: 'Click a vehicle: an anti-air missile fired flat along the ground.' },
   release:    { id: 'release', name: 'Release swarm', cd: 9999, dur: 7, desc: 'Once only. Stops, opens the container and empties it: 96 drones that dive on any enemy they come across for about 20 seconds. The empty truck drives home and frees its place at once.' },
   dome:       { id: 'dome', name: 'Raise dome', cd: 34, dur: 20, desc: 'Parks and raises a shield 60 metres across for 20 seconds. Friends inside take 70% less from anyone outside. Enough fire bursts it early. Walk in under it and it does nothing.' },
   entrench:   { id: 'entrench', name: 'Dig in', cd: 20, dur: 30, desc: 'Take 35% less damage while stationary.' },
 };
 /** Abilities that wait for the next click, and what that click has to be on. The rest work at once. */
-export const ABILITY_AIM: Partial<Record<AbilityId, 'enemy' | 'ground'>> = { tandem: 'enemy', heavyround: 'enemy', lase: 'enemy', rocketrun: 'ground', smoke: 'ground', mines: 'ground' };
+export const ABILITY_AIM: Partial<Record<AbilityId, 'enemy' | 'ground'>> = { tandem: 'enemy', heavyround: 'enemy', lase: 'enemy', rocketrun: 'ground', smoke: 'ground', mines: 'ground', airburst: 'enemy', gustav: 'enemy', crewshot: 'enemy', skyshot: 'enemy', thermo: 'enemy', antimat: 'enemy', lowshot: 'enemy' };
 /** How far each can be thrown or pointed. */
-export const ABILITY_REACH: Partial<Record<AbilityId, number>> = { lase: 230, rocketrun: 170, smoke: 45, mines: 8 };
+export const ABILITY_REACH: Partial<Record<AbilityId, number>> = { lase: 230, rocketrun: 170, smoke: 45, mines: 8, airburst: 150, gustav: 100, crewshot: 100, skyshot: 160, thermo: 130, antimat: 170, lowshot: 180 };
 /** The kind of weapon that fires the special round. */
 export const SPECIAL: Partial<Record<AbilityId, WeaponKind>> = { tandem: 'missile', heavyround: 'shell' };
 /** The heaviest vehicle of each branch: 2 drives through small buildings, fences and trees, 1 through fences and trees. Everyone else finds a way round. */
 export const CRUSH: Record<string, 1 | 2> = { abrams: 2, hercules: 2, bushmaster: 1 };
-/** One key for each ability, for good: F strikes, R moves or looks, C protects. No unit has two on the same key. */
-export const ABILITY_KEY: Record<AbilityId, 'F' | 'R' | 'C'> = { tandem: 'F', heavyround: 'F', rocketrun: 'F', lase: 'F', release: 'F', sprint: 'R', dismount: 'R', detect: 'R', overwatch: 'R', overdrive: 'R', smoke: 'C', flares: 'C', mines: 'C', entrench: 'C', dome: 'F' };
+/** One key for each ability, for good: F strikes, R moves or looks, C protects. A unit with two on F also points at two different things, so the click decides which it is. */
+export const ABILITY_KEY: Record<AbilityId, 'F' | 'R' | 'C'> = { tandem: 'F', heavyround: 'F', rocketrun: 'F', lase: 'F', release: 'F', sprint: 'R', dismount: 'R', detect: 'R', overwatch: 'R', overdrive: 'R', smoke: 'C', flares: 'C', mines: 'C', entrench: 'C', dome: 'F', airburst: 'F', gustav: 'F', crewshot: 'R', skyshot: 'F', thermo: 'F', antimat: 'F', lowshot: 'F' };
+/** One shot each at a kind of target the unit's own weapons cannot hurt: what it may be fired at, and the round itself. Homing, and too heavy to glance off anything. */
+const one = (name: string, dmg: number, speed: number, acc: number, vs: Partial<Record<ArmourClass, number>>, splash?: number): Weapon => ({ name, kind: 'missile', dmg: dmg / 2 /* it is fired as a special round, at double */, reload: 1, range: 100, speed, acc, vs: { inf: 0, light: 0, heavy: 0, air: 0, struct: 0.5, ...vs }, mount: 'free', ...(splash ? { splash } : {}) });
+export const EXTRA: Partial<Record<AbilityId, { on: ArmourClass[]; w: Weapon }>> = {
+  airburst: { on: ['air'], w: one('Airburst shell', 620, 210, 0.85, { air: 1 }) }, gustav: { on: ['heavy', 'light'], w: one('Anti-tank rocket', 620, 95, 0.9, { heavy: 1, light: 0.8 }) }, crewshot: { on: ['heavy', 'light'], w: one('Anti-tank rocket', 620, 95, 0.9, { heavy: 1, light: 0.8 }) },
+  skyshot: { on: ['air'], w: one('Anti-air missile', 480, 130, 0.85, { air: 1 }) }, thermo: { on: ['inf'], w: one('Thermobaric rocket', 420, 90, 0.95, { inf: 1, struct: 1 }, 7) }, antimat: { on: ['heavy', 'light'], w: one('Armour-piercing round', 460, 320, 0.95, { heavy: 1, light: 1 }) }, lowshot: { on: ['heavy', 'light'], w: one('Low-angle missile', 760, 130, 0.9, { heavy: 1, light: 1 }) },
+};
+/** Who carries which. */
+const CARRIES: Record<string, AbilityId> = { abrams: 'airburst', boxer: 'airburst', ute: 'gustav', bushmaster: 'gustav', at: 'thermo', manpad: 'gustav', recon: 'antimat', militia: 'gustav', dingo: 'skyshot', gundingo: 'gustav', apache: 'skyshot', tiger: 'thermo', littlebird: 'antimat', nasams: 'lowshot', hercules: 'gustav', swarm: 'crewshot', aegis: 'crewshot' };
 
 export interface UnitDef {
   id: string; name: string; enemyName: string; short: string;
@@ -89,12 +104,12 @@ export const UNITS: Record<string, UnitDef> = {
   gundingo: { id: 'gundingo', name: 'Gun Dingos', enemyName: 'Fenrir Hound', short: 'DNG', cls: 'inf', cost: 200, hp: 420, speed: 13.5, turn: 9, radius: 2, sight: 125, armour: [1, 1, 1], only: 1, beast: true,
     weapons: [{ ...mg(9.5, 98, 0.35), name: 'Back-mounted .50 cal', vs: { inf: 1, light: 0.8, heavy: 0.16, air: 0.35, struct: 0.06 } }],
     abilities: ['sprint'], roles: ['infantry'], squad: 2, drop: 'chute', desc: 'Two cyber dingos with heavy machine guns on their backs. Fast flankers.' },
-  bushmaster: { id: 'bushmaster', name: 'Bushmaster PMV', enemyName: 'Drover APC', short: 'PMV', shelved: true, cls: 'light', cost: 200, hp: 520, speed: 17, turn: 1.9, radius: 3.8, sight: 105, armour: [0.95, 1, 1.15],
+  bushmaster: { id: 'bushmaster', name: 'Bushmaster PMV', enemyName: 'Drover APC', short: 'PMV', half: true, cls: 'light', cost: 200, hp: 520, speed: 17, turn: 1.9, radius: 3.8, sight: 105, armour: [0.95, 1, 1.15],
     weapons: [{ ...mg(7.5, 100, 0.4), name: 'Remote .50 cal' }], abilities: ['dismount'], roles: ['armour'], carry: 1, drop: 'chute', desc: 'Carries a squad, patches up infantry nearby, and drives through fences.' },
   hawkei: { id: 'hawkei', name: 'Hawkei PMV-L', enemyName: 'Lynx Scout', short: 'HWK', shelved: true, cls: 'light', cost: 200, hp: 400, speed: 21, turn: 2.4, radius: 3, sight: 150, armour: [1, 1.05, 1.2],
     weapons: [{ ...mg(7, 105, 0.4), name: 'Remote .50 cal' }], abilities: ['detect'], roles: ['infantry', 'air'], reveal: 0.6, drop: 'chute', desc: 'Fast eyes. Raise the mast to find hidden units.' },
   ute: { id: 'ute', name: 'HiLux Gun Ute', enemyName: 'Strix Scout Robot', short: 'UTE', cls: 'light', cost: 110, hp: 230, speed: 22, turn: 2.6, radius: 2.9, sight: 115, armour: [1.05, 1.1, 1.2],
-    weapons: [{ ...mg(7.5, 100, 0.45), name: '.50 cal on a post', mount: 'turret' }], abilities: [], roles: ['armour'], drop: 'chute', desc: 'Someone\'s farm ute with a heavy machine gun. Cheap, quick, made of tin.' },
+    weapons: [{ ...mg(7.5, 100, 0.45), name: '.50 cal on a post', mount: 'turret' }], abilities: ['dismount'], carry: 1, roles: ['armour'], drop: 'chute', desc: 'Someone\'s farm ute with a heavy machine gun. Cheap, quick, made of tin. A squad fits on the tray.' },
   utegun: { id: 'utegun', name: 'LandCruiser Recoilless', enemyName: 'Strix Hunter Robot', short: 'RCL', shelved: true, cls: 'light', cost: 175, hp: 240, speed: 20, turn: 2.4, radius: 3, sight: 105, armour: [1.05, 1.1, 1.2],
     weapons: [{ name: '106 mm recoilless rifle', kind: 'shell', dmg: 125, reload: 7, range: 120, speed: 230, acc: 0.78, splash: 3, vs: { inf: 0.3, light: 1.1, heavy: 0.8, air: 0, struct: 0.7 }, mount: 'turret' }], abilities: [], roles: ['armour', 'infantry'], drop: 'chute', desc: 'An old tank killer on an older tray. Hit from the side, then leave.' },
   uteaa: { id: 'uteaa', name: 'Unimog Flak Truck', enemyName: 'Strix Air Guard', short: 'FLK', shelved: true, cls: 'light', cost: 225, hp: 300, speed: 16, turn: 2, radius: 3.4, sight: 125, armour: [1.05, 1.1, 1.2],
@@ -148,7 +163,8 @@ export const SLOWER = 2, HARDER = 2.6;
 export function heavier(d: UnitDef) { d.weapons = d.weapons.map(w => ({ ...w, reload: w.reload * SLOWER, dmg: w.dmg * HARDER })); }
 for (const d of Object.values(UNITS)) heavier(d);
 /** Round 5 vote: fewer fighting vehicles, each half as tough again and half as hard-hitting again, for about a fifth more points. What is meant to stop them grows by less. */
-export const PUNCH: Record<string, [hp: number, dmg: number, cost: number]> = { abrams: [1.5, 1.5, 850], m1a1: [1.5, 1.5, 700], redback: [1.5, 1.5, 800], boxer: [1.5, 1.5, 600], apache: [1.5, 1.5, 850], at: [1.1, 1.3, 250], nasams: [1.2, 1.15, 500], fort_at: [1.3, 1.4, 90], fort_aa: [1.3, 1.25, 90], fort_mg: [1.3, 1, 60] };
+for (const [id, a] of Object.entries(CARRIES)) UNITS[id].abilities = [...UNITS[id].abilities, a];
+export const PUNCH: Record<string, [hp: number, dmg: number, cost: number]> = { abrams: [1.5, 1.75, 850], m1a1: [1.5, 1.5, 700], redback: [1.5, 1.5, 800], boxer: [1.5, 1.5, 600], apache: [1.5, 1.7, 850], at: [1.1, 1.45, 250], nasams: [1.2, 1.15, 500], fort_at: [1.3, 1.4, 90], fort_aa: [1.3, 1.25, 90], fort_mg: [1.3, 1, 60] };
 for (const [id, [h, k, cost]] of Object.entries(PUNCH)) { const d = UNITS[id]; d.hp = Math.round(d.hp * h); d.cost = cost; d.weapons = d.weapons.map(w => ({ ...w, dmg: w.dmg * k })); }
 
 /** Everything moves a little slower than the table says, and vehicles turn a little heavier. Weapons are untouched. */
@@ -176,8 +192,30 @@ export function priceFor(id: string, role: Role, team: 0 | 1 = 0): number | null
   if (d.roles.includes(role)) return Math.round(d.cost * k);
   return d.roles.length ? Math.round((d.cost * k * SURCHARGE) / 5) * 5 : null;
 }
+/** What a squad can ride to the fight in. One comes at half price, and without the charge for another class, with every squad in the same order. */
+export const RIDES = ['ute', 'bushmaster'], RIDE_OFF = 0.5;
+/** What a whole order costs. */
+export function orderCost(ids: readonly string[], role: Role, team: 0 | 1 = 0): number {
+  let squads = ids.filter(i => UNITS[i].cls === 'inf' && !UNITS[i].beast).length, sum = 0; for (const id of ids) { const p = priceFor(id, role, team); if (p === null) continue; if (RIDES.includes(id) && !(id === 'ute' && team === 1) && squads > 0) { squads--; sum += Math.min(p, Math.round((UNITS[id].cost * (DISCOUNT[team][id] ?? 1) * RIDE_OFF) / 5) * 5); } else sum += p; } return sum;
+}
+/** Ready-made groups for one click in the buy panel, by class and side. */
+export interface Group { name: string; ids: string[]; why: string }
+export const GROUPS: Record<Role, [Group[], Group[]]> = {
+  infantry: [
+    [{ name: 'Hold a point', ids: ['at', 'militia', 'ute'], why: 'Stops tanks and squads. Both ride in.' }, { name: 'Tank hunters', ids: ['at', 'at', 'ute'], why: 'Two Javelin squads on two utes.' }, { name: 'Watch and guard', ids: ['recon', 'manpad', 'ute'], why: 'Eyes on the ground and the sky.' }],
+    [{ name: 'Hold a point', ids: ['at', 'manpad', 'bushmaster', 'bushmaster'], why: 'Stops tanks and aircraft. Both ride in.' }, { name: 'Tank hunters', ids: ['at', 'at', 'bushmaster', 'bushmaster'], why: 'Two rail lances, a carrier each.' }, { name: 'Hunting party', ids: ['recon', 'gundingo', 'bushmaster'], why: 'A marksman with a hound to flush them out.' }]],
+  armour: [
+    [{ name: 'Tank and escort', ids: ['abrams', 'ute'], why: 'The utes look ahead, the tank does the work.' }, { name: 'Fast flank', ids: ['boxer', 'ute'], why: 'Round the side before they turn.' }],
+    [{ name: 'Tank and escort', ids: ['abrams', 'ute'], why: 'A scout robot finds them for the tank.' }, { name: 'Fast flank', ids: ['boxer', 'ute'], why: 'Round the side before they turn.' }]],
+  air: [
+    [{ name: 'Hunter pair', ids: ['apache', 'littlebird'], why: 'One finds and marks, one kills.' }, { name: 'Sky guard', ids: ['tiger', 'littlebird'], why: 'Clears their aircraft and air defence.' }],
+    [{ name: 'Hunter pair', ids: ['apache', 'littlebird'], why: 'One finds and marks, one kills.' }, { name: 'Sky guard', ids: ['tiger', 'littlebird'], why: 'Clears their aircraft and air defence.' }]],
+  support: [
+    [{ name: 'Backbone', ids: ['nasams', 'hercules'], why: 'Covers the sky and mends the armour.' }, { name: 'One big punch', ids: ['swarm', 'hercules'], why: '96 drones, then repairs.' }],
+    [{ name: 'Backbone', ids: ['nasams', 'hercules'], why: 'Covers the sky and mends the armour.' }, { name: 'Shield wall', ids: ['aegis', 'hercules'], why: 'A dome to fight under, and repairs.' }]],
+};
 /** Four to a class: armour, infantry (one kind of dog each), air, support. */
-export const BUY_ORDER = ['abrams', 'boxer', 'ute', 'at', 'manpad', 'recon', 'militia', 'dingo', 'gundingo', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules', 'swarm', 'aegis'];
+export const BUY_ORDER = ['abrams', 'boxer', 'ute', 'bushmaster', 'at', 'manpad', 'recon', 'militia', 'dingo', 'gundingo', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules', 'swarm', 'aegis'];
 
 // ---------------------------------------------------------------- artillery fire missions
 export type MissionType = 'standard' | 'concentrated' | 'rolling' | 'smoke' | 'illum' | 'suppress';
@@ -194,18 +232,18 @@ export const FIRE_MISSIONS: Record<MissionType, FireMission> = {
 // ---------------------------------------------------------------- tactical support menu
 /** Round 4 vote: about a third as many area strikes, each heavier and with a longer warning. */
 export const STRIKE_DMG = 1.5;
-for (const m of Object.values(FIRE_MISSIONS)) if (m.dmg > 0) { m.cd *= 3; m.aim += 3; m.dmg *= STRIKE_DMG; }
+for (const m of Object.values(FIRE_MISSIONS)) if (m.dmg > 0) { m.cd *= 3; m.aim += 3; m.dmg *= STRIKE_DMG * 1.35; m.blast *= 1.2; }
 
-export type SupportId = 'lowpass' | 'cessna' | 'bushfire' | 'buster' | 'fuelair' | 'seastrike' | 'drone' | 'smoke' | 'supplies' | 'airborne' | 'repair' | 'arty' | 'gunships' | 'precision' | 'rod' | 'lance' | 'heavyarty' | 'rockets' | 'gunrun' | 'carpet' | 'ion' | 'shrikerun' | 'emp' | 'ghostbat' | 'nuke';
-export interface SupportDef { id: SupportId; name: string; cost: number; delay: number; radius: number; tier: 0 | 1 | 2 | 3; line?: boolean; /** metres of line it covers, 180 if not given */ len?: number; /** the one side that has it */ only?: 0 | 1; cd: number; desc: string; hostile: boolean; /** the Pact's own version of a job both sides do */ /** the figures below are final: no surcharge for being hostile */ set?: boolean; /** kept for the story missions, not on the menu */ shelved?: boolean; pact?: { name: string; desc: string; /** its price, when the job is a bigger one */ cost?: number }; }
+export type SupportId = 'lowpass' | 'cessna' | 'bushfire' | 'buster' | 'fuelair' | 'seastrike' | 'drone' | 'smoke' | 'supplies' | 'airborne' | 'repair' | 'arty' | 'gunships' | 'precision' | 'rod' | 'lance' | 'heavyarty' | 'rockets' | 'gunrun' | 'carpet' | 'ion' | 'shrikerun' | 'emp' | 'ghostbat' | 'nuke' | 'skylance' | 'pods' | 'mend' | 'brigade';
+export interface SupportDef { id: SupportId; name: string; cost: number; delay: number; radius: number; tier: 0 | 1 | 2 | 3; line?: boolean; /** two clicks: who, then where */ two?: boolean; /** metres of line it covers, 180 if not given */ len?: number; /** the one side that has it */ only?: 0 | 1; cd: number; desc: string; hostile: boolean; /** the Pact's own version of a job both sides do */ /** the figures below are final: no surcharge for being hostile */ set?: boolean; /** kept for the story missions, not on the menu */ shelved?: boolean; pact?: { name: string; desc: string; /** its price, when the job is a bigger one */ cost?: number }; }
 export const SUPPORT: Record<SupportId, SupportDef> = {
   drone:     { id: 'drone', name: 'Recon drone', cost: 3, delay: 4, radius: 95, tier: 0, cd: 15, hostile: false, desc: 'Watches a wide area for a minute. Unarmed.', pact: { name: 'Shrike drone', cost: 6, desc: 'Armed. Circles high for 45 seconds and shows you the area. It locks on to the dearest target for three seconds, then drops a rail dart. Smoke or a building breaks the lock.' } },
   smoke:     { id: 'smoke', name: 'Smoke screen', cost: 4, delay: 5, radius: 26, tier: 0, cd: 15, hostile: false, desc: 'Wide smoke screen for 25 seconds.', pact: { name: 'Black fog', desc: 'Wide screen that blinds eyes and sensors for 25 seconds.' } },
-  lowpass:   { id: 'lowpass', name: 'Low pass', cost: 6, delay: 4, radius: 24, tier: 0, line: true, len: 260, cd: 40, hostile: true, set: true, desc: 'Drag a line. An F-35 goes supersonic at rooftop height. Nobody dies, but squads in the open cannot move or shoot for 6 seconds. Follow it in.', pact: { name: 'Screamer', desc: 'Drag a line. A Pact jet goes supersonic at rooftop height. Squads in the open cannot move or shoot for 6 seconds. Follow it in.' } },
-  cessna:    { id: 'cessna', name: 'Cessna full of C4', cost: 12, delay: 11, radius: 21, tier: 0, cd: 45, hostile: true, set: true, desc: 'No pilot, no plan B. It putters in over the trees for 11 seconds. Anti-air can bring it down short. If nothing does, a building goes.', pact: { name: 'Courier', desc: 'A cargo drone carrying nothing but explosive. It takes 11 seconds to arrive. Anti-air can bring it down short.' } },
-  bushfire:  { id: 'bushfire', name: 'Bushfire napalm', cost: 14, delay: 7, radius: 14, tier: 1, line: true, len: 110, cd: 75, hostile: true, set: true, desc: 'Drag a line. Napalm lights 110 metres of it, then the wind takes over. It runs fast through grass, crops and trees, burns whoever stays and hides whoever is behind it. It does not care whose side you are on.', pact: { name: 'Burn line', desc: 'Drag a line. Incendiaries light 110 metres of it, then the wind takes over. It runs fast, burns whoever stays and hides whoever is behind it, on either side.' } },
+  lowpass:   { id: 'lowpass', only: 0, name: 'Low pass', cost: 6, delay: 4, radius: 24, tier: 0, line: true, len: 260, cd: 40, hostile: true, set: true, desc: 'Drag a line. An F-35 goes supersonic at rooftop height. Nobody dies, but squads in the open cannot move or shoot for 6 seconds. Follow it in.', pact: { name: 'Screamer', desc: 'Drag a line. A Pact jet goes supersonic at rooftop height. Squads in the open cannot move or shoot for 6 seconds. Follow it in.' } },
+  cessna:    { id: 'cessna', only: 0, name: 'Cessna full of C4', cost: 12, delay: 11, radius: 21, tier: 0, cd: 45, hostile: true, set: true, desc: 'No pilot, no plan B. It putters in over the trees for 11 seconds. Anti-air can bring it down short. If nothing does, a building goes.', pact: { name: 'Courier', desc: 'A cargo drone carrying nothing but explosive. It takes 11 seconds to arrive. Anti-air can bring it down short.' } },
+  bushfire:  { id: 'bushfire', only: 0, name: 'Bushfire napalm', cost: 14, delay: 7, radius: 14, tier: 1, line: true, len: 110, cd: 75, hostile: true, set: true, desc: 'Drag a line. Napalm lights 110 metres of it, then the wind takes over. It runs fast through grass, crops and trees, burns whoever stays and hides whoever is behind it. It does not care whose side you are on.', pact: { name: 'Burn line', desc: 'Drag a line. Incendiaries light 110 metres of it, then the wind takes over. It runs fast, burns whoever stays and hides whoever is behind it, on either side.' } },
   buster:    { id: 'buster', name: 'Bunker buster', cost: 18, delay: 8, radius: 26, tier: 1, cd: 60, hostile: true, set: true, desc: 'It goes in quietly. A second later the ground rushes up, then drops. Buildings in the circle come down with everyone inside.', pact: { name: 'Deep rod', desc: 'A rod from orbit goes in quietly. A second later the ground rushes up, then drops. Buildings in the circle come down with everyone inside.' } },
-  fuelair:   { id: 'fuelair', name: 'Fuel-air bomb', cost: 26, delay: 11, radius: 46, tier: 2, cd: 90, hostile: true, set: true, desc: 'A mist spreads for two seconds, then the air itself burns. Cover does not help. Hard to time: anything moving is gone before it lights.', pact: { name: 'Plasma bloom', desc: 'A violet mist spreads for two seconds, then the air itself burns. Cover does not help. Hard to time against anything that moves.' } },
+  fuelair:   { id: 'fuelair', only: 0, name: 'Fuel-air bomb', cost: 26, delay: 11, radius: 46, tier: 2, cd: 90, hostile: true, set: true, desc: 'A mist spreads for two seconds, then the air itself burns. Cover does not help. Hard to time: anything moving is gone before it lights.', pact: { name: 'Plasma bloom', desc: 'A violet mist spreads for two seconds, then the air itself burns. Cover does not help. Hard to time against anything that moves.' } },
   seastrike: { id: 'seastrike', name: 'Sea strike', cost: 30, delay: 12, radius: 80, tier: 2, cd: 100, hostile: true, set: true, desc: 'Five cruise missiles from a destroyer offshore. They pick the five dearest things you can see in the circle and skim in over the roofs. Anti-air can stop some.', pact: { name: 'Dart salvo', desc: 'Five hypersonic darts from a ship offshore. They pick the five dearest things you can see in the circle. Anti-air can stop some.' } },
   supplies:  { id: 'supplies', shelved: true, name: 'Emergency supplies', cost: 5, delay: 9, radius: 32, tier: 0, cd: 25, hostile: false, desc: 'Parachute crate. Heals and speeds reloads nearby.', pact: { name: 'Power cell drop', desc: 'A charged cell. Mends armour and speeds reloads nearby.' } },
   airborne:  { id: 'airborne', shelved: true, name: 'Airborne infantry', cost: 7, delay: 9, radius: 16, tier: 0, cd: 45, hostile: false, desc: 'Two rifle squads and an AT squad, dropped anywhere you can see.', pact: { name: 'Drop troops', desc: 'Line infantry, tank hunters and a Fenrir hound, dropped anywhere you can see.' } },
@@ -217,7 +255,11 @@ export const SUPPORT: Record<SupportId, SupportDef> = {
   rod:       { id: 'rod', shelved: true, name: 'Kinetic strike', cost: 9, delay: 7, radius: 15, tier: 0, only: 1, cd: 15, hostile: true, desc: 'One tungsten rod from orbit, a few metres either way. Kills whatever is under it.' },
   lance:     { id: 'lance', shelved: true, name: 'Orbital lance', cost: 20, delay: 9, radius: 15, tier: 2, only: 1, line: true, len: 150, cd: 30, hostile: true, desc: 'A beam from orbit wanders along 150 metres for seven seconds, burning as it goes.' },
   heavyarty: { id: 'heavyarty', shelved: true, name: 'Heavy artillery', cost: 18, delay: 9, radius: 62, tier: 1, only: 0, cd: 40, hostile: true, desc: 'Sixteen very heavy rounds over half a minute, across a very wide area.' },
-  rockets:   { id: 'rockets', shelved: true, name: 'Rail storm', cost: 15, delay: 9, radius: 76, tier: 1, only: 1, cd: 25, hostile: true, desc: 'Forty-four rail slugs over a quarter of a minute, across a very wide area.' },
+  skylance:  { id: 'skylance', only: 1, name: 'Orbital lance', cost: 24, delay: 7, radius: 9, tier: 2, cd: 90, hostile: true, set: true, desc: 'A beam from orbit burns for seven seconds and follows your mouse. It cuts through anything it crosses, at a walking pace: whoever is moving can get clear.' },
+  pods:      { id: 'pods', only: 1, name: 'Drop pods', cost: 14, delay: 5, radius: 15, tier: 0, cd: 80, hostile: true, set: true, desc: 'Three pods of powered armour slam down anywhere you can see and crush what is underneath. The squads fight for a hundred seconds.' },
+  mend:      { id: 'mend', only: 1, name: 'Repair swarm', cost: 12, delay: 3, radius: 30, tier: 0, cd: 60, hostile: false, desc: 'Small machines pour out of the sky and restore half the health of every vehicle in the area, in the middle of a fight. They get wrecks going too.' },
+  brigade:   { id: 'brigade', only: 0, two: true, name: 'The Light Brigade', cost: 16, delay: 4, radius: 20, tier: 1, cd: 100, hostile: false, desc: 'Click a group of your troops, then anywhere on the map. Four seconds later they are there: scattered, and seeing double for a moment. Vehicles go too.' },
+  rockets:   { id: 'rockets', name: 'Rail storm', cost: 15, delay: 9, radius: 76, tier: 1, only: 1, cd: 25, hostile: true, desc: 'Dozens of rail slugs over 15 seconds, across a very wide area. Not much aim, a lot of fear.' },
   gunrun:    { id: 'gunrun', name: 'Warthog gun run', cost: 9, delay: 3, radius: 8, tier: 1, only: 0, line: true, len: 140, cd: 15, hostile: true, desc: 'Drag a line. Six seconds later an A-10 rakes 140 metres of it. Wrecks armour on the line and nothing beside it, so lead what moves.' },
   shrikerun:     { id: 'shrikerun', name: 'Shrike run', cost: 9, delay: 3, radius: 9, tier: 1, only: 1, line: true, len: 140, cd: 15, hostile: true, desc: 'Drag a line. Six seconds later two Shrike drones burn 140 metres of it with a cutting beam. Lead what moves.' },
   carpet:    { id: 'carpet', shelved: true, name: 'Carpet strike', cost: 20, delay: 11, radius: 26, tier: 2, only: 0, line: true, len: 200, cd: 30, hostile: true, desc: 'Drag a line. Heavy bombs scattered along 200 metres of it.' },

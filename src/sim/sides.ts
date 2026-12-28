@@ -1,15 +1,15 @@
-import type { Team } from './core'; import { DISCOUNT, UNITS, type PactFx, type UnitDef, type Weapon } from './units';
+import type { Team } from './core'; import { DISCOUNT, UNITS, type PactFx, type UnitDef, type Weapon } from './units'; import { NUMBERS } from './pace';
 /** The two sides. Most of it is looks: Pact ground vehicles fire railguns, its aircraft beams and plasma, its hounds lasers. Its squads carry railguns and are two soldiers in powered armour, with the figures of the unit they stand against. The dear vehicles really differ, by about 30% each way. */
 export const EDGE = 1.3;
 interface Twist { speed?: number; range?: number; dmg?: number; hp?: number; cost?: number; sight?: number; quick?: number; squad?: number; /** fires heavy weapons whatever the other side carries */ heavy?: string; name?: string; desc: string; }
 export const PACT: Record<string, Twist> = {
-  abrams: { speed: EDGE, range: EDGE, hp: 0.9, cost: 0.88, name: 'Volk Hover Tank', desc: 'Rides on air. Its railgun charges up, then outranges an Abrams. The armour is thin. Pushes through small buildings.' },
+  abrams: { speed: EDGE, range: EDGE, hp: 0.9, cost: 0.95, name: 'Volk Hover Tank', desc: 'Rides on air. Its railgun charges up, then outranges an Abrams. The armour is thin. Pushes through small buildings.' },
   m1a1: { speed: EDGE, range: EDGE, hp: 0.7, cost: 0.875, name: 'Volk-M Hover Tank', desc: 'The older hover tank. Quick, far-reaching and thinly armoured.' },
   redback: { speed: EDGE, dmg: 1.15, hp: 0.7, cost: 0.875, desc: 'Fast carrier with a rail repeater. Cannot take many hits.' },
   at: { range: 1.12, hp: 1.15, desc: 'Two armoured hunters with a rail lance. It arrives at once and reaches further than a Javelin, but only in a straight line: it cannot climb over a hill.' },
   recon: { squad: 1, dmg: 1.1, desc: 'A lone marksman with a long railgun. The slug arrives before the sound. Hard to spot, easy to kill.' },
-  boxer: { sight: EDGE, range: 1.15, hp: 0.86, cost: 0.95, desc: 'Its rail repeater outranges a Boxer. Sees further too. Folds quickly.' },
-  apache: { speed: EDGE, range: 1.15, hp: 0.75, cost: 0.94, desc: 'A jump jet with four pods of guided missiles: they go in fours and take armour apart. A cutting beam for the rest. Faster than an Apache, easier to bring down.' },
+  boxer: { sight: EDGE, range: 1.15, hp: 0.86, cost: 0.99, desc: 'Its rail repeater outranges a Boxer. Sees further too. Folds quickly.' },
+  apache: { speed: EDGE, range: 1.15, hp: 0.75, cost: 0.99, desc: 'A jump jet with four pods of guided missiles: they go in fours and take armour apart. A cutting beam for the rest. Faster than an Apache, easier to bring down.' },
   tiger: { speed: 1.2, range: 1.1, hp: 0.85, cost: 1, desc: 'A lean tilt-fan fighter that clears the sky, then turns its plasma on soft targets.' },
   littlebird: { speed: 0.8, hp: 1.4, dmg: 1.15, cost: 1.3, heavy: 'Twin plasma guns', desc: 'No pilot. It drifts in on two big fans, finds you with a red eye and burns you out.' },
   militia: { squad: 2, desc: 'Conscripts with one-shot railguns. Dirt cheap, two for one place. One hard volley, then a long recharge.' },
@@ -18,6 +18,8 @@ export const PACT: Record<string, Twist> = {
   gundingo: { squad: 1, hp: 1.4, dmg: 1.5, range: 1.05, cost: 1, desc: 'One hound the size of a horse with a heavy laser on its back. Hunts squads and trucks. Keep it away from tanks.' },
 };
 for (const [id, t] of Object.entries(PACT)) if (t.cost) DISCOUNT[1][id] = t.cost;
+/** Australia's thinner vehicles are cheaper too, so the extra place gets filled. The gun utes already come two for one. */
+for (const d of Object.values(UNITS)) if ((d.cls === 'light' || d.cls === 'heavy') && !d.fort && !d.bomb && d.id !== 'ute') DISCOUNT[0][d.id] = NUMBERS.price;
 /** Pact words for machines whose figures are the same. */
 const SAY: Record<string, string> = { bushmaster: 'Carries a squad under a gatling laser, patches up infantry nearby, and drives through fences.', ute: 'A small scout robot with a needle railgun. Cheap, quick, made of tin.', crew: 'Out of a burning vehicle with sidearms and nothing else.' };
 /** What Pact hounds and dug-in positions fire instead. Railguns and lasers arrive at once; everything else about the weapon stays. */
@@ -43,7 +45,7 @@ export function energy(w: Weapon, d: UnitDef, kit = false): Weapon {
   return { ...w, look, name, speed, fx, ...(fx === 'tank' ? { charge: CHARGE } : {}) };
 }
 function pact(d: UnitDef): UnitDef {
-  const t = PACT[d.id], q: UnitDef = { ...d, pact: true, weapons: d.weapons.map(w => (t?.heavy ? { ...energy({ ...w, kind: 'auto' }, d), name: t.heavy } : energy(w, d))) }; if (d.cls === 'inf') q.squad = t?.squad ?? 2; if (SAY[d.id]) q.desc = SAY[d.id]; if (!t) return q;
+  const t = PACT[d.id], q: UnitDef = { ...d, pact: true, weapons: d.weapons.map(w => (t?.heavy ? { ...energy({ ...w, kind: 'auto' }, d), name: t.heavy } : energy(w, d))) }; if (d.cls === 'inf') q.squad = t?.squad ?? 2; if (d.id === PAIR) { q.carry = undefined; q.abilities = d.abilities.filter(a => a !== 'dismount'); } if (SAY[d.id]) q.desc = SAY[d.id]; if (!t) return q;
   q.hp = Math.round(d.hp * (t.hp ?? 1)); q.cost = Math.round(d.cost * (t.cost ?? 1)); q.speed = Math.round(d.speed * (t.speed ?? 1) * 10) / 10; q.sight = Math.round(d.sight * (t.sight ?? 1)); q.desc = t.desc; if (t.name) q.enemyName = t.name; q.quick = t.quick;
   q.weapons = q.weapons.map((w, i) => (i ? w : { ...w, range: Math.round(w.range * (t.range ?? 1)), dmg: w.dmg * (t.dmg ?? 1) })); return q;
 }
@@ -51,7 +53,8 @@ function pact(d: UnitDef): UnitDef {
 export const PAIR = 'ute'; export const batch = (id: string, team: Team) => (id === PAIR && team === 0 ? 2 : 1);
 const done = new WeakMap<UnitDef, [UnitDef, UnitDef]>();
 /** A unit as one side fields it. */
-export function teamDef(id: string, team: Team): UnitDef { const d = UNITS[id]; let q = done.get(d); if (!q) done.set(d, (q = [batch(id, 0) > 1 ? { ...d, cost: d.cost / 2 } : d, pact(d)])); return q[team]; }
+const aus = (d: UnitDef): UnitDef => { const tin = !d.fort && !d.bomb && (d.cls === 'light' || d.cls === 'heavy' || d.cls === 'air'); return batch(d.id, 0) > 1 || tin ? { ...d, cost: Math.round(d.cost * (DISCOUNT[0][d.id] ?? 1)) / batch(d.id, 0), hp: tin ? Math.round(d.hp * NUMBERS.hull) : d.hp } : d; };
+export function teamDef(id: string, team: Team): UnitDef { const d = UNITS[id]; let q = done.get(d); if (!q) done.set(d, (q = [aus(d), pact(d)])); return q[team]; }
 /** Places a unit takes up in a commander's force. */
 /** Pact vehicles that ride on air: every one but the cheapest. */
 export const hovers = (d: UnitDef) => !!d.pact && (d.cls === 'light' || d.cls === 'heavy') && d.id !== PAIR;

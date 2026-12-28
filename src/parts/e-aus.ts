@@ -252,4 +252,22 @@ const hercules: Detail[] = [
   D('tool roll on the winch', 'hull', k => { const y = k.top(0, -0.93); k.g.push(0, y, -0.95); roll(k.g, 0.46, 0.05, 0x6a5f42); k.g.pop(); }),
 ];
 
-export const details: DetailFile = { ute, boxer, abrams, nasams, swarm, hercules };
+// ---------------------------------------------------------------------------------------- Bushmaster
+const bushmaster: Detail[] = [
+  D('call sign on the roof bin', 'hull', k => deck(k, -0.36, -1.35, 0, g => { g.mat(MAT.FABRIC, STRAP).box(0, 0.004, 0, 0.5, 0.008, 0.04); })),
+  D('hat on the air conditioner', 'hull', k => deck(k, -0.36, -1.98, 0.7, g => hat(g))),
+  D('spare rope on the roof', 'hull', k => deck(k, 0.44, -3.2, 0.3, g => coil(g, 0.15, 0x7e7447, 0.018, 2))),
+  D('swag behind the commander', 'hull', k => deck(k, -0.5, -0.1, 0, g => roll(g, 0.6, 0.08, 0x726a4a), -0.01)),
+  D('roof lifting rings', 'hull', k => { for (const [x, z] of [[0.75, 0.9], [-0.75, 0.9], [0.1, -3.2], [-0.4, -3.2]] as const) deck(k, x, z, 0.4, g => eyelet(g)); }),
+  D('walkway wear', 'hull', k => { for (const z of [-1.1, -2.1]) deck(k, 0.02, z, 0.1, g => scuff(g, 0.3, 0.03)); }),
+  D('chalk tally', 'hull', k => wall(k, 'L', 0.38, 1.72, 0.008, g => { g.push(-0.12, -0.05, 0); tally(g, 7, CHALK); g.pop(); })),
+  D('mended belt plate', 'hull', k => { wall(k, 'L', -2.9, 1.68, 0, g => mend(g, 0.42, 0.16, 0x8d8662)); wall(k, 'R', 0.9, 1.68, 0, g => mend(g, 0.36, 0.16, PRIMER, MAT.FLAT)); }),
+  D('exhaust warning stencil', 'hull', k => wall(k, 'R', 0.2, 1.95, 0.008, g => notice(g, 0.13, 0.12, 0x7a3a2c))),
+  D('locker drain plugs', 'hull', k => both((_s, f) => wall(k, f, -0.5, 1.08, 0, g => plug(g, 0.026)))),
+  D('shovel on the flank', 'hull', k => wall(k, 'L', -1.6, 1.47, 0.03, g => { flat(g, shovel, 0.8); straps(g, [-0.24, 0.16], 0.07, 0.05); })),
+  D('mug on the weapon station', 'turret', k => hang(k, 'swing', 'L', -0.04, 0.42, 0.02, { axis: 'z', amp: 0.4, speed: 1.1 }, g => mug(g, 0x5d6b52))),
+  D('charge count on the bin', 'turret', k => wall(k, 'L', 0.06, 0.4, 0.006, g => { g.push(-0.05, -0.04, 0); tally(g, 4, CHALK); g.pop(); })),
+  D('air marker panel', 'turret', k => { const p: V = [0.41, 0.56, -0.29]; k.move('cloth', p, { amp: 0.045, speed: 0.9 }, g => { g.push(...p, 0, Math.PI); bands(g, 0.22, 0.24, [0x7a5230], 4); g.pop(); }); }),
+];
+
+export const details: DetailFile = { ute, bushmaster, boxer, abrams, nasams, swarm, hercules };

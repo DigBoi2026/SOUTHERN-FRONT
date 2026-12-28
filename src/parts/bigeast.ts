@@ -212,10 +212,11 @@ export function make(): MapData {
   for (const [x, z, w, d] of [[1030, 514, 172, 58], [1004, 1560, 52, 34], [1078, 1552, 60, 44], [388, 1020, 22, 44]]) for (let c = -d / 2; c < d / 2; c += CELL) for (let a = -w / 2; a < w / 2; a += CELL) m.taken[Math.floor((z + c) / CELL) * N + Math.floor((x + a) / CELL)] = 1;   // no trees through the asphalt
   // boundary fence round the oval, open at both ends, both wings and on the slants
   for (let i = 0; i < 48; i++) { if (i % 6 === 0 || i % 12 === 1 || i % 12 === 11) continue; const f = (k: number): P => [OVAL.x + Math.cos(k / 48 * TAU) * (OVAL.rx + 1.5), OVAL.z + Math.sin(k / 48 * TAU) * (OVAL.rz + 1.5)], [a, b] = [f(i), f(i + 1)]; m.fence('picket', a[0], a[1], b[0], b[1]); }
-  for (const [x, z, r] of WOODS) m.b2('copse', x, z, r);
+  for (const [i, [x, z, r]] of WOODS.entries()) { const s = m.rng.s; m.b2('copse', x, z, r); if (i > 3) m.rng.s = s; } /* the later stands take nothing from the dice, so the rest of the map stays as it was tested */
   shape(m, cutS, cutN);
   plant(m, FIELDS, corner);
   dress(m, spine, boundary);
+  links(m);
 
   return m.done({ id: 'bigeast', name: 'The Outer East', place: 'Outer Melbourne, Victoria', blurb: 'The last estates before the hills. Street fighting along the shops, folds and cuttings on either flank, and a creek that leads all the way through.', owners: [1, -1, -1, 0], oval: OVAL,
     points: [
@@ -270,8 +271,31 @@ function shape(m: MB, cutS: P[], cutN: P[]) {
 }
 
 /** Thick stands of gums a squad can hold, on the ways in to the points. Each has a twin turned about the centre, and none is near the oval: the grandstand and the gym are what there is to hold there. */
-const WOODS: [number, number, number][] = [[874, 1358, 0], [1096, 1366, 0], [626, 1326, 0], [1322, 1104, 0]];
+const WOODS: [number, number, number][] = [[874, 1358, 0], [1096, 1366, 0], [626, 1326, 0], [1322, 1104, 0],
+  /* round 18: more bush to lie up in, 40 to 190 m from the circles */ [1056, 908, 0], [1248, 1556, 0], [864, 612, 0], [1160, 412, 0]];
+/** Bush round each of those stands, and on the ways in to the oval where nothing can be garrisoned: cover to hide in and soft ground to dig. x, z, radius, trees. */
+const BUSH: [number, number, number, number][] = [[984, 636, 36, 24], [1056, 908, 30, 16], [848, 1076, 34, 20], [1248, 1556, 38, 26], [864, 612, 36, 24], [1160, 412, 36, 24], [448, 1140, 30, 26], [384, 1132, 26, 18], [408, 916, 32, 28], [344, 932, 30, 22], [520, 908, 26, 18], [528, 844, 32, 26], [640, 1100, 26, 18]];
 /** Creek gums, windbreaks, orchards, bush on the hills. Thick enough to hide in, never across a road. */
+/** Tarrin Park: the northern landing area is the back nine of a golf course. Laid last and on dice of its own, so nothing else on the map moves. The freeway, the creek and the farm tracks run through it as they did. */
+export const LINKS: { fair: [P, P, number][]; greens: P[]; sand: P[]; heads: [x: number, z: number, reach: number][]; club: P } = {
+  fair: [[[1012, 92], [1168, 122], 19], [[1184, 172], [1036, 190], 18], [[1030, 322], [1176, 352], 19], [[940, 96], [850, 176], 18], [[846, 206], [946, 206], 16], [[948, 296], [846, 330], 19]],
+  greens: [[1172, 124], [1040, 192], [1172, 350], [854, 174], [944, 210], [852, 328], [1034, 262]],
+  sand: [[1156, 106], [1186, 140], [1052, 174], [1156, 368], [1186, 336], [872, 160], [934, 192], [868, 344], [1050, 280]],
+  heads: [[1028, 114, 24], [1072, 90, 25], [1120, 130, 26], [1160, 148, 22], [1112, 166, 25], [1066, 206, 24], [1022, 232, 26], [958, 238, 24], [1022, 290, 25], [1070, 316, 26], [1124, 356, 26], [1160, 332, 23], [958, 150, 25], [906, 116, 25], [872, 194, 24], [916, 224, 23], [950, 316, 26], [896, 296, 25]],
+  club: [1112, 226],
+};
+function links(m: MB) {
+  const s0 = m.rng.s, L = LINKS, [cx, cz] = [W - BASE0[0], W - BASE0[1]], at = (x: number, z: number) => Math.floor(z / CELL) * N + Math.floor(x / CELL); m.rng.s = 20351;
+  const lawn = (x: number, z: number) => { const w = (noise2(x / 15, z / 15) - 0.5) * 9; return dist(x, z, cx, cz) + w < 78 || dist(x, z, L.club[0], L.club[1] - 6) + w < 50 || L.fair.some(([a, b, r]) => segDist(x, z, a, b) + w < r); };
+  for (let z = 68; z < 384; z += CELL) for (let x = 800; x < 1216; x += CELL) { const X = x + CELL / 2, Z = z + CELL / 2, i = at(X, Z); if (m.surf[i] !== S.GRASS && m.surf[i] !== S.CROP) continue; if (L.sand.some(p => ((X - p[0]) / 8) ** 2 + ((Z - p[1]) / 5.5) ** 2 < 1)) m.surf[i] = S.SAND; else if (lawn(X, Z)) m.surf[i] = S.LAWN; }
+  const inside = (x: number, z: number) => x > 820 && x < 1206 && z > 70 && z < 380;
+  m.fences = m.fences.filter(f => f.k !== 'wire' || !inside((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2));                      // nobody runs stock on a fairway
+  const [kx, kz] = L.club; m.b('club', kx, kz, 0, true); for (let z = kz + 10; z < kz + 22; z += CELL) for (let x = kx - 26; x < kx + 26; x += CELL) if (m.surf[at(x, z)] !== S.DIRT) m.surf[at(x, z)] = S.CONCRETE;
+  m.trees = m.trees.filter(t => { if (!inside(t.x, t.z)) return true; const i = at(t.x, t.z); if (m.surf[i] === S.GRASS && !m.taken[i]) return true; m.treeD[i] = 0; return false; });
+  // cypress between the fairways, a few old gums
+  for (const [a, b] of [[[1030, 142], [1170, 148]], [[1070, 332], [1150, 312]], [[830, 200], [850, 120]], [[850, 268], [930, 262]], [[1080, 194], [1100, 206]]] as [P, P][]) for (let q = 0, n = Math.round(dist(a[0], a[1], b[0], b[1]) / 11); q <= n; q++) m.tree(a[0] + (b[0] - a[0]) * q / n + m.rng.range(-1.5, 1.5), a[1] + (b[1] - a[1]) * q / n + m.rng.range(-1.5, 1.5), q % 4 === 3 ? 1 : 3, 1.05);
+  for (const [x, z] of L.greens) m.prop('bigeast_golfflag', x, z, 0.6); for (const [x, z, r] of [[1092, 241, 1.6], [1096, 241, 1.55], [1100, 241, 1.6], [1130, 242, 0.2], [1060, 184, 2.2], [934, 214, 4.1], [1150, 118, 1.2], [870, 322, 3.4]]) m.prop('bigeast_golfcart', x, z, r); for (const [x, z] of [[1118, 244], [1124, 244]]) m.prop('car', x, z, 0); m.rng.s = s0;
+}
 function plant(m: MB, fields: Field[], corner: (x: number, z: number, w: number, d: number, a: number, u: number, v: number) => P) {
   const { rng } = m, clearing = (x: number, z: number) => dist(x, z, BASE0[0], BASE0[1]) < 74 || dist(x, z, W - BASE0[0], W - BASE0[1]) < 74;
   const near = new Uint8Array(N * N); for (const r of m.roads) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], R = r.w / 2 + 3; for (let z = Math.max(0, Math.floor((Math.min(a[1], b[1]) - R) / CELL)); z <= Math.min(N - 1, (Math.max(a[1], b[1]) + R) / CELL); z++) for (let x = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R) / CELL)); x <= Math.min(N - 1, (Math.max(a[0], b[0]) + R) / CELL); x++) if (segDist((x + 0.5) * CELL, (z + 0.5) * CELL, a, b) < R) near[z * N + x] = 1; }
@@ -298,9 +322,15 @@ function plant(m: MB, fields: Field[], corner: (x: number, z: number, w: number,
   grove(918, 502, 44, 26); grove(1100, 916, 34, 14); grove(936, 1140, 26, 10); grove(1588, 1034, 96, 40, 4); grove(1562, 900, 40, 22); grove(462, 1150, 34, 16);
   // back yards and nature strips
   for (const [x0, z0, x1, z1, n] of [[850, 780, 1190, 1268, 290], [840, 420, 1200, 640, 110], [850, 1430, 1210, 1620, 110], [1390, 540, 1560, 740, 40], [580, 1330, 780, 1470, 40], [580, 850, 720, 980, 30], [590, 1180, 790, 1230, 30]]) for (let i = 0; i < n; i++) { const x = rng.range(x0, x1), z = rng.range(z0, z1); if (Math.abs(z - C) > 34 || Math.abs(x - C) > 125) tree(x, z, rng.int(3), 0.85); }
+  const old = (b: { x: number; z: number }) => WOODS.slice(0, 4).some(([x, z]) => dist(x, z, b.x, b.z) < 9 || dist(W - x, W - z, b.x, b.z) < 9);
   // the stands: a ring of big gums, a few inside, wattle between them. The same trees for both sides
-  for (const b of m.buildings) if (b.kind === 'copse' && b.z > C) for (let i = 0; i < 13; i++) { const wat = i % 4 === 3, a = i * 2.4, q = i < 4 ? 0.34 : 0.86, w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d, x = Math.cos(a) * w * 0.5 * q, z = Math.sin(a) * d * 0.5 * q, s = wat ? 0.8 : rng.range(0.85, 1.15), r = rng.range(0, 6.28); for (const k of [1, -1]) m.trees.push({ x: k > 0 ? b.x + x : W - b.x - x, z: k > 0 ? b.z + z : W - b.z - z, k: wat ? 4 : i % 3, s, r }); }
+  for (const b of m.buildings) if (b.kind === 'copse' && b.z > C && old(b)) for (let i = 0; i < 13; i++) { const wat = i % 4 === 3, a = i * 2.4, q = i < 4 ? 0.34 : 0.86, w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d, x = Math.cos(a) * w * 0.5 * q, z = Math.sin(a) * d * 0.5 * q, s = wat ? 0.8 : rng.range(0.85, 1.15), r = rng.range(0, 6.28); for (const k of [1, -1]) m.trees.push({ x: k > 0 ? b.x + x : W - b.x - x, z: k > 0 ? b.z + z : W - b.z - z, k: wat ? 4 : i % 3, s, r }); }
   for (let i = 0; i < 220; i++) tree(rng.range(10, W - 10), rng.range(10, W - 10), rng.int(3), 1.1);                         // lone paddock gums
+  // round 18's bush, on dice of its own
+  const keep = rng.s; rng.s = 181818;
+  for (const b of m.buildings) if (b.kind === 'copse' && b.z > C && !old(b)) for (let i = 0; i < 13; i++) { const wat = i % 4 === 3, a = i * 2.4, q = i < 4 ? 0.34 : 0.86, w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d, x = Math.cos(a) * w * 0.5 * q, z = Math.sin(a) * d * 0.5 * q, s = wat ? 0.8 : rng.range(0.85, 1.15), r = rng.range(0, 6.28); for (const k of [1, -1]) m.trees.push({ x: k > 0 ? b.x + x : W - b.x - x, z: k > 0 ? b.z + z : W - b.z - z, k: wat ? 4 : i % 3, s, r }); }
+  for (const [x, z, r, n] of BUSH) { const g = Math.round(n * 0.56), w = g >> 1; for (const [a, b] of [[x, z], [W - x, W - z]]) { grove(a, b, r, g); grove(a, b, r, w, 4, 0.8); } }
+  rng.s = keep;
 }
 
 /** What people left: poles and lamps down the main roads, rolling stock, yards, cars, signs. */

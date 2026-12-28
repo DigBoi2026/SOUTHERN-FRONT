@@ -23,7 +23,7 @@ describe('round twelve', { timeout: 60000 }, () => {
     const v = mk(), k = v.spawn('swarm', 0, 0, X, Z); run(v, 1); v.ability(k, 'release', 0, 0); run(v, 2.5); const n = v.bees.length; k.hp = 1; v.hurt(k, 9999, 1, -1); run(v, 2); expect(n).toBeGreaterThan(5); expect(v.bees.length).toBeLessThanOrEqual(n + 1);
   });
   it('half the units or more differ between the sides, and each difference cuts both ways', () => {
-    const own = ([0, 1] as const).map(t => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null)); expect(own.map(l => l.length)).toEqual([14, 13]);
+    const own = ([0, 1] as const).map(t => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null)); expect(own.map(l => l.length)).toEqual([15, 14]) /* round 18: the squad carrier is back on sale */;
     const diff = own[1].filter(i => i !== 'militia' && (PACT[i]?.cost !== undefined || PACT[i]?.hp !== undefined || !own[0].includes(i) || batch(i, 0) !== batch(i, 1))); expect(diff).toEqual(expect.arrayContaining(['abrams', 'boxer', 'ute', 'at', 'gundingo', 'apache', 'tiger', 'littlebird', 'aegis'])); expect(diff.length).toBeLessThanOrEqual(10); expect(teamDef('at', 1).weapons[0].look).toBe('rail');
     for (const i of diff) if (i !== 'at' /* its lance cannot be fired over a hill, a Javelin can: see clearShot */ && own[0].includes(i) && PACT[i] && batch(i, 0) === batch(i, 1)) { /* the ute's downside is that you get one, not two */ const k = PACT[i], r = [k.speed, k.range, k.dmg, k.hp, k.sight, k.cost === undefined ? undefined : 1 / k.cost].filter((v): v is number => v !== undefined); expect(Math.max(...r), i).toBeGreaterThan(1); expect(Math.min(...r), i).toBeLessThan(1); }
   });

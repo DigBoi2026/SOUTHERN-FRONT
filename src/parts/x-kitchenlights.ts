@@ -18,9 +18,10 @@ import { buildings as brewery } from './b-brewery';
 import { buildings as chippy } from './b-chippy';
 import { buildings as stadium } from './b-stadium';
 import { buildings as gym } from './b-gym';
+import { buildings as club } from './b-club';
 
 type Make = (s: { w: number; d: number; h: number }, r: () => number) => BuildingModel;
-const MAKE: Record<string, Make> = { ...houses, ...shops, ...city, ...civic, ...school, ...sheds, ...brewery, ...chippy, ...stadium, ...gym };
+const MAKE: Record<string, Make> = { ...houses, ...shops, ...city, ...civic, ...school, ...sheds, ...brewery, ...chippy, ...stadium, ...gym, ...club };
 interface St { /** when the grid went, -1 while it is up */ off: number; /** where it failed: the substation, or the blast */ x: number; z: number; /** when each building lost its own supply, -1 if it has not */ out: number[]; hits: number }
 
 const STREET = 45, WAVE = 0.75, DIE = 1.7;

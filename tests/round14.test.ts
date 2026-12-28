@@ -9,8 +9,8 @@ const land = (id: SupportId) => SUPPORT[id].delay + 3;
 const housed = (w: World, team: Team) => { const b = w.buildings.find(q => w.freeRoom(q) > 0 && dist(q.x, q.z, w.map.bases[0].x, w.map.bases[0].z) > 300)!; b.hp = b.max = 1e7; const u = put(w, 'at', team, b.x, b.z); expect(w.enter(u, b)).toBe(true); return { b, u }; };
 
 describe('round fourteen', { timeout: 60000 }, () => {
-  it('has fourteen units for Australia and thirteen for the Pact, each with its own odd ones', () => {
-    const own = ([0, 1] as const).map(t => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null)), both = ['abrams', 'boxer', 'ute', 'at', 'manpad', 'recon', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules'];
+  it('has fifteen units for Australia and fourteen for the Pact, each with its own odd ones', () => {
+    const own = ([0, 1] as const).map(t => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null)), both = ['abrams', 'boxer', 'ute', 'bushmaster' /* round 18: a squad's ride */, 'at', 'manpad', 'recon', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules'];
     expect([...own[0]].sort()).toEqual([...both, 'militia', 'dingo', 'swarm'].sort()); expect([...own[1]].sort()).toEqual([...both, 'gundingo', 'aegis'].sort());
     for (const [id, t] of [['militia', 0], ['swarm', 0], ['aegis', 1]] as [string, Team][]) { const w = mk(), o = (1 - t) as Team; for (const c of w.cmds) { c.rp = 9000; c.role = UNITS[id].roles[0]; } expect(w.issue(o, { k: 'buy', units: [id], x: w.map.bases[o].x, z: w.map.bases[o].z }), id).toBe(false); expect(w.issue(t, { k: 'buy', units: [id], x: w.map.bases[t].x, z: w.map.bases[t].z }), id).toBe(true); }
   });
@@ -50,9 +50,9 @@ describe('round fourteen', { timeout: 60000 }, () => {
     w.events.length = 0; let left = p.dome!; for (let i = 0; i < 400 && p.dome! > 0; i++) { hit(t, a, 200); expect(p.dome!).toBeLessThan(left); left = p.dome!; } expect(p.dome).toBe(0); expect(w.events.some(e => e.t === 'domeout')).toBe(true); expect(hit(t, a)).toBeCloseTo(bare, 5);
   });
   it('keeps shelved supports and units out of skirmish, and in the missions', () => {
-    const w = mk(), v = mk(5, true), L = (Object.keys(SUPPORT) as SupportId[]).filter(k => SUPPORT[k].shelved); expect(L.length).toBeGreaterThanOrEqual(12); v.fund = [999, 999];
+    const w = mk(), v = mk(5, true), L = (Object.keys(SUPPORT) as SupportId[]).filter(k => SUPPORT[k].shelved); expect(L.length).toBeGreaterThanOrEqual(11); v.fund = [999, 999];
     for (const k of L) for (const c of [0, 1]) { expect(w.supportReady(c, k), k).toBe('off'); expect(w.issue(c, { k: 'support', id: k, x: X, z: Z, x2: X, z2: Z }), k).toBe(false); expect(v.supportReady(c, k), k).toBeNull(); } expect(w.strikes.length).toBe(0);
-    for (const k of ['lowpass', 'cessna', 'bushfire', 'buster', 'fuelair', 'seastrike', 'drone', 'smoke'] as SupportId[]) for (const c of [0, 1]) expect(w.supportReady(c, k), k).toBeNull();
+    for (const k of ['buster', 'seastrike', 'drone', 'smoke'] as SupportId[]) for (const c of [0, 1]) expect(w.supportReady(c, k), k).toBeNull(); /* round 18: the rest belong to one side */
     for (const d of Object.values(UNITS).filter(u => u.shelved && !u.crew)) { expect(BUY_ORDER, d.id).not.toContain(d.id); expect(priceFor(d.id, d.roles[0], 0), d.id).toBeNull(); expect(v.spawn(d.id, 1, 1, X, Z).def.id).toBe(d.id); }
   });
 });

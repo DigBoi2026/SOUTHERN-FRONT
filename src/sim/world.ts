@@ -1,8 +1,9 @@
 import { LEVEL_ARMOUR, LEVEL_DMG, levelFor, topDef } from './levels'; import { CELL, DT, N, SIZE, setGrid, Rng, cellAt, cellOf, clamp, dist, idx, lerp, wrap, smooth, type Role, type Team, ROLES } from './core';
 import { KINDS, S, brief, type MapData, type BuildingKind, wood } from './maps';
 import { FLIMSY, Nav, extent, footprint, heightAt, type NavKind } from './nav';
-import { DIG, MAX_UNITS, RAMP, REFUND, TOLL, TOLL_RANK, command, control, income, refundTime } from './pace'; import { layout, routeLayout, ROUTE_MAX } from './formation'; import { AIM_DMG, aimValue, aimable, type Aim } from './aimed'; import { batch, place, teamDef } from './sides'; import { launch, stepSwarm, type Bee, type Hive } from './swarm'; import { arrive, flying, stepBats, type Bat, type Dart } from './ghostbat'; import { WILD, call, land, pulse, runFire, stepStrikes } from './strikes';
-import { ABILITIES, ABILITY_REACH, CRUSH, FEARSOME, SPECIAL, FIRE_MISSIONS, LANCE_S, STRIKE_DMG, SUPPORT, lanceAt, supportAs, supportCost, FINAL, isFinal, TIER_TIME, UNITS, priceFor, type AbilityId, type MissionType, type SupportId, type UnitDef, type Weapon } from './units';
+import { ride, riders } from './brigade'; import { DIG, places, RAMP, REFUND, TOLL, TOLL_RANK, command, control, income, refundTime } from './pace'; import { layout, routeLayout, ROUTE_MAX } from './formation'; import { AIM_DMG, aimValue, aimable, type Aim } from './aimed'; import { batch, place, teamDef } from './sides'; import { launch, stepSwarm, type Bee, type Hive } from './swarm'; import { arrive, flying, stepBats, type Bat, type Dart } from './ghostbat'; import { WILD, call, land, pulse, runFire, stepStrikes } from './strikes';
+import { ABILITIES, ABILITY_REACH, CRUSH, SPECIAL, EXTRA, FIRE_MISSIONS, LANCE_S, STRIKE_DMG, SUPPORT, lanceAt, supportAs, supportCost, FINAL, isFinal, TIER_TIME, UNITS, RIDES, orderCost, priceFor, type AbilityId, type MissionType, type SupportId, type UnitDef, type Weapon } from './units';
+import { beam, landGuided, pods, salvo, steer, stepGuided } from './guided';
 import type { Action, Mission } from './missiontypes';
 import { AiCommander } from './ai';
 import { REG, type Run } from './ext';
@@ -37,8 +38,8 @@ export interface Commander {
   s: { score: number; kills: number; losses: number; captures: number; repairs: number; spots: number; transports: number; support: number; dmg: number; cpSpent: number; recovered: number; protects: number; forts: number };
 }
 export interface Point { id: number; name: string; short: string; circles: { x: number; z: number; r: number; owner: -1 | Team; contested: boolean; /** seconds of digging in, by whoever stood here */ dig: number; /** its gun, anti-tank and anti-air positions, by unit id */ works: number[] }[]; owner: -1 | Team; prog: number; progTeam: -1 | Team; contested: boolean; fort: number; forts: number[]; heldT: [number, number]; }
-export interface Shell { x: number; z: number; t: number; dmg: number; r: number; kind: 'he' | 'smoke' | 'illum' | 'bomb' | 'rocket' | 'supp' | 'gun' | 'rod' | 'ray' | 'bolt' | 'nuke' | 'fuel' | 'deep' | 'cessna' | 'sea' | 'pass' | 'napalm'; /** air defences have had their go at it */ tried?: boolean; owner: number; team: Team; warned: boolean; fx: number; fz: number; strike: number; }
-export interface Strike { id: number; kind: string; name: string; team: Team; owner: number; x: number; z: number; x2: number; z2: number; r: number; t0: number; t: number; unit: number; value: number; line: boolean; hostile: boolean; done: boolean; /** what it did: enemy units hurt, enemy units killed or knocked out, buildings brought down, friendly units hurt */ hit: number; kills: number; bld: number; own: number; hurtIds?: number[]; /** where each missile of a salvo is going and when */ pts?: { x: number; z: number; t: number; u: number; down?: boolean }[]; /** how many were shot down on the way */ downed?: number; }
+export interface Shell { x: number; z: number; t: number; dmg: number; r: number; kind: 'he' | 'smoke' | 'illum' | 'bomb' | 'rocket' | 'supp' | 'gun' | 'rod' | 'ray' | 'bolt' | 'nuke' | 'fuel' | 'deep' | 'cessna' | 'sea' | 'pass' | 'napalm' | 'guided'; /** air defences have had their go at it */ tried?: boolean; owner: number; team: Team; warned: boolean; fx: number; fz: number; strike: number; }
+export interface Strike { id: number; kind: string; name: string; team: Team; owner: number; x: number; z: number; x2: number; z2: number; r: number; t0: number; t: number; unit: number; value: number; line: boolean; hostile: boolean; done: boolean; /** what it did: enemy units hurt, enemy units killed or knocked out, buildings brought down, friendly units hurt */ hit: number; kills: number; bld: number; own: number; hurtIds?: number[]; /** where each missile of a salvo is going and when */ pts?: { x: number; z: number; t: number; u: number; down?: boolean }[]; /** how many were shot down on the way */ downed?: number; /** fire that is steered: where it is now, and where its owner wants it */ g?: { x: number; z: number; ax: number; az: number }; }
 /** An enemy heard but not seen. The place is rough and refreshed every few seconds. */
 export interface Heard { id: number; x: number; z: number; t: number; k: 'engine' | 'rotor' | 'guns'; }
 export interface Proj { id: number; x: number; y: number; z: number; tx: number; ty: number; tz: number; tgt: number; by: number; team: Team; owner: number; w: Weapon; hit: boolean; speed: number; mult: number; aim?: Aim; }
@@ -49,6 +50,8 @@ export type Ev =
   | { t: 'boom'; x: number; y: number; z: number; size: 'small' | 'shell' | 'arty' | 'bomb' | 'vehicle' | 'air' | 'nuke' | 'mine' | 'fuel' | 'deep'; r: number; /** an ion bolt made it */ bolt?: boolean; /** a round or missile flew into this: who fired from where, with what, and the unit it hit or -1 */ from?: { x: number; y: number; z: number; w: Weapon; u: number } }
   | { t: 'crater'; x: number; z: number; r: number } | { t: 'bhit'; b: number } | { t: 'collapse'; b: number } | { t: 'tree'; i: number; how: 'fall' | 'burn' | 'gone'; ang: number }
   | { t: 'died'; u: number; by: number; how: 'wreck' | 'boom' | 'men'; cause?: string } | { t: 'landed'; u: number } | { t: 'level'; u: number; n: number } | { t: 'toll'; u: number; n: number } | { t: 'inbound'; c: number; x: number; z: number; ids: string[] } | { t: 'spawn'; u: number }
+  | { /** a round struck armour too thick for it and flew off: where, and which way it came */ t: 'glance'; u: number; x: number; y: number; z: number; dx: number; dz: number; rail: boolean }
+  | { /** the Light Brigade took it from there to here */ t: 'jump'; u: number; x0: number; z0: number; x: number; z: number }
   | { t: 'cap'; p: number; team: -1 | Team; from: -1 | Team } | { t: 'fort'; p: number; lvl: number } | { t: 'strike'; s: number } | { t: 'gunfire'; u: number } | { t: 'result'; s: number; kind: string; name: string; c: number; team: Team; hit: number; kills: number; bld: number; own: number; x: number; z: number } | { t: 'proj'; p: number } | { t: 'ability'; u: number; id: AbilityId } | { t: 'zone'; z: number }
   | { t: 'ignite'; c: number } | { t: 'burnt'; c: number } | { t: 'power'; on: boolean } | { t: 'weather'; w: string } | { t: 'role'; c: number } | { t: 'tier'; n: number } | { t: 'radio'; id: string; c: number; team: Team; vars?: Record<string, string>; x?: number; z?: number }
   | { t: 'say'; who: string; text: string } | { t: 'ping'; k: PingKind; x: number; z: number; c: number; team: Team } | { t: 'recovered'; u: number } | { t: 'points'; c: number; n: number; why: string; x: number; z: number } | { t: 'end'; win: -1 | Team } | { t: 'goal'; id: string; done: boolean } | { t: 'fund'; team: Team; v: number } | { t: 'reveal'; x: number; z: number; team: Team } | { t: 'flare'; u: number } | { t: 'sack'; u: number; v: number } | { t: 'bail'; u: number; from: number } | { t: 'bee'; x: number; y: number; z: number; /** the unit it hit, or -1 for one that fell */ hit: number } | { /** a Ghost Bat fires */ t: 'dart'; x: number; y: number; z: number; tx: number; tz: number } | { /** an air defence fires at a Ghost Bat */ t: 'batshot'; u: number; x: number; y: number; z: number; hit: boolean } | { t: 'mark'; z: number; u: number; /** seconds until it fires */ d: number } | { t: 'zap'; z: number; u: number } | { t: 'downed'; s: number; x: number; z: number; kind: string } | { t: 'domeout'; u: number } | { t: 'charge'; u: number; w: number; tgt: number; /** seconds until it is ready */ d: number };
@@ -56,7 +59,7 @@ export type PingKind = 'attack' | 'defend' | 'arty' | 'aa' | 'repair';
 export type Cmd =
   | { k: 'order'; ids: number[]; o: Order; queue?: boolean } | { k: 'stop'; ids: number[] } | { k: 'posture'; ids: number[]; holdFire?: boolean; post?: boolean } | { k: 'mount'; ids: number[] } | { k: 'buy'; units: string[]; x: number; z: number } | { k: 'role'; role: Role }
   | { k: 'ability'; ids: number[]; id: AbilityId; x: number; z: number; /** the player clicked this enemy */ tgt?: number; /** the player clicked this place */ at?: boolean } | { k: 'arty'; ids: number[]; type: MissionType; x: number; z: number; x2: number; z2: number }
-  | { k: 'support'; id: SupportId; x: number; z: number; x2: number; z2: number } | { k: 'fund'; n: number } | { k: 'ping'; p: PingKind; x: number; z: number } | { k: 'dismiss'; ids: number[] };
+  | { k: 'support'; id: SupportId; x: number; z: number; x2: number; z2: number } | { k: 'fund'; n: number } | { k: 'ping'; p: PingKind; x: number; z: number } | { k: 'dismiss'; ids: number[] } | { /** drags whatever this commander has burning or in the air */ k: 'steer'; x: number; z: number; only?: string };
 export interface CommanderSpec { name: string; team: Team; human?: boolean; role: Role; diff: number; }
 export interface GoalState { id: string; done: boolean; failed: boolean; v: number; shown: boolean; }
 
@@ -64,15 +67,17 @@ export interface GoalState { id: string; done: boolean; failed: boolean; v: numb
 export const STRETCH = [1.4, 1.15, 0.85, 0.62];
 /** Difficulty easing: on Recruit and Regular the other commanders wait this long at most for a new player's first order. */
 export const OPENING_WAIT = 45;
-const AREA = new Set(['standard', 'concentrated', 'rolling', 'suppress', 'arty', 'heavyarty', 'rockets', 'precision', 'rod', 'lance', 'carpet', 'gunrun', 'ion', 'shrikerun', 'fuelair', 'buster', 'cessna', 'seastrike', 'bushfire']);
+const AREA = new Set(['standard', 'concentrated', 'rolling', 'suppress', 'arty', 'heavyarty', 'rockets', 'precision', 'rod', 'lance', 'carpet', 'gunrun', 'ion', 'shrikerun', 'fuelair', 'buster', 'cessna', 'seastrike', 'bushfire', 'skylance', 'pods']);
 /** Ground: how many metres of drop count as a full height advantage, and what it is worth. */
 const HIGH = { from: 2.5, full: 9, range: 0.18, up: 0.15, down: 0.22, top: 0.35, sight: 0.22 };
 /** The Pact's shield dome: how far it reaches, how much it soaks up before it bursts, and what share of a hit it takes. */
 export const DOME = { r: 30, hp: 5500, share: 0.7 };
 /** Share of vehicles whose crew gets out with pistols, and how long they last. */
 export const BAIL = 0.3, BAIL_S = 70;
-const SHOT_CAUSE: Record<string, string> = { bullet: 'small arms', auto: 'autocannon fire', shell: 'tank fire', missile: 'missile', sam: 'missile' }, AIR = new Set(['fuelair', 'cessna', 'seastrike', 'bushfire', 'precision', 'carpet', 'gunrun', 'rocketrun', 'shrikerun']), ORBIT = new Set(['rod', 'lance', 'ion']), COUNT = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+const SHOT_CAUSE: Record<string, string> = { bullet: 'small arms', auto: 'autocannon fire', shell: 'tank fire', missile: 'missile', sam: 'missile' }, AIR = new Set(['fuelair', 'cessna', 'seastrike', 'bushfire', 'precision', 'carpet', 'gunrun', 'rocketrun', 'shrikerun']), ORBIT = new Set(['rod', 'lance', 'ion', 'skylance', 'pods', 'rockets']), COUNT = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 /** The Shrike: seconds to lock on, seconds between darts, and what one does to each kind of target. */
+/** Rounds that fly off a main battle tank: chance from the front and the side, the share of that the thin-plated hover tank gets, and the share of the damage that still gets in. */
+export const GLANCE = { front: { abrams: 0.42, m1a1: 0.3 } as Record<string, number>, side: 0.16, left: 0.1, pact: 0.55, /** share of a direct hit that gets through to a light vehicle: they go quickly */ thin: 0.84 };
 export const SHRIKE = { lock: 3, rest: 7, light: 140, inf: 95, heavy: 70 };
 const FUEL = { tree: 26, crop: 9, grass: 3.2, scrub: 14 };
 
@@ -133,9 +138,9 @@ export class World {
   waiting(diff: number): boolean { if (diff > 1 || this.time >= OPENING_WAIT || this.ais.some(a => a.diff > 1)) return false; let human = false; for (const c of this.cmds) if (c.human) { human = true; if (c.bought >= 0 || this.count(c.id)) return false; } return human; }
   mine(c: number) { return this.list.filter(u => u.owner === c && u.state !== 'dead' && !u.def.fort); }
   /** places in a commander's force. The missions were built around bigger ones and kinder losses. */
-  get limit() { return this.mission ? 8 : MAX_UNITS; } get refund() { return this.mission ? 1 : REFUND; } get refundS() { return this.mission ? 60 : refundTime(this.time); }
+  /** places in one commander's force */ limit(team: number) { return this.mission ? 8 : places(team); } get refund() { return this.mission ? 1 : REFUND; } get refundS() { return this.mission ? 60 : refundTime(this.time); }
   /** places taken in this commander's force */
-  count(c: number) { let n = 0; for (const u of this.mine(c)) if (!(u.def.id === 'swarm' && (u.life < Infinity || u.state === 'leaving'))) /* an empty drone truck on its way home holds no place */ n += place(u.def); return Math.ceil(n); }
+  count(c: number) { let n = 0; for (const u of this.mine(c)) if (u.life === Infinity && !(u.def.id === 'swarm' && u.state === 'leaving')) /* an empty drone truck on its way home and squads out of a pod hold no place */ n += place(u.def); return Math.ceil(n); }
   unitName(u: Unit) { return u.team === 0 ? u.def.name : u.def.enemyName; }
   award(c: number, score: number, why: keyof Commander['s'] | null, x: number, z: number, label?: string) {
     const q = this.cmds[c]; if (!q || score <= 0) return; q.s.score += score; q.cp = Math.min(this.rules.sandbox && q.human ? 999 : 120, q.cp + score / 30); if (why) (q.s[why] as number) += 1;
@@ -172,6 +177,7 @@ export class World {
       case 'stop': for (const u of mine(cmd.ids)) { u.orders = []; u.path = null; u.force = null; u.home = undefined; if (u.arty?.phase === 'aim') this.dropMission(u); } return true;
       case 'posture': { const us = mine(cmd.ids); for (const u of us) { if (cmd.holdFire !== undefined) { u.holdFire = cmd.holdFire; if (u.holdFire && u.force === null) u.tgt = u.tgt.map(() => null); } if (cmd.post !== undefined) u.post = cmd.post; } return us.length > 0; }
       case 'mount': return this.mount(c, mine(cmd.ids));
+      case 'steer': return steer(this, c, cmd.x, cmd.z, cmd.only);
       case 'buy': return this.buy(c, cmd.units, cmd.x, cmd.z);
       case 'role': if (cmd.role === q.role || (q.roleCd > 0 && !this.rules.sandbox)) return false; q.role = cmd.role; q.roleCd = q.bought < 0 ? 0 : 40; this.ev({ t: 'role', c }); this.radio('role_changed', c, q.team); return true;
       case 'ability': { let ok = false; if (cmd.at || cmd.tgt !== undefined) return this.abilityAt(mine(cmd.ids), cmd.id, cmd.x, cmd.z, cmd.tgt); for (const u of mine(cmd.ids)) if (this.ability(u, cmd.id, cmd.x, cmd.z)) { ok = true; if (cmd.id === 'rocketrun' || cmd.id === 'mines') break; } return ok; }
@@ -216,39 +222,48 @@ export class World {
   canHurt(u: Unit, t: Unit) { return u.def.weapons.some(w => w.vs[t.def.cls] >= 0.1); }
   buy(c: number, ids: string[], x: number, z: number): boolean {
     const q = this.cmds[c]; if (!this.canDrop(c, x, z)) return false; let cost = 0; const ok: string[] = [];
-    for (const id of ids) { const p = priceFor(id, q.role, q.team); if (p === null || cost + p > q.rp + 0.5) continue; if (this.count(c) + q.incoming.reduce((s, i) => s + i.ids.length, 0) + ok.length >= (this.rules.sandbox ? 20 : this.limit)) break; if (id === 'huntsman' && this.rules.artySpam === 'cap' && this.list.filter(u => u.team === q.team && u.def.arty && u.state !== 'dead').length >= 3) continue; cost += p; ok.push(id); }
+    for (const id of ids) { if (priceFor(id, q.role, q.team) === null) continue; const p = orderCost([...ok, id], q.role, q.team) - cost; if (cost + p > q.rp + 0.5) continue; if (this.count(c) + q.incoming.reduce((s, i) => s + i.ids.length, 0) + ok.length >= (this.rules.sandbox ? 20 : this.limit(q.team))) break; if (id === 'huntsman' && this.rules.artySpam === 'cap' && this.list.filter(u => u.team === q.team && u.def.arty && u.state !== 'dead').length >= 3) continue; cost += p; ok.push(id); }
     if (!ok.length) return false; q.rp -= cost; if (q.bought < 0) q.bought = this.time; q.incoming.push({ ids: ok, x, z, t: this.rules.sandbox ? 3 : 8 }); this.ev({ t: 'inbound', c, x, z, ids: ok }); this.radio('reinforce_ack', c, q.team, undefined, 3); return true;
   }
   private deliver(c: number, inc: { ids: string[]; x: number; z: number }) {
     const q = this.cmds[c], b = this.map.bases[q.team], edge = this.big ? clamp(b.z + (q.team === 0 ? 50 : -50), 8, SIZE - 8) : q.team === 0 ? SIZE - 8 : 8, dir = q.team === 0 ? Math.PI : 0;
-    inc.ids.flatMap(id => Array<string>(batch(id, q.team)).fill(id)).forEach((id, i) => {
+    const got: Unit[] = []; inc.ids.flatMap(id => Array<string>(batch(id, q.team)).fill(id)).forEach((id, i) => {
       const d = UNITS[id], a = i * 2.4, r = i ? 6 + 4.5 * Math.sqrt(i) * 1.4 : 0, sp = this.nav.nearest(d.cls === 'inf' ? 0 : 1, clamp(inc.x + Math.cos(a) * r, 8, SIZE - 8), clamp(inc.z + Math.sin(a) * r, 8, SIZE - 8), 20) ?? [b.x, b.z];
       if (d.drop === 'fly') { const u = this.spawn(id, q.team, c, clamp(inc.x + (i - 1) * 16, 10, SIZE - 10), edge, { rot: dir }); u.orders = [{ k: 'move', x: inc.x + Math.cos(a) * r, z: inc.z + Math.sin(a) * r }]; this.begin(u); }
       else if (d.drop === 'heavy' && !this.rules.heavyDrop) { const e = this.nav.nearest(1, clamp(b.x + (i - 1) * 12, 10, SIZE - 10), edge, 20) ?? [b.x, b.z], u = this.spawn(id, q.team, c, e[0], e[1], { rot: dir }); u.orders = [{ k: 'move', x: sp[0], z: sp[1] }]; this.begin(u); this.ev({ t: 'landed', u: u.id }); }
-      else this.spawn(id, q.team, c, sp[0], sp[1], { drop: 78 + i * 7, rot: dir });
+      else got.push(this.spawn(id, q.team, c, sp[0], sp[1], { drop: 78 + i * 7, rot: dir }));
     });
+    // a squad bought with a ride comes down inside it, ready to drive
+    const cars = got.filter(u => RIDES.includes(u.def.id) && u.def.carry); for (const s of got) if (s.def.cls === 'inf' && !s.def.beast) { const k = cars.find(v => v.cargo.length < v.def.carry!); if (!k) break; k.cargo.push(s.id); s.state = 'embarked'; s.carrier = k.id; s.x = s.px = k.x; s.z = s.pz = k.z; }
     this.radio('reinforce_inbound', c, q.team, undefined, 8);
   }
   // ------------------------------------------------------------------ abilities
   private ready(u: Unit, id: AbilityId) { const i = u.def.abilities.indexOf(id); return i >= 0 && u.abCd[i] <= 0 && u.emp <= 0 && (u.state === 'active' || u.state === 'garrison'); }
   /** An ability the player pointed at something. Special rounds go from every unit that has one; anything else from the nearest. A unit out of reach closes in first, then carries on with what it was doing. */
   private abilityAt(us: Unit[], id: AbilityId, x: number, z: number, tgt?: number): boolean {
-    const t = tgt === undefined ? undefined : this.units.get(tgt); if (t) { x = t.x; z = t.z; } const L = us.filter(u => this.ready(u, id)).sort((a, b) => dist(a.x, a.z, x, z) - dist(b.x, b.z, x, z)); if (!L.length) return false; const kind = SPECIAL[id];
-    if (kind || id === 'lase') { if (!this.alive(t) || t.team === L[0].team || !this.spotted(t, L[0].team)) return false; }
+    const t = tgt === undefined ? undefined : this.units.get(tgt); if (t) { x = t.x; z = t.z; } const L = us.filter(u => this.ready(u, id)).sort((a, b) => dist(a.x, a.z, x, z) - dist(b.x, b.z, x, z)); if (!L.length) return false; const kind = SPECIAL[id], extra = EXTRA[id]; if (extra && t && !extra.on.includes(t.def.cls)) return false;
+    if (kind || extra || id === 'lase') { if (!this.alive(t) || t.team === L[0].team || !this.spotted(t, L[0].team)) return false; }
     if (kind) { let n = 0; for (const u of L) { if (!u.def.weapons.some(w => w.kind === kind && w.vs[t!.def.cls] >= 0.1)) continue; u.orders = [{ k: 'attack', x, z, id: t!.id, shot: id }, ...u.orders.filter(o => !o.shot && !o.auto)]; this.begin(u); n++; } return n > 0; }
-    const u = L[0], R = ABILITY_REACH[id] ?? 1e9, d = dist(u.x, u.z, x, z); if (id === 'lase') u.mark = t!.id; if (d <= R || (id === 'smoke' && u.state === 'garrison')) return this.ability(u, id, x, z); if (u.state === 'garrison') return false;
-    const k = Math.max(0, R - 8) / d; u.orders = [{ k: 'move', x: x + (u.x - x) * k, z: z + (u.z - z) * k, use: id, ux: x, uz: z }, ...u.orders.filter(o => !o.use && !o.auto)]; this.begin(u); return true;
+    const u = L[0], R = ABILITY_REACH[id] ?? 1e9, d = dist(u.x, u.z, x, z); if (id === 'lase' || extra) u.mark = t!.id; if ((d <= R && (!extra || this.clearShot(u, t!, extra.w))) || (id === 'smoke' && u.state === 'garrison')) return this.ability(u, id, x, z); if (u.state === 'garrison') return false;
+    const k = d <= R ? 0.55 : Math.max(0, R - 8) / d; u.orders = [{ k: 'move', x: x + (u.x - x) * k, z: z + (u.z - z) * k, use: id, ux: x, uz: z }, ...u.orders.filter(o => !o.use && !o.auto)]; this.begin(u); return true;
   }
   ability(u: Unit, id: AbilityId, x: number, z: number): boolean {
     const i = u.def.abilities.indexOf(id); if (i < 0 || u.abCd[i] > 0 || u.emp > 0 || (u.state !== 'active' && u.state !== 'garrison')) return false; const a = ABILITIES[id];
-    if (id === 'dismount') { if (!u.cargo.length) return false; const q = [...u.cargo]; this.unload(u); for (const k of q) { const s = this.units.get(k); if (s) s.buffs.sprint = this.time + a.dur; } }
+    if (EXTRA[id]) { if (!this.extra(u, id)) return false; }
+    else if (id === 'dismount') { if (!u.cargo.length) return false; const q = [...u.cargo]; this.unload(u); for (const k of q) { const s = this.units.get(k); if (s) s.buffs.sprint = this.time + a.dur; } }
     else if (id === 'smoke') this.zone('smoke', x || z ? x : u.x + Math.sin(u.rot) * 7, x || z ? z : u.z + Math.cos(u.rot) * 7, 15, 13, u.team, u.owner);
     else if (id === 'release') { if (u.state !== 'active' || u.life < Infinity) return false; launch(this, u); }
     else if (id === 'dome') { if (u.state !== 'active') return false; u.dome = DOME.hp; u.orders = []; u.path = null; }
     else if (id === 'mines') { if (u.state === 'garrison') return false; this.zone('mines', u.x, u.z, 9, 240, u.team, u.owner); }
-    else if (id === 'rocketrun') { const L = dist(u.x, u.z, x, z); if (L > 175) return false; const sid = this.addStrike('rocketrun', 'Rocket run', u.team, u.owner, x, z, x, z, 14, 1.6, u.id); for (let k = 0; k < 12; k++) { const an = this.rng.range(0, 6.283), r = 13 * Math.sqrt(this.rng.next()); this.shells.push({ x: x + Math.cos(an) * r, z: z + Math.sin(an) * r, t: this.time + 0.8 + k * 0.13, dmg: 72 * FEARSOME.dmg, r: 6, kind: 'rocket', owner: u.owner, team: u.team, warned: false, fx: u.x, fz: u.z, strike: sid }); } u.rot = Math.atan2(x - u.x, z - u.z); u.firedT = this.time; }
+    else if (id === 'rocketrun') { if (dist(u.x, u.z, x, z) > 175) return false; salvo(this, u, x, z); u.rot = Math.atan2(x - u.x, z - u.z); u.firedT = this.time; }
     if (id === 'lase' && !(x || z)) u.mark = undefined; const sk = SPECIAL[id]; if (sk) { const j = u.def.weapons.findIndex(w => w.kind === sk); if (j >= 0) u.cd[j] = Math.min(u.cd[j], 0.6); }
     if (a.dur > 0) u.buffs[id] = this.time + a.dur; u.abCd[i] = a.cd; this.ev({ t: 'ability', u: u.id, id }); return true;
+  }
+  /** The one shot at a kind of target this unit cannot otherwise hurt. */
+  private extra(u: Unit, id: AbilityId): boolean {
+    const { on, w } = EXTRA[id]!, t = u.mark === undefined ? undefined : this.units.get(u.mark); if (!this.alive(t) || t.team === u.team || !on.includes(t.def.cls) || !this.spotted(t, u.team) || dist(u.x, u.z, t.x, t.z) > ABILITY_REACH[id]! * 1.1 || !this.clearShot(u, t, w)) return false;
+    const hit = this.rng.chance(this.buff(t, 'flares') ? 0.08 : w.acc), ty = t.def.cls === 'air' ? t.y : this.eye(t), p: Proj = { id: this.nid++, x: u.x, y: u.def.cls === 'air' ? u.y : this.eye(u), z: u.z, tx: t.x, ty, tz: t.z, tgt: t.id, by: u.id, team: u.team, owner: u.owner, w, hit, speed: w.speed, mult: 2 }; if (!hit) { const a = this.rng.range(0, 6.28), r = this.rng.range(4, 9); p.tx += Math.cos(a) * r; p.tz += Math.sin(a) * r; }
+    this.projs.push(p); u.firedT = this.time; if (u.def.cls === 'inf' && u.state === 'active') u.rot = Math.atan2(t.x - u.x, t.z - u.z); return true;
   }
   /** For parts of the rules that live in files of their own. */
   note(e: Ev) { this.ev(e); }
@@ -263,10 +278,10 @@ export class World {
     this.radio('arty_plotting', u.owner, u.team, undefined, 8); return true;
   }
   addStrike(kind: string, name: string, team: Team, owner: number, x: number, z: number, x2: number, z2: number, r: number, delay: number, unit: number, hostile = true): number {
-    const s: Strike = { id: this.nid++, kind, name, team, owner, x, z, x2, z2, r, t0: this.time, t: this.time + delay, unit, value: 0, line: dist(x, z, x2, z2) > 5, hostile, done: false, hit: 0, kills: 0, bld: 0, own: 0 }; this.strikes.push(s); if (AREA.has(kind)) { this.shelled = this.shelled.filter(q => this.time - q.t < 120); this.shelled.push({ id: s.id, x: s.x, z: s.z, t: s.t, team }); } this.ev({ t: 'strike', s: s.id }); return s.id;
+    const s: Strike = { id: this.nid++, kind, name, team, owner, x, z, x2, z2, r, t0: this.time, t: this.time + delay, unit, value: 0, line: kind !== 'brigade' && dist(x, z, x2, z2) > 5, hostile, done: false, hit: 0, kills: 0, bld: 0, own: 0 }; this.strikes.push(s); if (AREA.has(kind)) { this.shelled = this.shelled.filter(q => this.time - q.t < 120); this.shelled.push({ id: s.id, x: s.x, z: s.z, t: s.t, team }); } this.ev({ t: 'strike', s: s.id }); return s.id;
   }
   /** Ends a gun's mission. If nothing has been fired yet the strike is called off too, so nobody is warned of rounds that never come. */
-  private dropMission(u: Unit) { if (u.arty?.phase === 'aim') { const s = this.strikes.find(q => q.id === (u.arty as any).sid); if (s) s.done = true; this.shelled = this.shelled.filter(q => q.id !== s?.id); } u.arty = undefined; }
+  dropMission(u: Unit) { if (u.arty?.phase === 'aim') { const s = this.strikes.find(q => q.id === (u.arty as any).sid); if (s) s.done = true; this.shelled = this.shelled.filter(q => q.id !== s?.id); } u.arty = undefined; }
   private stepArty(u: Unit) {
     if (u.artyCd > 0) u.artyCd -= DT * (this.resupplied(u) ? 2 : 1); const a = u.arty as (Unit['arty'] & { sid: number; flight: number; ex: number; ez: number }) | undefined; if (!a) return; if (u.emp > 0 || (u.gunOut ?? 0) > this.time) { a.t += DT; return; }
     const m = FIRE_MISSIONS[a.type], want = Math.atan2(a.x - u.x, a.z - u.z); u.trot += clamp(wrap(want - u.rot - u.trot), -0.8 * DT, 0.8 * DT); if (this.time < a.t) return;
@@ -285,16 +300,16 @@ export class World {
   }
   support(c: number, id: SupportId, x: number, z: number, x2: number, z2: number): boolean {
     const q = this.cmds[c], s = SUPPORT[id], why = this.supportReady(c, id); if (why) { this.radio('support_denied', c, q.team, undefined, 4); return false; }
-    if (id === 'airborne' && !(this.rules.sandbox && q.human) && !this.visibleCell(q.team, x, z)) return false; x = clamp(x, 4, SIZE - 4); z = clamp(z, 4, SIZE - 4);
+    if ((id === 'airborne' || id === 'pods') && !(this.rules.sandbox && q.human) && !this.visibleCell(q.team, x, z)) return false; x = clamp(x, 4, SIZE - 4); z = clamp(z, 4, SIZE - 4); if (s.two && !riders(this, q.team, c, x, z).length) return false;
     if (!(this.rules.sandbox && q.human)) { if (isFinal(id) && this.rules.nukeFund !== 'solo') this.fund[q.team] = 0; else { const n = supportCost(id, q.team); q.cp -= n; q.s.cpSpent += n; } }
-    q.supCd[id] = s.cd; q.s.support++; if (s.line) { const L = dist(x, z, x2, z2), a = L < 8 ? (q.team === 0 ? Math.PI : 0) : Math.atan2(x2 - x, z2 - z); x2 = x + Math.sin(a) * (s.len ?? 180); z2 = z + Math.cos(a) * (s.len ?? 180); } else { x2 = x; z2 = z; }
+    q.supCd[id] = s.cd; q.s.support++; if (s.line) { const L = dist(x, z, x2, z2), a = L < 8 ? (q.team === 0 ? Math.PI : 0) : Math.atan2(x2 - x, z2 - z); x2 = x + Math.sin(a) * (s.len ?? 180); z2 = z + Math.cos(a) * (s.len ?? 180); } else if (s.two) { x2 = clamp(x2, 8, SIZE - 8); z2 = clamp(z2, 8, SIZE - 8); } else { x2 = x; z2 = z; }
     this.fireSupport(id, q.team, c, x, z, x2, z2); if (isFinal(id)) { this.lastNuke = this.time; if (id === 'ghostbat') this.radio('support_called', c, q.team, { kind: id }, 1); } else this.radio('support_called', c, q.team, { kind: id }, 6); return true;
   }
   fireSupport(id: SupportId, team: Team, c: number, x: number, z: number, x2: number, z2: number) {
     const s = SUPPORT[id], t = this.time + s.delay, sid = this.addStrike(id, supportAs(id, team).name, team, c, x, z, x2, z2, s.radius, s.delay, -1, s.hostile), edgeZ = z + (team === 0 ? 700 : -700); const D = STRIKE_DMG;
     const shell = (n: number, r: number, gap: number, dmg: number, br: number, kind: Shell['kind'], off = 0) => { const oa = this.rng.range(0, 6.283), or = off * Math.sqrt(this.rng.next()), ox = Math.cos(oa) * or, oz = Math.sin(oa) * or; let at = t; for (let i = 0; i < n; i++) { const a = this.rng.range(0, 6.283), q = r * Math.sqrt(this.rng.next()); if (i) at += gap * this.rng.range(0.35, 1.65); this.shells.push({ x: x + ox + Math.cos(a) * q, z: z + oz + Math.sin(a) * q, t: at, dmg: dmg * D, r: br, kind, owner: c, team, warned: false, fx: x + this.rng.range(-80, 80), fz: edgeZ, strike: sid }); } };
-    if (call(this, id, team, c, sid, t, x, z, x2, z2)) return; if (id === 'emp' && !this.mission) this.moment(`${this.cmds[c]?.name ?? 'Command'} releases the pulse`, 5);
-    if (id === 'arty') shell(13, 44, 1.7, 185, 13, 'he', 9); else if (id === 'ion') shell(24, 44, 0.8, 115, 10, 'bolt', 9); else if (id === 'heavyarty') shell(16, 58, 2.1, 330, 17, 'he', 12); else if (id === 'rockets') shell(44, 74, 0.34, 185, 14, 'rocket', 12); else if (id === 'smoke') shell(5, 18, 0.2, 0, 0, 'smoke');
+    if (id === 'skylance') { beam(this.strikes.find(q => q.id === sid)!); return; } if (call(this, id, team, c, sid, t, x, z, x2, z2)) return; if (id === 'emp' && !this.mission) this.moment(`${this.cmds[c]?.name ?? 'Command'} releases the pulse`, 5);
+    if (id === 'arty') shell(13, 44, 1.7, 185, 13, 'he', 9); else if (id === 'ion') shell(24, 44, 0.8, 115, 10, 'bolt', 9); else if (id === 'heavyarty') shell(16, 58, 2.1, 330, 17, 'he', 12); else if (id === 'rockets') shell(44, 74, 0.34, 240, 15, 'rocket', 12); else if (id === 'smoke') shell(5, 18, 0.2, 0, 0, 'smoke');
     else if (id === 'precision') this.shells.push({ x: x + this.rng.range(-3.5, 3.5), z: z + this.rng.range(-3.5, 3.5), t, dmg: 1650 * D, r: 13, kind: 'bomb', owner: c, team, warned: false, fx: x, fz: edgeZ, strike: sid });
     else if (id === 'rod') this.shells.push({ x: x + this.rng.range(-3.5, 3.5), z: z + this.rng.range(-3.5, 3.5), t, dmg: 1650 * D, r: 13, kind: 'rod', owner: c, team, warned: false, fx: x, fz: edgeZ, strike: sid });
     else if (id === 'lance') for (let i = 0; i < 52; i++) { const [px, pz] = lanceAt({ x, z, x2, z2 }, i / 51); this.shells.push({ x: px, z: pz, t: t + (i / 51) * LANCE_S, dmg: 185 * D, r: 10, kind: 'ray', owner: c, team, warned: false, fx: x, fz: z, strike: sid }); }
@@ -309,9 +324,9 @@ export class World {
       case 'drone': this.zone('drone', s.x, s.z, SUPPORT.drone.radius * (T ? 0.85 : 1), T ? 45 : 60, T, c); break;
       case 'supplies': this.zone('supplies', s.x, s.z, SUPPORT.supplies.radius, 45, T, c); break;
       case 'airborne': ['rifle', T ? 'gundingo' : 'rifle', 'at'].forEach((id, i) => { const p = this.nav.nearest(0, s.x + (i - 1) * 10, s.z + (i % 2) * 8, 12); if (p) this.spawn(id, T, c, p[0], p[1], { drop: 50 + i * 6, free: true }); }); break;
-      case 'repair': { let sum = 0; for (const u of this.list) if (u.team === T && this.isLight(u) && (u.state === 'active' || u.state === 'disabled') && dist(u.x, u.z, s.x, s.z) < s.r) { if (u.state === 'disabled') { this.recoverUnit(u, c); continue; } const g = Math.min(u.def.hp - u.hp, u.def.hp * 0.5); u.hp += g; sum += g; } this.award(c, sum / 22, 'repairs', s.x, s.z, 'Repairs'); break; }
+      case 'repair': case 'mend': { let sum = 0; for (const u of this.list) if (u.team === T && this.isLight(u) && (u.state === 'active' || u.state === 'disabled') && dist(u.x, u.z, s.x, s.z) < s.r) { if (u.state === 'disabled') { this.recoverUnit(u, c); continue; } const g = Math.min(u.def.hp - u.hp, u.def.hp * 0.5); u.hp += g; sum += g; } this.award(c, sum / 22, 'repairs', s.x, s.z, 'Repairs'); break; }
       case 'gunships': for (const o of [-1, 1]) { const u = this.spawn('apache', T, c, clamp(s.x + o * 18, 10, SIZE - 10), clamp(s.z + (T === 0 ? 380 : -380), 8, SIZE - 8), { free: true, life: this.time + 50 }); u.orders = [{ k: 'assault', x: s.x + o * 14, z: s.z }]; this.begin(u); } break;
-      case 'emp': pulse(this, s); break;
+      case 'emp': pulse(this, s); break; case 'pods': pods(this, s); break; case 'brigade': ride(this, s); break;
       case 'ghostbat': { arrive(this, s); const foe = this.cmds.find(q => q.team !== T); if (foe) this.radio('enemy_air', foe.id, foe.team, undefined, 1, s.x, s.z); break; }
     }
   }
@@ -355,7 +370,7 @@ export class World {
   }
   /** Apply damage. Returns the amount actually taken. */
   hurt(u: Unit, dmg: number, owner: number, by: number, area = false, why?: string): number {
-    if (u.state === 'dead' || dmg <= 0) return 0; if (this.hk.damage) dmg *= this.mul('damage', 0.35, 2, u, by >= 0 ? this.units.get(by) : undefined, area); if (!area) dmg *= u.def.cls === 'heavy' ? 0.85 : u.def.cls === 'inf' ? 0.62 : 0.7; if (u.rank) dmg *= 1 - LEVEL_ARMOUR * u.rank; if (this.buff(u, 'entrench')) dmg *= 0.65; if (u.team === 1) dmg = this.dome(u, dmg, by); const real = Math.min(dmg, u.hp); u.hp -= dmg; u.hitT = this.time; if (by >= 0) u.lastAttacker = by; const q = this.cmds[owner];
+    if (u.state === 'dead' || dmg <= 0) return 0; if (this.hk.damage) dmg *= this.mul('damage', 0.35, 2, u, by >= 0 ? this.units.get(by) : undefined, area); if (!area) dmg *= u.def.cls === 'heavy' ? 0.85 : u.def.cls === 'inf' ? 0.62 : u.def.cls === 'light' ? GLANCE.thin : 0.7; if (u.rank) dmg *= 1 - LEVEL_ARMOUR * u.rank; if (this.buff(u, 'entrench')) dmg *= 0.65; if (u.team === 1) dmg = this.dome(u, dmg, by); const real = Math.min(dmg, u.hp); u.hp -= dmg; u.hitT = this.time; if (by >= 0) u.lastAttacker = by; const q = this.cmds[owner];
     if (q && q.team !== u.team) { u.dmgBy.set(owner, (u.dmgBy.get(owner) ?? 0) + real); q.s.dmg += real; if (by >= 0) { const a = this.units.get(by); if (a) { a.dealt += real; this.learn(a, (real / u.def.hp) * u.def.cost * (a.def.arty ? 2.5 : 1)); } } }
     if (this.time - (this.radioT['uf' + u.owner] ?? -99) > 14 && u.owner >= 0 && !u.def.fort) { this.radioT['uf' + u.owner] = this.time; this.ev({ t: 'radio', id: 'under_fire', c: u.owner, team: u.team, x: u.x, z: u.z, vars: { unit: this.unitName(u) } }); }
     if (u.hp <= 0) this.kill(u, owner, by, area, dmg, why); return real;
@@ -530,6 +545,8 @@ export class World {
   }
   /** Damage multiplier for the ground a target stands on. */
   coverMul(t: Unit, w: Weapon): number { if (t.def.cls !== 'inf') return t.cover === 'trees' ? 0.88 : 1; if (t.cover === 'building') { const f = this.buildings[t.bld].hp / this.buildings[t.bld].max; return (w.kind === 'shell' ? 0.5 : wood(this.buildings[t.bld].kind) ? 0.32 : 0.2) * (f > 0.55 ? 1 : 1.7); } return t.cover === 'trees' ? 0.5 : t.cover === 'street' ? 0.85 : this.rules.openMult; }
+  /** Whether a tank round or missile flies off a main battle tank. Special rounds always bite, and so does anything from behind. */
+  private glances(t: Unit, w: Weapon, fx: number, fz: number, mult: number) { if (!(t.def.id in GLANCE.front) || t.state !== 'active' || (w.kind !== 'shell' && w.kind !== 'missile') || mult >= 1.95) return false; const a = Math.abs(wrap(Math.atan2(fx - t.x, fz - t.z) - t.rot)), p = (a < 0.9 ? GLANCE.front[t.def.id] : a < 2.2 ? GLANCE.side : 0) * (w.kind === 'missile' ? 0.6 : 1) * (t.team ? GLANCE.pact : 1); return p > 0 && this.rng.chance(p); }
   private armour(t: Unit, fx: number, fz: number): number { if (t.def.cls === 'inf' || t.def.cls === 'air') return 1; const a = Math.abs(wrap(Math.atan2(fx - t.x, fz - t.z) - t.rot)); return a < 0.9 ? t.def.armour[0] : a < 2.2 ? t.def.armour[1] : t.def.armour[2]; }
   private stepFire(u: Unit) {
     const W = u.def.weapons; if (!W.length || u.emp > 0 || (u.stun ?? 0) > this.time) return; const main = u.tgt[0] ?? u.tgt[1] ?? u.tgt[2] ?? u.watch ?? null, mt = main !== null ? this.units.get(main) : undefined; let off = 9;
@@ -542,7 +559,7 @@ export class World {
       const hit = this.rng.chance(acc), ey = this.eye(t); this.ev({ t: 'shot', u: u.id, w: i, tx: t.x, ty: ey, tz: t.z, hit, tgt: t.id }); if (w.speed > 0) { const p: Proj = { id: this.nid++, x: u.x, y: this.eye(u), z: u.z, tx: t.x, ty: ey, tz: t.z, tgt: t.id, by: u.id, team: u.team, owner: u.owner, w, hit, speed: w.speed, mult, ...(aim ? { aim } : {}) }; if (!hit) { const a = this.rng.range(0, 6.28), r = this.rng.range(4, 9); p.tx += Math.cos(a) * r; p.tz += Math.sin(a) * r; p.ty = this.ground(p.tx, p.tz) + (t.def.cls === 'air' ? 20 : 0); } this.projs.push(p); this.ev({ t: 'proj', p: p.id }); } else if (hit) { if (aim) this.ev({ t: 'aimhit', u: t.id, by: u.id, part: aim, v: aimValue(w, t) }); this.land(w, u.x, u.z, t, u.owner, u.id, mult, u.team); } else if (t.def.cls === 'inf') t.sup = Math.min(1, t.sup + 0.02); }
   }
   private land(w: Weapon, fx: number, fz: number, t: Unit, owner: number, by: number, mult: number, team: Team) {
-    let dmg = w.dmg * w.vs[t.def.cls] * mult * this.coverMul(t, w) * this.armour(t, fx, fz); if (t.state === 'drop') dmg *= 0.8; if (t.cover === 'building' && t.bld >= 0) { const b = this.buildings[t.bld]; this.hurtBuilding(b, w.dmg * 0.5 * w.vs.struct * mult, owner, team, undefined, SHOT_CAUSE[w.kind]); } if (this.gone(t)) return; const before = t.state; if (w.kind === 'bullet' || w.kind === 'auto') { if (t.def.cls === 'inf') t.sup = Math.min(1, t.sup + 0.03); } else t.sup = Math.min(1, t.sup + 0.08); if (t.cover === 'open' && t.def.cls === 'inf' && this.cmds[t.owner]?.human) this.radio('tip_open_infantry', t.owner, t.team, undefined, 120, t.x, t.z); this.hurt(t, dmg, owner, by, false, SHOT_CAUSE[w.kind]);
+    let dmg = w.dmg * w.vs[t.def.cls] * mult * this.coverMul(t, w) * this.armour(t, fx, fz); if (t.state === 'drop') dmg *= 0.8; if (dmg > 0 && this.glances(t, w, fx, fz, mult)) { dmg *= GLANCE.left; const a = Math.atan2(fx - t.x, fz - t.z), r = t.def.radius * 0.6; this.ev({ t: 'glance', u: t.id, x: t.x + Math.sin(a) * r, y: t.y + 1.8, z: t.z + Math.cos(a) * r, dx: -Math.sin(a), dz: -Math.cos(a), rail: w.look === 'rail' }); } if (t.cover === 'building' && t.bld >= 0) { const b = this.buildings[t.bld]; this.hurtBuilding(b, w.dmg * 0.5 * w.vs.struct * mult, owner, team, undefined, SHOT_CAUSE[w.kind]); } if (this.gone(t)) return; const before = t.state; if (w.kind === 'bullet' || w.kind === 'auto') { if (t.def.cls === 'inf') t.sup = Math.min(1, t.sup + 0.03); } else t.sup = Math.min(1, t.sup + 0.08); if (t.cover === 'open' && t.def.cls === 'inf' && this.cmds[t.owner]?.human) this.radio('tip_open_infantry', t.owner, t.team, undefined, 120, t.x, t.z); this.hurt(t, dmg, owner, by, false, SHOT_CAUSE[w.kind]);
     if (this.gone(t) && before !== 'dead' && t.def.cls === 'air') { for (const a of this.list) if (a.team === team && a.owner >= 0 && a.owner !== owner && a.state === 'active' && dist(a.x, a.z, t.x, t.z) < 110) { this.award(owner, 14, 'protects', t.x, t.z, 'Covered a teammate'); break; } }
   }
   private stepProj() {
@@ -552,7 +569,7 @@ export class World {
   }
   private stepShells() {
     stepStrikes(this);
-    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i]; if (!s.warned && s.t - this.time < 1.4) s.warned = true; if (this.time < s.t) continue; this.shells.splice(i, 1); if (land(this, s)) continue;
+    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i]; if (!s.warned && s.t - this.time < 1.4) s.warned = true; if (this.time < s.t) continue; this.shells.splice(i, 1); if (landGuided(this, s) || land(this, s)) continue;
       if (s.kind === 'smoke') this.zone('smoke', s.x, s.z, 17, 25, s.team, s.owner); else if (s.kind === 'illum') this.zone('illum', s.x, s.z, 62, 30, s.team, s.owner);
       else if (s.kind === 'nuke') { this.explode(s.x, s.z, 120, 9000, s.owner, s.team, 'nuke', s.strike); this.zone('rad', s.x, s.z, 82, 75, s.team, s.owner); for (const u of this.list) if (u.state !== 'dead' && u.def.cls !== 'inf' && dist(u.x, u.z, s.x, s.z) < 230) u.emp = Math.max(u.emp, 7); if (this.powered) { this.powered = false; this.ev({ t: 'power', on: false }); } this.radio('nuke_after', s.owner, 0, undefined, 1); this.moment('Nuclear detonation. The sky does not clear again.', 6); }
       else this.explode(s.x, s.z, s.r, s.dmg, s.owner, s.team, s.kind === 'bomb' || s.kind === 'rod' ? 'bomb' : s.kind === 'gun' || s.kind === 'ray' || (s.kind === 'bolt' && s.r < 8) || (s.kind === 'rocket' && s.r < 8) ? 'shell' : 'arty', s.strike, s.kind === 'supp' || s.kind === 'gun'); }
@@ -647,7 +664,7 @@ export class World {
     setGrid(this.map.n); this.tick++; this.time = this.tick * DT; if (this.over) { for (const u of this.list) this.stepMove(u); this.stepProj(); this.stepShells(); return; }
     if (this.tick % 20 === 0 && !this.rules.sandbox && !this.mission) for (const c of this.cmds) { let own = c.rp; for (const p of c.pending) own += p.amt; for (const u of this.mine(c.id)) if (!u.free) own += u.def.cost; for (const q of c.incoming) for (const id of q.ids) own += teamDef(id, c.team).cost * batch(id, c.team); if (own < c.maxRp) c.rp = Math.min(c.maxRp, c.rp + income(this.time)); }
     for (const c of this.cmds) { if (c.roleCd > 0) c.roleCd -= DT; for (const k in c.supCd) { const q = k as SupportId; if (c.supCd[q]! > 0) c.supCd[q]! -= DT; } for (let i = c.pending.length - 1; i >= 0; i--) { const p = c.pending[i], a = Math.min(p.amt, p.rate * DT * STRETCH[this.held(c.team)]); p.amt -= a; c.rp = Math.min(c.maxRp, c.rp + a); if (p.amt <= 0.001) c.pending.splice(i, 1); } c.cp = Math.min(this.rules.sandbox && c.human ? 999 : 120, c.cp + DT * (this.mission ? 0.03 : command(this.time))); if (this.rules.sandbox && c.human) c.rp = Math.min(c.maxRp, c.rp + 200 * DT); for (let i = c.incoming.length - 1; i >= 0; i--) { const q = c.incoming[i]; q.t -= DT; if (q.t <= 0) { c.incoming.splice(i, 1); this.deliver(c.id, q); } } }
-    for (const a of this.ais) a.step(); if (this.tick % 5 === 0) { this.stepSight(); this.stepPoints(); this.stepEnd(); } for (const u of this.list) { if (u.state === 'dead') continue; this.stepMove(u); if (u.state === 'active' || u.state === 'garrison') this.stepFire(u); if (!this.gone(u) && u.state !== 'embarked' && u.state !== 'drop') this.stepUpkeep(u); else if (u.state === 'embarked' && this.tick % 10 === u.id % 10) u.hp = Math.min(u.def.hp, u.hp + 1.5); } this.separate(); this.stepProj(); this.stepShells(); if (this.hives.length || this.bees.length) stepSwarm(this, DT); if (this.bats.length || this.darts.length) stepBats(this, DT); if (this.tick % 20 === 0) { this.stepWorld(); this.run('second'); } this.run('tick'); this.tell();
+    for (const a of this.ais) a.step(); if (this.tick % 5 === 0) { this.stepSight(); this.stepPoints(); this.stepEnd(); } for (const u of this.list) { if (u.state === 'dead') continue; this.stepMove(u); if (u.state === 'active' || u.state === 'garrison') this.stepFire(u); if (!this.gone(u) && u.state !== 'embarked' && u.state !== 'drop') this.stepUpkeep(u); else if (u.state === 'embarked' && this.tick % 10 === u.id % 10) u.hp = Math.min(u.def.hp, u.hp + 1.5); } this.separate(); this.stepProj(); stepGuided(this); this.stepShells(); if (this.hives.length || this.bees.length) stepSwarm(this, DT); if (this.bats.length || this.darts.length) stepBats(this, DT); if (this.tick % 20 === 0) { this.stepWorld(); this.run('second'); } this.run('tick'); this.tell();
     for (let i = this.zones.length - 1; i >= 0; i--) if (this.zones[i].t < this.time) this.zones.splice(i, 1); if (this.tick % 40 === 0) { const u: number[] = []; for (const q of this.list) if (q.state !== 'dead' && !q.def.fort && q.state !== 'embarked') u.push(q.team, Math.round(q.x), Math.round(q.z), q.def.cls === 'inf' ? 0 : q.def.cls === 'air' ? 2 : 1); this.history.push({ t: this.time, dom: this.dom, own: this.points.map(p => p.owner), u }); for (const q of this.list) if (q.state === 'dead' && this.time - q.deadAt > 30) this.units.delete(q.id); this.list = this.list.filter(q => this.units.has(q.id)); }
   }
   /** Cheap fingerprint of the whole battle, for determinism and replay checks. */

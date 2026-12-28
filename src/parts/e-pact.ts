@@ -258,4 +258,21 @@ const tractor: Detail[] = [
   turret('sight hood', k => { const y = k.top(-0.4, 0.1); k.g.mat(MAT.FLAT, DARK).box(-0.4, y + 0.004, 0.2, 0.22, 0.012, 0.14); }),
 ];
 
-export const details: DetailFile = { ute_e: strix, boxer_e: vargr, abrams_e: volk, nasams_e: sokol, aegis_e: aegis, hercules_e: tractor };
+// ------------------------------------------------------------------ the Pact's squad carrier
+const drover: Detail[] = [
+  hull('roof cooling fan', k => blower(k, 0, -0.9, 0.12, 9)),
+  hull('laser warning receivers', k => both(s => up(k, s * 0.55, -2.3, warner, undefined, s * 0.7))),
+  hull('stub aerial', k => up(k, -0.6, -2.6, g => aerial(g, 0.6, 0.009), ['whip', { amp: 3, phase: 0.4 }])),
+  hull('roof wear', k => flat(k, 0, -1.9, g => chips(g, 0.6, 5))),
+  hull('maker\'s plate', k => side(k, 1, 1.5, -2.2, g => maker(g, 0.22, 0.09))),
+  hull('quarter-turn access panels', k => both(s => side(k, s, 1.5, -1.5, g => panel(g, 0.42, 0.2)))),
+  hull('coolant sight glass', k => side(k, -1, 1.5, -2.2, g => gauge(g, 0.05, 0.15, 0.7))),
+  hull('replaced tile in primer', k => side(k, -1, 1.55, -0.4, g => { g.mat(MAT.FLAT, PRIMER); card(g, 0, 0, 0.27, 0.21, 0.007); })),
+  hull('umbilical socket', k => side(k, 1, 1.5, -0.4, g => socket(g, 0.06))),
+  hull('handling stencil', k => both(s => side(k, s, 1.7, 0.4, g => text(g, 'L1FT 2', 0.085, CHALK)))),
+  hull('rust runs on the stern', k => { for (const [x, h] of [[-0.5, 0.2], [0.2, 0.15], [0.55, 0.24]]) stern(k, x, 1.5, g => run(g, h, 0.034)); }),
+  hull('terrain search head', k => up(k, 0.3, -2.4, g => seeker(g, 0.06), ['scan', { amp: 0.9, speed: 0.32 }])),
+  hull('proximity blister', k => up(k, -0.35, -1.6, g => blister(g, 0.08, 0.06))),
+];
+
+export const details: DetailFile = { ute_e: strix, bushmaster_e: drover, boxer_e: vargr, abrams_e: volk, nasams_e: sokol, aegis_e: aegis, hercules_e: tractor };
