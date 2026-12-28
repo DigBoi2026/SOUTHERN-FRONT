@@ -34,7 +34,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   overwatch:  { id: 'overwatch', name: 'Radar overwatch', cd: 50, dur: 15, desc: 'Range up 30% and reload halved for 15 seconds.' },
   overdrive:  { id: 'overdrive', name: 'Field overhaul', cd: 50, dur: 12, desc: 'Triple repair rate for 12 seconds.' },
   flares:     { id: 'flares', name: 'Flares', cd: 30, dur: 6, desc: 'Incoming missiles miss for 6 seconds.' },
-  rocketrun:  { id: 'rocketrun', name: 'Missile salvo', cd: 45, dur: 0, desc: 'Click a target. Click a spot on the map: eight heavy missiles land there one after another. Hold F while they fly to drag them with the mouse.' },
+  rocketrun:  { id: 'rocketrun', name: 'Missile salvo', cd: 45, dur: 0, desc: 'Click an enemy on the ground: eight heavy missiles go after it, one behind the other, wherever it drives.' },
   airburst:   { id: 'airburst', name: 'Airburst shell', cd: 45, dur: 0, desc: 'Click an aircraft: a proximity-fused shell bursts beside it. The only way the main gun can touch one.' },
   gustav:     { id: 'gustav', name: 'Anti-tank rocket', cd: 45, dur: 0, desc: 'Click a tank or vehicle: a shoulder-fired rocket that bites through armour nothing else they carry can scratch.' },
   crewshot:   { id: 'crewshot', name: 'Anti-tank rocket', cd: 45, dur: 0, desc: 'Click a tank or vehicle: the crew lean out and fire a shoulder rocket at it.' },
@@ -42,20 +42,20 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   thermo:     { id: 'thermo', name: 'Thermobaric rocket', cd: 45, dur: 0, desc: 'Click infantry: a pressure blast that clears squads out of buildings, trenches and sandbags.' },
   antimat:    { id: 'antimat', name: 'Armour-piercing round', cd: 40, dur: 0, desc: 'Click a vehicle: one heavy round straight through the engine bay.' },
   lowshot:    { id: 'lowshot', name: 'Low-angle shot', cd: 50, dur: 0, desc: 'Click a vehicle: an anti-air missile fired flat along the ground.' },
-  release:    { id: 'release', name: 'Release swarm', cd: 9999, dur: 7, desc: 'Once only. Stops, opens the container and empties it: 96 drones that dive on any enemy they come across for about 20 seconds. The empty truck drives home and frees its place at once.' },
+  release:    { id: 'release', name: 'Release swarm', cd: 9999, dur: 7, desc: 'Once only. Click an enemy: the truck closes in, stops and empties its container. 96 drones go for that enemy first, then hunt around it for about 20 seconds. The empty truck drives home and frees its place at once.' },
   dome:       { id: 'dome', name: 'Raise dome', cd: 34, dur: 20, desc: 'Parks and raises a shield 60 metres across for 20 seconds. Friends inside take 70% less from anyone outside. Enough fire bursts it early. Walk in under it and it does nothing.' },
   entrench:   { id: 'entrench', name: 'Dig in', cd: 20, dur: 30, desc: 'Take 35% less damage while stationary.' },
 };
 /** Abilities that wait for the next click, and what that click has to be on. The rest work at once. */
-export const ABILITY_AIM: Partial<Record<AbilityId, 'enemy' | 'ground'>> = { tandem: 'enemy', heavyround: 'enemy', lase: 'enemy', rocketrun: 'ground', smoke: 'ground', mines: 'ground', airburst: 'enemy', gustav: 'enemy', crewshot: 'enemy', skyshot: 'enemy', thermo: 'enemy', antimat: 'enemy', lowshot: 'enemy' };
+export const ABILITY_AIM: Partial<Record<AbilityId, 'enemy' | 'ground'>> = { tandem: 'enemy', heavyround: 'enemy', lase: 'enemy', rocketrun: 'enemy', release: 'enemy', smoke: 'ground', mines: 'ground', airburst: 'enemy', gustav: 'enemy', crewshot: 'enemy', skyshot: 'enemy', thermo: 'enemy', antimat: 'enemy', lowshot: 'enemy' };
 /** How far each can be thrown or pointed. */
-export const ABILITY_REACH: Partial<Record<AbilityId, number>> = { lase: 230, rocketrun: 170, smoke: 45, mines: 8, airburst: 150, gustav: 100, crewshot: 100, skyshot: 160, thermo: 130, antimat: 170, lowshot: 180 };
+export const ABILITY_REACH: Partial<Record<AbilityId, number>> = { lase: 230, rocketrun: 170, release: 105, smoke: 45, mines: 8, airburst: 150, gustav: 100, crewshot: 100, skyshot: 160, thermo: 130, antimat: 170, lowshot: 180 };
 /** The kind of weapon that fires the special round. */
 export const SPECIAL: Partial<Record<AbilityId, WeaponKind>> = { tandem: 'missile', heavyround: 'shell' };
 /** The heaviest vehicle of each branch: 2 drives through small buildings, fences and trees, 1 through fences and trees. Everyone else finds a way round. */
 export const CRUSH: Record<string, 1 | 2> = { abrams: 2, hercules: 2, bushmaster: 1 };
-/** One key for each ability, for good: F strikes, R moves or looks, C protects. A unit with two on F also points at two different things, so the click decides which it is. */
-export const ABILITY_KEY: Record<AbilityId, 'F' | 'R' | 'C'> = { tandem: 'F', heavyround: 'F', rocketrun: 'F', lase: 'F', release: 'F', sprint: 'R', dismount: 'R', detect: 'R', overwatch: 'R', overdrive: 'R', smoke: 'C', flares: 'C', mines: 'C', entrench: 'C', dome: 'F', airburst: 'F', gustav: 'F', crewshot: 'R', skyshot: 'F', thermo: 'F', antimat: 'F', lowshot: 'F' };
+/** One key for each ability, for good: R moves or looks, C protects. Missiles and special shots have none: press the button, then click the unit. F belongs to the artillery. */
+export const ABILITY_KEY: Record<AbilityId, '' | 'R' | 'C'> = { tandem: '', heavyround: '', rocketrun: '', lase: '', release: '', sprint: 'R', dismount: 'R', detect: 'R', overwatch: 'R', overdrive: 'R', smoke: 'C', flares: 'C', mines: 'C', entrench: 'C', dome: '', airburst: '', gustav: '', crewshot: '', skyshot: '', thermo: '', antimat: '', lowshot: '' };
 /** One shot each at a kind of target the unit's own weapons cannot hurt: what it may be fired at, and the round itself. Homing, and too heavy to glance off anything. */
 const one = (name: string, dmg: number, speed: number, acc: number, vs: Partial<Record<ArmourClass, number>>, splash?: number): Weapon => ({ name, kind: 'missile', dmg: dmg / 2 /* it is fired as a special round, at double */, reload: 1, range: 100, speed, acc, vs: { inf: 0, light: 0, heavy: 0, air: 0, struct: 0.5, ...vs }, mount: 'free', ...(splash ? { splash } : {}) });
 export const EXTRA: Partial<Record<AbilityId, { on: ArmourClass[]; w: Weapon }>> = {
@@ -63,7 +63,7 @@ export const EXTRA: Partial<Record<AbilityId, { on: ArmourClass[]; w: Weapon }>>
   skyshot: { on: ['air'], w: one('Anti-air missile', 480, 130, 0.85, { air: 1 }) }, thermo: { on: ['inf'], w: one('Thermobaric rocket', 420, 90, 0.95, { inf: 1, struct: 1 }, 7) }, antimat: { on: ['heavy', 'light'], w: one('Armour-piercing round', 460, 320, 0.95, { heavy: 1, light: 1 }) }, lowshot: { on: ['heavy', 'light'], w: one('Low-angle missile', 760, 130, 0.9, { heavy: 1, light: 1 }) },
 };
 /** Who carries which. */
-const CARRIES: Record<string, AbilityId> = { abrams: 'airburst', boxer: 'airburst', ute: 'gustav', bushmaster: 'gustav', at: 'thermo', manpad: 'gustav', recon: 'antimat', militia: 'gustav', dingo: 'skyshot', gundingo: 'gustav', apache: 'skyshot', tiger: 'thermo', littlebird: 'antimat', nasams: 'lowshot', hercules: 'gustav', swarm: 'crewshot', aegis: 'crewshot' };
+const CARRIES: Record<string, AbilityId> = { abrams: 'airburst', boxer: 'airburst', ute: 'gustav', bushmaster: 'gustav', at: 'thermo', manpad: 'gustav', recon: 'antimat', militia: 'gustav', dingo: 'skyshot', gundingo: 'gustav', apache: 'skyshot', tiger: 'thermo', littlebird: 'antimat', nasams: 'lowshot', huntsman: 'skyshot', hercules: 'gustav', swarm: 'crewshot', aegis: 'crewshot' };
 
 export interface UnitDef {
   id: string; name: string; enemyName: string; short: string;
@@ -126,8 +126,8 @@ export const UNITS: Record<string, UnitDef> = {
     weapons: [gun120(185, 6), { ...mg(5, 85, 0.2), name: 'Coaxial MG' }], abilities: ['smoke'], roles: ['armour'], drop: 'heavy', desc: 'Pulled from reserve stock. Cheaper, thinner, still a tank.' },
   m113: { id: 'm113', name: 'M113AS4', enemyName: 'Tarn Carrier', short: '113', shelved: true, cls: 'light', cost: 125, hp: 420, speed: 12, turn: 1.6, radius: 3.6, sight: 95, armour: [0.95, 1.1, 1.3],
     weapons: [{ ...mg(7, 90, 0.3), name: '.50 cal turret' }], abilities: ['smoke'], roles: ['infantry', 'armour', 'support'], carry: 1, drop: 'chute', desc: 'Old, slow and cheap. Gets a squad there.' },
-  huntsman: { id: 'huntsman', name: 'AS9 Huntsman', enemyName: 'Molot Howitzer', short: 'ART', shelved: true, cls: 'light', cost: 600, hp: 560, speed: 10.5, turn: 1.2, radius: 4.6, sight: 80, armour: [0.9, 1.1, 1.4],
-    weapons: [{ ...mg(4, 70, 0.2), name: 'Roof MG' }], abilities: ['smoke'], roles: ['support'], arty: true, drop: 'heavy', desc: '155 mm guns. Plan ahead: rounds take time to land.' },
+  huntsman: { id: 'huntsman', name: 'AS9 Huntsman', enemyName: 'Molot Howitzer', short: 'ART', cls: 'light', cost: 600, hp: 560, speed: 10.5, turn: 1.2, radius: 4.6, sight: 80, armour: [0.9, 1.1, 1.4],
+    weapons: [{ ...mg(4, 70, 0.2), name: 'Roof MG' }], abilities: [], roles: ['support'], arty: true, drop: 'heavy', desc: 'Shells any spot across the map. Rounds take time to land, firing gives it away, and it is helpless up close. Keep it back and keep it moving.' },
   as10: { id: 'as10', name: 'AS10 Resupply', enemyName: 'Ammunition Carrier', short: 'AMO', shelved: true, cls: 'light', cost: 200, hp: 560, speed: 11, turn: 1.3, radius: 4.2, sight: 70, armour: [0.9, 1.1, 1.4],
     weapons: [], abilities: ['smoke'], roles: ['support'], resupply: true, drop: 'heavy', desc: 'Guns and launchers nearby reload twice as fast.' },
   nasams: { id: 'nasams', name: 'Hawkei NASAMS', enemyName: 'Sokol Air Defence', short: 'SAM', cls: 'light', cost: 450, hp: 360, speed: 17, turn: 2, radius: 3.4, sight: 160, armour: [1, 1.1, 1.3],
@@ -215,19 +215,28 @@ export const GROUPS: Record<Role, [Group[], Group[]]> = {
     [{ name: 'Backbone', ids: ['nasams', 'hercules'], why: 'Covers the sky and mends the armour.' }, { name: 'Shield wall', ids: ['aegis', 'hercules'], why: 'A dome to fight under, and repairs.' }]],
 };
 /** Four to a class: armour, infantry (one kind of dog each), air, support. */
-export const BUY_ORDER = ['abrams', 'boxer', 'ute', 'bushmaster', 'at', 'manpad', 'recon', 'militia', 'dingo', 'gundingo', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules', 'swarm', 'aegis'];
+export const BUY_ORDER = ['abrams', 'boxer', 'ute', 'bushmaster', 'at', 'manpad', 'recon', 'militia', 'dingo', 'gundingo', 'apache', 'tiger', 'littlebird', 'nasams', 'huntsman', 'hercules', 'swarm', 'aegis'];
 
 // ---------------------------------------------------------------- artillery fire missions
-export type MissionType = 'standard' | 'concentrated' | 'rolling' | 'smoke' | 'illum' | 'suppress';
+export type MissionType = 'standard' | 'concentrated' | 'rolling' | 'smoke' | 'illum' | 'suppress' | 'phos';
 export interface FireMission { id: MissionType; name: string; shells: number; radius: number; interval: number; dmg: number; blast: number; aim: number; cd: number; line?: boolean; desc: string; }
 export const FIRE_MISSIONS: Record<MissionType, FireMission> = {
-  standard:     { id: 'standard', name: 'Standard barrage', shells: 9, radius: 38, interval: 1.5, dmg: 185, blast: 13, aim: 4, cd: 22, desc: 'Nine heavy rounds scattered over a wide area. They land when they land.' },
+  standard:     { id: 'standard', name: 'Barrage', shells: 7, radius: 32, interval: 1.5, dmg: 240, blast: 13, aim: 4, cd: 22, desc: 'Click a spot. Seven heavy rounds come down around it. The countdown shows when. Little survives a direct hit.' },
   concentrated: { id: 'concentrated', name: 'Concentrated barrage', shells: 6, radius: 15, interval: 1.1, dmg: 245, blast: 12, aim: 7, cd: 28, desc: 'As tight as these guns get. Flattens one building. Longer to aim.' },
   rolling:      { id: 'rolling', name: 'Rolling barrage', shells: 11, radius: 16, interval: 1.4, dmg: 165, blast: 13, aim: 5, cd: 30, line: true, desc: 'Drag a line. Rounds walk along it.' },
+  phos:         { id: 'phos', name: 'White phosphorus', shells: 5, radius: 15, interval: 0.8, dmg: 45, blast: 8, aim: 3, cd: 18, desc: 'Click a spot. A burning white cloud that drives infantry out of cover and lingers. Does little to armour.' },
   smoke:        { id: 'smoke', name: 'Smoke', shells: 4, radius: 14, interval: 0.4, dmg: 0, blast: 0, aim: 2.5, cd: 16, desc: 'Blocks line of sight for 25 seconds.' },
   illum:        { id: 'illum', name: 'Illumination', shells: 1, radius: 2, interval: 0.4, dmg: 0, blast: 0, aim: 2, cd: 12, desc: 'Lights up and reveals an area for 30 seconds.' },
   suppress:     { id: 'suppress', name: 'Suppression', shells: 15, radius: 46, interval: 1.2, dmg: 40, blast: 13, aim: 3, cd: 22, desc: 'Light rounds, wide area. Halves enemy fire and speed.' },
 };
+/** What the guns load: a barrage, a burning round and smoke, on F, R and C. The story missions keep the full list. */
+export const gunRounds = (mission: boolean): MissionType[] => (mission ? ['standard', 'concentrated', 'rolling', 'smoke', 'illum', 'suppress'] : ['standard', 'phos', 'smoke']);
+export const gunKey = (key: string, mission: boolean): MissionType => (key === 'F' ? 'standard' : key === 'C' ? 'smoke' : gunRounds(mission)[1]);
+export const roundName = (id: MissionType, team: number) => (id === 'phos' && team === 1 ? 'Incendiary rounds' : FIRE_MISSIONS[id].name);
+/** The burning round: seconds each cloud lasts, and what a second inside costs a squad and anything else. */
+export const PHOS = { secs: 14, inf: 40, other: 6 };
+/** Nearer than this the guns cannot reach. */
+export const GUN_MIN = 90;
 
 // ---------------------------------------------------------------- tactical support menu
 /** Round 4 vote: about a third as many area strikes, each heavier and with a longer warning. */

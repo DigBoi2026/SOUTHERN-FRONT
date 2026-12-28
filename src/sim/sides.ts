@@ -12,6 +12,7 @@ export const PACT: Record<string, Twist> = {
   apache: { speed: EDGE, range: 1.15, hp: 0.75, cost: 0.99, desc: 'A jump jet with four pods of guided missiles: they go in fours and take armour apart. A cutting beam for the rest. Faster than an Apache, easier to bring down.' },
   tiger: { speed: 1.2, range: 1.1, hp: 0.85, cost: 1, desc: 'A lean tilt-fan fighter that clears the sky, then turns its plasma on soft targets.' },
   littlebird: { speed: 0.8, hp: 1.4, dmg: 1.15, cost: 1.3, heavy: 'Twin plasma guns', desc: 'No pilot. It drifts in on two big fans, finds you with a red eye and burns you out.' },
+  huntsman: { speed: 1.15, quick: 0.85, hp: 0.88, cost: 1, name: 'Molot Howitzer', desc: 'A rail howitzer. Faster, and aims and reloads sooner than a Huntsman, with a little less in each round and thinner sides. Firing gives it away. Keep it back.' },
   militia: { squad: 2, desc: 'Conscripts with one-shot railguns. Dirt cheap, two for one place. One hard volley, then a long recharge.' },
   crew: { squad: 2, desc: 'Out of a burning vehicle with pistols and nothing else.' },
   ute: { cost: 0.77, desc: 'A small scout robot with a needle railgun. Cheap, quick, made of tin. You get one, not two.' },

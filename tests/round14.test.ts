@@ -10,7 +10,7 @@ const housed = (w: World, team: Team) => { const b = w.buildings.find(q => w.fre
 
 describe('round fourteen', { timeout: 60000 }, () => {
   it('has fifteen units for Australia and fourteen for the Pact, each with its own odd ones', () => {
-    const own = ([0, 1] as const).map(t => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null)), both = ['abrams', 'boxer', 'ute', 'bushmaster' /* round 18: a squad's ride */, 'at', 'manpad', 'recon', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules'];
+    const own = ([0, 1] as const).map(t => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null)), both = ['abrams', 'boxer', 'ute', 'bushmaster' /* round 18: a squad's ride */, 'at', 'manpad', 'recon', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules', 'huntsman' /* round 19: guns are back */];
     expect([...own[0]].sort()).toEqual([...both, 'militia', 'dingo', 'swarm'].sort()); expect([...own[1]].sort()).toEqual([...both, 'gundingo', 'aegis'].sort());
     for (const [id, t] of [['militia', 0], ['swarm', 0], ['aegis', 1]] as [string, Team][]) { const w = mk(), o = (1 - t) as Team; for (const c of w.cmds) { c.rp = 9000; c.role = UNITS[id].roles[0]; } expect(w.issue(o, { k: 'buy', units: [id], x: w.map.bases[o].x, z: w.map.bases[o].z }), id).toBe(false); expect(w.issue(t, { k: 'buy', units: [id], x: w.map.bases[t].x, z: w.map.bases[t].z }), id).toBe(true); }
   });

@@ -1,4 +1,4 @@
-// What steered fire looks and sounds like: the orbital lance, a gunship's missile salvo, drop pods and the repair swarm. The rules are in sim/guided.ts.
+// What steered fire looks and sounds like: the orbital lance, a gunship's homing salvo, drop pods and the repair swarm. The rules are in sim/guided.ts.
 import * as THREE from 'three';
 import { Geo, MAT } from '../render/kit';
 import type { Emitter } from '../render/fxtypes';
@@ -49,7 +49,7 @@ function lance(v: ViewApi, w: World, s: Strike, dt: number) {
   if (!hot) return; v.light(g.x, y + 6, g.z, 130, [20 * f, 7 * f, 30 * f], Math.max(dt, 0.02) * 1.5); if (v.every('lh' + s.id, 0.05, dt)) v.fx('x_lance_hit', g.x, y + 0.5, g.z, 1); if (v.every('lb' + s.id, 0.22, dt)) { v.fx('fire_ground', g.x + (Math.random() - 0.5) * 7, y, g.z + (Math.random() - 0.5) * 7, 1.8); v.splat(g.x, g.z, 6.5, 1, 0.5); v.smash(g.x, g.z, 5); } v.shake(0.5 * Math.max(0, 1 - v.far(g.x, y, g.z) / 380));
 }
 export const ext: Ext<{ steered: number; pods: number; mended: number }> = {
-  id: 'guided', name: 'Steered fire', blurb: 'The orbital lance and gunship salvos follow the mouse. Drop pods and repair swarms.',
+  id: 'guided', name: 'Steered fire', blurb: 'The orbital lance follows the mouse, salvos follow their target. Drop pods, repair swarms.',
   state: () => ({ steered: 0, pods: 0, mended: 0 }),
   sim: { on(w, e, s) { if (e.t !== 'strike') return; const q = w.strikes.find(k => k.id === e.s); if (q?.g) s.steered++; else if (q?.kind === 'pods') s.pods++; else if (q?.kind === 'mend') s.mended++; } },
   view: {
@@ -65,7 +65,7 @@ export const ext: Ext<{ steered: number; pods: number; mended: number }> = {
           if (T.length && k >= 1 && !off && v.every('wl' + s.id, 0.09, dt)) { const u = T[(Math.random() * T.length) | 0]; v.light(u.x, v.ground(u.x, u.z) + 3, u.z, 14, [2, 7, 5], 0.09); }
         }
       }
-      for (const q of w.shells) { // the salvo: out from the pylons on a flat arc, then down on wherever the mouse is
+      for (const q of w.shells) { // the salvo: out from the pylons on a flat arc, then down on the unit it was fired at
         if (q.kind !== 'guided') continue; const left = q.t - w.time; if (left > SALVO.fly) continue; const u = w.units.get(w.strikes.find(s => s.id === q.strike)?.unit ?? -1), k = 1 - left / SALVO.fly, y0 = v.ground(q.fx, q.fz) + 23, at = (t: number, o: THREE.Vector3) => o.set(lerp(q.fx, q.x, t), lerp(y0, v.ground(q.x, q.z) + 0.6, t * t) + Math.sin(t * Math.PI) * 5, lerp(q.fz, q.z, t));
         at(k, A); if (!(mine(v, { team: q.team } as Strike) || v.seeGround(A.x, A.z) || (u && v.see(u)))) continue; at(Math.min(1, k + 0.04), B); C.subVectors(B, A).normalize(); v.mem.d.set(nd++, A.x, A.y, A.z, Math.atan2(C.x, C.z), 1.25, -Math.asin(clamp(C.y, -1, 1)), k * 9, q.team);
         if (!v.mem.lit.has(q)) { v.mem.lit.add(q); v.fx('missile_launch', q.fx, y0, q.fz, 1.3, [C.x, C.y, C.z]); v.light(q.fx, y0, q.fz, 40, q.team ? [8, 5, 16] : [16, 10, 4], 0.12); } if (v.every('gt' + (q.t * 100 | 0), 0.025, dt)) v.fx('missile_trail', A.x - C.x, A.y - C.y, A.z - C.z, 1.5);
@@ -82,8 +82,8 @@ export const ext: Ext<{ steered: number; pods: number; mended: number }> = {
       else if (s.kind === 'mend') a.play('x_mites', 0.8, { ...p, ref: 80, delay: Math.max(0, d - 1) }); else if (s.kind === 'rocketrun') { const u = w.units.get(s.unit); if (u) for (let i = 0; i < SALVO.n; i++) a.play('missile', 0.8, { x: u.x, y: u.y, z: u.z, ref: 90, delay: i * SALVO.gap }); }
     },
   },
-  hud: { draw(h, w) { // the player is the one steering
-    if (h.me < 0 || h.mapOpen) return; for (const s of w.strikes) { if (s.owner !== h.me || !s.g || !steerable(w, s)) continue; const L = s.kind === 'skylance', wait = s.t - w.time, p = h.project(s.g.x, w.ground(s.g.x, s.g.z), s.g.z); if (!p.ok) continue; h.text(L && wait > 0 ? `Lance in ${Math.ceil(wait)} s` : L ? `Move the mouse: ${Math.max(0, LANCE.secs + wait).toFixed(1)} s` : 'Hold F to steer', p.x, p.y + 52, h.us, 14); const c = h.c, r = 13 + 3 * Math.sin(h.now * 9); c.strokeStyle = '#ffb060'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, r, 0, 6.3); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(p.x + x * (r - 5), p.y + y * (r - 5)); c.lineTo(p.x + x * (r + 7), p.y + y * (r + 7)); } c.stroke(); }
+  hud: { draw(h, w) { // the player steers the lance; a salvo shows which unit it is after
+    if (h.me < 0 || h.mapOpen) return; for (const s of w.strikes) { if (s.owner !== h.me || !s.g || !steerable(w, s)) continue; const L = s.kind === 'skylance', wait = s.t - w.time, p = h.project(s.g.x, w.ground(s.g.x, s.g.z), s.g.z); if (!p.ok) continue; h.text(L && wait > 0 ? `Lance in ${Math.ceil(wait)} s` : L ? `Move the mouse: ${Math.max(0, LANCE.secs + wait).toFixed(1)} s` : (n => `${n} missile${n === 1 ? '' : 's'} to come`)(w.shells.filter(q => q.strike === s.id).length), p.x, p.y + 52, h.us, 14); const c = h.c, r = 13 + 3 * Math.sin(h.now * 9); c.strokeStyle = '#ffb060'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, r, 0, 6.3); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(p.x + x * (r - 5), p.y + y * (r - 5)); c.lineTo(p.x + x * (r + 7), p.y + y * (r + 7)); } c.stroke(); }
   } },
   probe: (_w, s) => ({ steered: s.steered, podDrops: s.pods, repairSwarms: s.mended }),
 };

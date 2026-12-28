@@ -22,9 +22,6 @@ describe('round eighteen', { timeout: 60000 }, () => {
   it('steers the lance after the mouse, slowly', () => {
     const w = mk(); expect(w.issue(1, { k: 'support', id: 'skylance', x: X, z: Z, x2: X, z2: Z })).toBe(true); const s = w.strikes[w.strikes.length - 1]; run(w, SUPPORT.skylance.delay); const x0 = s.g!.x; expect(w.issue(0, { k: 'steer', x: X + 200, z: Z })).toBe(false); expect(w.issue(1, { k: 'steer', x: X + 200, z: Z })).toBe(true); run(w, 4); expect(s.g!.x - x0).toBeGreaterThan(LANCE.speed * 3); expect(s.g!.x - x0).toBeLessThan(LANCE.speed * 4.3); run(w, 5); expect(w.issue(1, { k: 'steer', x: X, z: Z })).toBe(false);
   });
-  it('steers the salvo onto a target it was not fired at, and stops if the aircraft is lost', () => {
-    for (const die of [false, true]) { const w = mk(), u = put(w, 'apache', 0, X, Z), t = put(w, 'abrams', 1, X + 130, Z + 25); u.lift = 1; expect(w.ability(u, 'rocketrun', X + 130, Z - 25)).toBe(true); expect(w.shells.filter(q => q.kind === 'guided').length).toBe(SALVO.n); w.issue(0, { k: 'steer', x: t.x, z: t.z }); if (die) { w.hurt(u, 99999, -1, -1, true, 'x'); run(w, 0.2); expect(w.shells.filter(q => q.kind === 'guided').length).toBeLessThanOrEqual(1); } else { run(w, 8, () => w.issue(0, { k: 'steer', x: t.x, z: t.z })); expect(t.hp).toBeLessThan(t.def.hp * 0.6); } }
-  });
   it('drops pods that crush what is under them and leave squads who go home', () => {
     const w = mk(); put(w, 'recon', 1, X - 50, Z); run(w, 1); const n = w.count(1); expect(w.issue(1, { k: 'support', id: 'pods', x: X, z: Z, x2: X, z2: Z })).toBe(true); const s = w.strikes[w.strikes.length - 1], [px, pz] = podAt(s, 0), v = put(w, 'ute', 0, px, pz); run(w, SUPPORT.pods.delay + 1); expect(v.state).toBe('dead'); const L = w.list.filter(u => u.free && u.team === 1 && u.life < Infinity); expect(L.length).toBe(PODS.squads.length); expect(w.count(1)).toBe(n);
     const far = mk(); expect(far.issue(1, { k: 'support', id: 'pods', x: X, z: Z, x2: X, z2: Z })).toBe(false); // nobody can see it
@@ -41,9 +38,6 @@ describe('round eighteen', { timeout: 60000 }, () => {
   it.each(([0, 1] as const).flatMap(T => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], T) !== null).map(id => [id, T] as const)))('gives every unit on sale one shot at something its own weapons cannot hurt: %s, side %i', (id, T) => {
       const d = teamDef(id, T), L = d.abilities.filter(a => EXTRA[a]); expect(L.length, id + T).toBe(1); const q = EXTRA[L[0]]!, foe = q.on[0] === 'air' ? 'tiger' : q.on[0] === 'inf' ? 'at' : 'abrams', w = mk(), o = (1 - T) as Team, u = put(w, id, T, X, Z), t = put(w, foe, o, X + 60, Z), no = put(w, q.on[0] === 'inf' ? 'boxer' : 'at', o, X + 55, Z + 12); if (t.def.cls === 'air') t.lift = 1; run(w, 1);
       const ask = (e: Unit) => w.issue(w.cmds.findIndex(c => c.id === u.owner), { k: 'ability', ids: [u.id], id: L[0], x: e.x, z: e.z, tgt: e.id }); expect(ask(no), id + T).toBe(false); const h = t.hp; let n = 0; for (let i = 0; i < 6 && t.hp >= h; i++) { u.abCd = u.abCd.map(() => 0); n += +ask(t); run(w, 3); } expect(n, id + T).toBeGreaterThan(0); expect(t.hp, id + T).toBeLessThan(h);
-  });
-  it('lands the salvo on the spot clicked unless its owner takes hold of it', () => {
-    const w = mk(), u = put(w, 'apache', 0, X, Z); u.lift = 1; w.ability(u, 'rocketrun', X + 120, Z); expect(w.issue(0, { k: 'steer', x: X, z: Z + 100, only: 'skylance' })).toBe(false); const L: number[] = []; for (let i = 0; i < 160; i++) { w.events.length = 0; w.step(); for (const e of w.events) if (e.t === 'boom' && e.r === SALVO.r) L.push(dist(e.x, e.z, X + 120, Z)); } expect(L.length).toBe(SALVO.n); expect(Math.max(...L)).toBeLessThan(4);
   });
 });
 describe('the Light Brigade and the numbers edge', { timeout: 60000 }, () => {

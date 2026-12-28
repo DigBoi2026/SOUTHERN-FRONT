@@ -21,7 +21,7 @@ Asked for: units with more weight whose loss is felt; an easier game with things
 Every unit the player buys has a name, kills and time in the field. Losing one dims the colour, drops the music and says who it was. The debrief lists them. No rule changes with it.
 
 ## Steered fire (`sim/guided.ts`, `parts/x-guided.ts`)
-- F on the Apache and the Kestrel, then a click on the map: eight missiles, 2.6 seconds in the air, counted down on screen. They land on the spot clicked. Hold F and they follow the mouse instead. Those not yet launched are lost with the aircraft.
+- (Replaced in round 19: the salvo is now clicked onto a unit and follows it, and F is for artillery.) F on the Apache and the Kestrel, then a click on the map: eight missiles, 2.6 seconds in the air, counted down on screen. They land on the spot clicked. Hold F and they follow the mouse instead. Those not yet launched are lost with the aircraft.
 - The orbital lance is steered the same way, at 9 m a second for 7 seconds.
 - The command is `steer`, so replays repeat it. Computer commanders steer at what they can see.
 

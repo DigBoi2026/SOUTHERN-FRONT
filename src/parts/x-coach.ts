@@ -29,7 +29,7 @@ const roomNear = (w: World, u: Unit) => w.buildings.some(b => !b.dead && KINDS[b
 function fKey(k: Look): string {
   const id = k.sel.find(u => u.def.abilities.length)?.def.abilities[0]; if (!id) return '';
   const can = k.sel.some(u => { const i = u.def.abilities.indexOf(id); return i >= 0 && u.abCd[i] <= 0 && u.emp <= 0 && (u.state === 'active' || (u.state === 'garrison' && id !== 'mines')) && (id !== 'dismount' || u.cargo.length > 0); });
-  return can ? `Press *${ABILITY_KEY[id]}* for ${ABILITIES[id].name}. ${ABILITIES[id].desc}` : '';
+  return can ? `${ABILITY_KEY[id] ? `Press *${ABILITY_KEY[id]}* for` : 'Use the button for'} ${ABILITIES[id].name}. ${ABILITIES[id].desc}` : '';
 }
 function nextPoint(k: Look): string {
   const u = k.ready.find(q => q.def.cls !== 'air'); if (!u) return ''; let best = '', bd = Infinity;

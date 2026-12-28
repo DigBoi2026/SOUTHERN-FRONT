@@ -12,7 +12,7 @@ import type { Batch, ViewApi } from '../render/extview';
 /** below this share of its strength the roof is no place to stand */ const ROOF = 0.4;
 const TALL: Partial<Record<BuildingKind, true>> = { flats: true, office: true, hall: true, silo: true, pub: true, church: true, brewery: true, stadium: true };
 /** Missions that aim at a spot. Smoke and suppression are meant to spread, so they are left alone. */
-const AIMED: Record<string, true> = { standard: true, concentrated: true, rolling: true, arty: true, heavyarty: true };
+const AIMED: Record<string, true> = { standard: true, concentrated: true, rolling: true, phos: true, arty: true, heavyarty: true };
 
 interface Watch { strike: number; u: number; x: number; z: number; x2: number; z2: number; line: boolean; r: number; team: 0 | 1; end: number }
 interface St { watch: Watch[]; shells: [number, number]; secs: [number, number]; far: number; metres: number }

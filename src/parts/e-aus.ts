@@ -16,7 +16,7 @@ const CHALK = 0xb9b6a8, FADED = 0xa9a692, INK = 0x33342e, PRIMER = 0x7d7a6c, WOR
 function quiet(k: Rig, f: () => number): number { const m = k.missed, v = f(); const hit = k.missed === m; k.missed = m; return hit ? v : NaN; }
 const slope = (f: (d: number) => number, e = 0.025): number => { const s = (f(e) - f(-e)) / (2 * e); return Number.isFinite(s) && Math.abs(s) < 2.2 ? s : 0; };
 /** A spot on an upright face: where it is, and the turn that makes +Z point straight out of it and +Y up. */
-function spot(k: Rig, face: Face, u: number, y: number, off = 0): { p: V; rx: number; ry: number } {
+export function spot(k: Rig, face: Face, u: number, y: number, off = 0): { p: V; rx: number; ry: number } {
   const side = face === 'L' || face === 'R', s = face === 'L' || face === 'F' ? 1 : -1;
   const f = (a: number, b: number) => side ? k.side(s as 1 | -1, b, a) : s > 0 ? k.front(a, b) : k.back(a, b), d = f(u, y);
   const du = slope(e => quiet(k, () => f(u + e, y))), dy = slope(e => quiet(k, () => f(u, y + e)));
@@ -24,68 +24,68 @@ function spot(k: Rig, face: Face, u: number, y: number, off = 0): { p: V; rx: nu
   return { p: side ? [d + n[0] * off, y + n[1] * off, u + n[2] * off] : [u + n[0] * off, y + n[1] * off, d + n[2] * off], rx: -Math.asin(n[1]), ry: Math.atan2(n[0], n[2]) };
 }
 /** Draws on an upright face with +Z outwards. */
-function wall(k: Rig, face: Face, u: number, y: number, off: number, fn: Draw, rz = 0): void { const q = spot(k, face, u, y, off); k.g.push(...q.p, q.rx, q.ry, rz); fn(k.g); k.g.pop(); }
+export function wall(k: Rig, face: Face, u: number, y: number, off: number, fn: Draw, rz = 0): void { const q = spot(k, face, u, y, off); k.g.push(...q.p, q.rx, q.ry, rz); fn(k.g); k.g.pop(); }
 /** Draws on top of the part, leaning with it, +Y outwards, turned by ry. */
-function deck(k: Rig, x: number, z: number, ry: number, fn: Draw, off = 0): void { const q = roost(k, x, z, off); k.g.push(...q.p, q.rx, 0, q.rz).push(0, 0, 0, 0, ry); fn(k.g); k.g.pop().pop(); }
+export function deck(k: Rig, x: number, z: number, ry: number, fn: Draw, off = 0): void { const q = roost(k, x, z, off); k.g.push(...q.p, q.rx, 0, q.rz).push(0, 0, 0, 0, ry); fn(k.g); k.g.pop().pop(); }
 function roost(k: Rig, x: number, z: number, off = 0): { p: V; rx: number; rz: number } {
   const y = k.top(x, z), dx = slope(e => quiet(k, () => k.top(x + e, z))), dz = slope(e => quiet(k, () => k.top(x, z + e))), l = Math.hypot(dx, 1, dz), n: V = [-dx / l, 1 / l, -dz / l];
   return { p: [x + n[0] * off, y + n[1] * off, z + n[2] * off], rx: Math.atan2(n[2], n[1]), rz: -Math.asin(n[0]) };
 }
 /** A moving thing on an upright face. Upright unless lean is set, because hanging things hang straight. */
-function hang(k: Rig, kind: Move, face: Face, u: number, y: number, off: number, o: MoveOpt, fn: Draw, lean = false): void { const q = spot(k, face, u, y, 0), a = q.ry, p: V = [q.p[0] + Math.sin(a) * off, q.p[1], q.p[2] + Math.cos(a) * off]; k.move(kind, p, { axis: face === 'L' || face === 'R' ? 'x' : 'z', ...o }, g => { g.push(...p, lean ? q.rx : 0, a); fn(g); g.pop(); }); }
+export function hang(k: Rig, kind: Move, face: Face, u: number, y: number, off: number, o: MoveOpt, fn: Draw, lean = false): void { const q = spot(k, face, u, y, 0), a = q.ry, p: V = [q.p[0] + Math.sin(a) * off, q.p[1], q.p[2] + Math.cos(a) * off]; k.move(kind, p, { axis: face === 'L' || face === 'R' ? 'x' : 'z', ...o }, g => { g.push(...p, lean ? q.rx : 0, a); fn(g); g.pop(); }); }
 /** A moving thing standing on top of the part. */
-function perch(k: Rig, kind: Move, x: number, z: number, off: number, o: MoveOpt, fn: Draw): V { const p: V = [x, k.top(x, z) + off, z]; k.move(kind, p, o, g => { g.push(...p); fn(g); g.pop(); }); return p; }
+export function perch(k: Rig, kind: Move, x: number, z: number, off: number, o: MoveOpt, fn: Draw): V { const p: V = [x, k.top(x, z) + off, z]; k.move(kind, p, o, g => { g.push(...p); fn(g); g.pop(); }); return p; }
 
 // ---------- small things bits.ts does not have ----------
 /** Lays a tool that is drawn along +Z flat on a wall, pointing along local +X. */
-const flat = (g: Geo, fn: Draw, s = 1) => { g.push(0, 0, 0, 0, Math.PI / 2, Math.PI / 2, s); fn(g); g.pop(); };
+export const flat = (g: Geo, fn: Draw, s = 1) => { g.push(0, 0, 0, 0, Math.PI / 2, Math.PI / 2, s); fn(g); g.pop(); };
 /** Two webbing straps with keepers over a tool lying along X. */
-const straps = (g: Geo, xs: number[], h = 0.1, d = 0.05) => { for (const x of xs) { g.mat(MAT.FABRIC, STRAP).box(x, 0, 0, 0.035, h, d); g.mat(MAT.METAL, C.steel).box(x, h * 0.32, d / 2, 0.045, 0.03, 0.01); } };
+export const straps = (g: Geo, xs: number[], h = 0.1, d = 0.05) => { for (const x of xs) { g.mat(MAT.FABRIC, STRAP).box(x, 0, 0, 0.035, h, d); g.mat(MAT.METAL, C.steel).box(x, h * 0.32, d / 2, 0.045, 0.03, 0.01); } };
 /** Plate with a bolt head at each corner, facing +Z. */
-function mend(g: Geo, w: number, h: number, color: number, mat: number = MAT.PAINT, t = 0.014): void {
+export function mend(g: Geo, w: number, h: number, color: number, mat: number = MAT.PAINT, t = 0.014): void {
   g.mat(mat, color).box(0, 0, t / 2, w, h, t); g.mat(MAT.METAL, 0x57564c); const x = w / 2 - 0.035, y = h / 2 - 0.03; for (const a of [-x, x]) for (const b of [-y, y]) g.quad([a - 0.013, b - 0.013, t + 0.004], [a + 0.013, b - 0.013, t + 0.004], [a + 0.013, b + 0.013, t + 0.004], [a - 0.013, b + 0.013, t + 0.004]);
 }
 /** Warning stencil: a faded panel with a heading bar and lines too small to read. */
-function notice(g: Geo, w: number, h: number, head = 0x96762f): void {
+export function notice(g: Geo, w: number, h: number, head = 0x96762f): void {
   const q = (x: number, y: number, a: number, b: number, z: number) => g.quad([x - a / 2, y - b / 2, z], [x + a / 2, y - b / 2, z], [x + a / 2, y + b / 2, z], [x - a / 2, y + b / 2, z]);
   g.mat(MAT.FLAT, FADED); q(0, 0, w, h, 0); g.mat(MAT.FLAT, head); q(0, h * 0.33, w * 0.92, h * 0.2, 0.003); g.mat(MAT.FLAT, INK); for (let i = 0; i < 3; i++) q(-w * (0.03 + i * 0.03), h * (0.08 - i * 0.18), w * (0.8 - i * 0.06), h * 0.07, 0.003);
 }
 /** Enamel mug hanging by its handle from the origin. */
-function mug(g: Geo, color = ENAMEL): void { line(g.mat(MAT.METAL, C.steel), [[0, 0, 0], [0, -0.035, 0]], 0.006, 3); g.push(0, -0.075, 0, 0, 0, 0.5); g.mat(MAT.FLAT, color).cyl(-0.045, -0.01, 0, 0.04, 0.045, 0.085, 'y', 7).mat(MAT.FLAT, 0x2f3b4a).cyl(-0.045, 0.034, 0, 0.047, 0.047, 0.008, 'y', 7, false); line(g.mat(MAT.FLAT, color), [[0, 0.025, 0], [0.028, 0.02, 0], [0.028, -0.03, 0], [0, -0.035, 0]], 0.007, 3); g.pop(); }
+export function mug(g: Geo, color = ENAMEL): void { line(g.mat(MAT.METAL, C.steel), [[0, 0, 0], [0, -0.035, 0]], 0.006, 3); g.push(0, -0.075, 0, 0, 0, 0.5); g.mat(MAT.FLAT, color).cyl(-0.045, -0.01, 0, 0.04, 0.045, 0.085, 'y', 7).mat(MAT.FLAT, 0x2f3b4a).cyl(-0.045, 0.034, 0, 0.047, 0.047, 0.008, 'y', 7, false); line(g.mat(MAT.FLAT, color), [[0, 0.025, 0], [0.028, 0.02, 0], [0.028, -0.03, 0], [0, -0.035, 0]], 0.007, 3); g.pop(); }
 /** Broad-brimmed bush hat lying on +Y. */
-function hat(g: Geo, color = HIDE): void { g.mat(MAT.FABRIC, color).cyl(0, 0.012, 0, 0.17, 0.16, 0.016, 'y', 10).cyl(0, 0.06, 0.005, 0.09, 0.07, 0.09, 'y', 8); g.mat(MAT.FABRIC, 0x4a3d2a).cyl(0, 0.032, 0.005, 0.093, 0.09, 0.02, 'y', 8, false); }
+export function hat(g: Geo, color = HIDE): void { g.mat(MAT.FABRIC, color).cyl(0, 0.012, 0, 0.17, 0.16, 0.016, 'y', 10).cyl(0, 0.06, 0.005, 0.09, 0.07, 0.09, 'y', 8); g.mat(MAT.FABRIC, 0x4a3d2a).cyl(0, 0.032, 0.005, 0.093, 0.09, 0.02, 'y', 8, false); }
 /** Identity tags on a loop of wire, hanging from the origin. */
-function tags(g: Geo, color = 0x8f8c80): void { line(g.mat(MAT.METAL, C.steel), [[0, 0, 0], [0.012, -0.06, 0], [0, -0.09, 0.004], [-0.012, -0.06, 0], [0, 0, 0]], 0.004, 3); g.mat(MAT.METAL, color).box(-0.012, -0.12, 0.006, 0.04, 0.065, 0.006, { rz: 0.15 }).box(0.014, -0.125, 0.014, 0.04, 0.065, 0.006, { rz: -0.2 }); }
+export function tags(g: Geo, color = 0x8f8c80): void { line(g.mat(MAT.METAL, C.steel), [[0, 0, 0], [0.012, -0.06, 0], [0, -0.09, 0.004], [-0.012, -0.06, 0], [0, 0, 0]], 0.004, 3); g.mat(MAT.METAL, color).box(-0.012, -0.12, 0.006, 0.04, 0.065, 0.006, { rz: 0.15 }).box(0.014, -0.125, 0.014, 0.04, 0.065, 0.006, { rz: -0.2 }); }
 /** Small extractor fan under a wire guard, blowing along +Y: the still part, then the blades. */
-function vent(g: Geo, r: number, color: number): void { g.mat(MAT.PAINT, color).cyl(0, 0.03, 0, r + 0.03, r + 0.02, 0.06, 'y', 10); g.mat(MAT.FLAT, C.black).cyl(0, 0.062, 0, r, r, 0.004, 'y', 10); g.mat(MAT.METAL, C.worn); for (const a of [0, 1.047, 2.094]) { const x = Math.cos(a) * (r + 0.012), z = Math.sin(a) * (r + 0.012); rod(g, [-x, 0.104, -z], [x, 0.104, z], 0.005, 3); rod(g, [x, 0.06, z], [x, 0.106, z], 0.006, 3); rod(g, [-x, 0.06, -z], [-x, 0.106, -z], 0.006, 3); } }
-const blades = (r: number): Draw => g => { fan(g, r * 0.94, 5, 0x5b5a50); };
+export function vent(g: Geo, r: number, color: number): void { g.mat(MAT.PAINT, color).cyl(0, 0.03, 0, r + 0.03, r + 0.02, 0.06, 'y', 10); g.mat(MAT.FLAT, C.black).cyl(0, 0.062, 0, r, r, 0.004, 'y', 10); g.mat(MAT.METAL, C.worn); for (const a of [0, 1.047, 2.094]) { const x = Math.cos(a) * (r + 0.012), z = Math.sin(a) * (r + 0.012); rod(g, [-x, 0.104, -z], [x, 0.104, z], 0.005, 3); rod(g, [x, 0.06, z], [x, 0.106, z], 0.006, 3); rod(g, [-x, 0.06, -z], [-x, 0.106, -z], 0.006, 3); } }
+export const blades = (r: number): Draw => g => { fan(g, r * 0.94, 5, 0x5b5a50); };
 /** Strip of metal polished by boots, lying on +Y, along X. */
-const scuff = (g: Geo, w: number, d = 0.03) => { g.mat(MAT.METAL, WORN).box(0, 0.003, 0, w, 0.006, d); for (const x of [-0.36, 0.21]) g.box(x * w, 0.003, -d * 0.7, w * 0.16, 0.006, d); };
+export const scuff = (g: Geo, w: number, d = 0.03) => { g.mat(MAT.METAL, WORN).box(0, 0.003, 0, w, 0.006, d); for (const x of [-0.36, 0.21]) g.box(x * w, 0.003, -d * 0.7, w * 0.16, 0.006, d); };
 /** Hexagon drain plug with its washer, facing +Z. */
-const plug = (g: Geo, r = 0.035) => { g.mat(MAT.METAL, C.worn).cyl(0, 0, 0.006, r * 1.35, r * 1.35, 0.012, 'z', 8); g.mat(MAT.METAL, C.steel).cyl(0, 0, 0.022, r, r, 0.022, 'z', 6); };
+export const plug = (g: Geo, r = 0.035) => { g.mat(MAT.METAL, C.worn).cyl(0, 0, 0.006, r * 1.35, r * 1.35, 0.012, 'z', 8); g.mat(MAT.METAL, C.steel).cyl(0, 0, 0.022, r, r, 0.022, 'z', 6); };
 /** Cable following points, held by clips. */
-function run(g: Geo, pts: V[], r = 0.011, color: number = C.rubber, clip = true): void { line(g.mat(MAT.RUBBER, color), pts, r, 3); if (clip) { g.mat(MAT.METAL, C.steel); for (let i = 1; i < pts.length - 1; i++) g.box(...pts[i], r * 4, r * 2.6, r * 2.6); } }
+export function run(g: Geo, pts: V[], r = 0.011, color: number = C.rubber, clip = true): void { line(g.mat(MAT.RUBBER, color), pts, r, 3); if (clip) { g.mat(MAT.METAL, C.steel); for (let i = 1; i < pts.length - 1; i++) g.box(...pts[i], r * 4, r * 2.6, r * 2.6); } }
 /** Loops of rope, strap or wire lying on +Y. */
-function coil(g: Geo, r: number, color: number, t = 0.014, turns = 2, mat: number = MAT.FABRIC): void { g.mat(mat, color); for (let k = 0; k < turns; k++) { const q: V[] = []; for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI * 2 + k; q.push([Math.cos(a) * (r - k * t * 2.2), t * (1 + k * 0.9), Math.sin(a) * (r - k * t * 2.2) * 0.9]); } line(g, q, t, 4); } }
+export function coil(g: Geo, r: number, color: number, t = 0.014, turns = 2, mat: number = MAT.FABRIC): void { g.mat(mat, color); for (let k = 0; k < turns; k++) { const q: V[] = []; for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI * 2 + k; q.push([Math.cos(a) * (r - k * t * 2.2), t * (1 + k * 0.9), Math.sin(a) * (r - k * t * 2.2) * 0.9]); } line(g, q, t, 4); } }
 /** Cloth in cross bands hanging from the origin, seen from both sides. */
-function bands(g: Geo, w: number, h: number, cols: number[], n: number): void { for (let i = 0; i < n; i++) { const a = -h * i / n, b = -h * (i + 1) / n; g.mat(MAT.FABRIC, cols[i % cols.length]).quad([-w / 2, b, 0], [w / 2, b, 0], [w / 2, a, 0], [-w / 2, a, 0]).quad([w / 2, b, -0.004], [-w / 2, b, -0.004], [-w / 2, a, -0.004], [w / 2, a, -0.004]); } }
+export function bands(g: Geo, w: number, h: number, cols: number[], n: number): void { for (let i = 0; i < n; i++) { const a = -h * i / n, b = -h * (i + 1) / n; g.mat(MAT.FABRIC, cols[i % cols.length]).quad([-w / 2, b, 0], [w / 2, b, 0], [w / 2, a, 0], [-w / 2, a, 0]).quad([w / 2, b, -0.004], [-w / 2, b, -0.004], [-w / 2, a, -0.004], [w / 2, a, -0.004]); } }
 /** Little stabilised camera ball on a stub, looking along +Z. */
-function eye(g: Geo, color = 0x5a5a45, s = 1): void { g.push(0, 0, 0, 0, 0, 0, s); g.mat(MAT.METAL, C.dark).cyl(0, 0.025, 0, 0.05, 0.045, 0.05, 'y', 8); g.mat(MAT.PAINT, color).box(0, 0.11, 0, 0.13, 0.12, 0.13, { bevel: 0.025 }); g.push(0, 0.115, 0.055); lens(g, 0.032); g.pop(); g.mat(MAT.PAINT, color).box(0, 0.178, 0.045, 0.13, 0.012, 0.1).pop(); }
+export function eye(g: Geo, color = 0x5a5a45, s = 1): void { g.push(0, 0, 0, 0, 0, 0, s); g.mat(MAT.METAL, C.dark).cyl(0, 0.025, 0, 0.05, 0.045, 0.05, 'y', 8); g.mat(MAT.PAINT, color).box(0, 0.11, 0, 0.13, 0.12, 0.13, { bevel: 0.025 }); g.push(0, 0.115, 0.055); lens(g, 0.032); g.pop(); g.mat(MAT.PAINT, color).box(0, 0.178, 0.045, 0.13, 0.012, 0.1).pop(); }
 /** Lifting ring on a welded pad, on +Y. */
-const eyelet = (g: Geo, color: number = C.steel) => { g.mat(MAT.PAINT, 0x67664b).box(0, 0.006, 0, 0.1, 0.012, 0.08); g.push(0, 0.006, 0); ring(g, 0.036, color); g.pop(); };
+export const eyelet = (g: Geo, color: number = C.steel) => { g.mat(MAT.PAINT, 0x67664b).box(0, 0.006, 0, 0.1, 0.012, 0.08); g.push(0, 0.006, 0); ring(g, 0.036, color); g.pop(); };
 /** Rubber flap hanging from the origin with its clamp bar. */
 const mudflap = (g: Geo, w: number, h: number) => { g.mat(MAT.RUBBER, C.rubber).box(0, -h / 2, 0, w, h, 0.014); g.mat(MAT.METAL, C.steel).box(0, -0.012, 0.004, w, 0.025, 0.024); };
 /** Lamp in a little hood, facing +Z, unlit body. */
-const lampBox = (g: Geo) => { g.mat(MAT.FLAT, C.dark).box(0, 0, 0.015, 0.1, 0.075, 0.03).box(0, 0.042, 0.025, 0.1, 0.01, 0.05); };
+export const lampBox = (g: Geo) => { g.mat(MAT.FLAT, C.dark).box(0, 0, 0.015, 0.1, 0.075, 0.03).box(0, 0.042, 0.025, 0.1, 0.01, 0.05); };
 
 // ---------- short forms for the lists ----------
-const D = (n: string, on: string, put: (k: Rig) => void): Detail => ({ n, on, put });
+export const D = (n: string, on: string, put: (k: Rig) => void): Detail => ({ n, on, put });
 /** A lamp facing outwards on an upright face, with its box. */
-const signal = (n: string, on: string, face: Face, u: number, y: number, color: number, o: MoveOpt): Detail => D(n, on, k => { wall(k, face, u, y, 0, lampBox); const q = spot(k, face, u, y, 0.036); k.move('blink', q.p, { amp: 0.35, speed: 0.45, ...o }, g => { g.push(...q.p, q.rx, q.ry); g.push(0, 0, 0, Math.PI / 2); lamp(g, color, 0.012); g.pop().pop(); }); });
+export const signal = (n: string, on: string, face: Face, u: number, y: number, color: number, o: MoveOpt): Detail => D(n, on, k => { wall(k, face, u, y, 0, lampBox); const q = spot(k, face, u, y, 0.036); k.move('blink', q.p, { amp: 0.35, speed: 0.45, ...o }, g => { g.push(...q.p, q.rx, q.ry); g.push(0, 0, 0, Math.PI / 2); lamp(g, color, 0.012); g.pop().pop(); }); });
 /** A small fan on the roof or deck. */
 const blower = (n: string, on: string, x: number, z: number, r: number, color: number, speed: number): Detail => D(n, on, k => { deck(k, x, z, 0, g => vent(g, r, color)); perch(k, 'spin', x, z, 0.082, { speed }, blades(r)); });
 const whip = (n: string, on: string, x: number, z: number, h: number, amp: number, phase: number): Detail => D(n, on, k => { perch(k, 'whip', x, z, 0, { amp, phase }, g => aerial(g, h, 0.009)); });
-const both = (fn: (s: 1 | -1, face: Face) => void) => { fn(1, 'L'); fn(-1, 'R'); };
+export const both = (fn: (s: 1 | -1, face: Face) => void) => { fn(1, 'L'); fn(-1, 'R'); };
 
 // ---------------------------------------------------------------------------------------- the farm ute
 const ute: Detail[] = [

@@ -1,4 +1,4 @@
-// Fire somebody steers after it has been called: the Pact's orbital lance and a gunship's missile salvo. Also the Pact's drop pods and repair swarm.
+// Fire that moves after it has been called: the Pact's orbital lance, steered by whoever called it, and a gunship's missile salvo, which follows the unit it was fired at. Also the Pact's drop pods and repair swarm.
 // The one who called it says where it should go (`steer`); how fast it can get there is settled here. Computer commanders steer by the same rules.
 import { DT, SIZE, clamp, dist, type Team } from './core';
 import { FEARSOME, STRIKE_DMG } from './units';
@@ -6,25 +6,27 @@ import type { Shell, Strike, Unit, World } from './world';
 
 /** The lance: seconds it burns, metres a second it can be dragged, half its width, and what a tenth of a second under it costs. Slower than anything that is already moving away. */
 export const LANCE = { secs: 7, speed: 9, r: 8, dmg: 105, gap: 0.1 };
-/** The salvo: missiles, seconds between them, seconds in the air, how fast the aim can be dragged, how far out it can be steered, blast radius and weight. */
+/** The salvo: missiles, seconds between them, seconds in the air, how fast they follow, how far out, blast radius and weight. */
 export const SALVO = { n: 8, gap: 0.42, fly: 2.6, speed: 55, reach: 185, r: 8, dmg: 380 };
 /** Pods: how many come down, how far apart, the blast under each, and how long the squads stay. */
 export const PODS = { r: 7, dmg: 900, stay: 100, squads: ['rifle', 'at', 'rifle'] };
 export const steerable = (w: World, s: Strike) => !!s.g && (s.kind === 'skylance' ? w.time < s.t + LANCE.secs : w.shells.some(q => q.strike === s.id));
 
-export function salvo(w: World, u: Unit, x: number, z: number) {
-  const id = w.addStrike('rocketrun', 'Missile salvo', u.team, u.owner, x, z, x, z, 11, SALVO.fly, u.id), s = w.strikes.find(q => q.id === id)!; s.g = { x, z, ax: x, az: z };
+export function salvo(w: World, u: Unit, t: Unit) {
+  const { x, z } = t;
+  const id = w.addStrike('rocketrun', 'Missile salvo', u.team, u.owner, x, z, x, z, 11, SALVO.fly, u.id), s = w.strikes.find(q => q.id === id)!; s.g = { x, z, ax: x, az: z, tgt: t.id };
   for (let k = 0; k < SALVO.n; k++) w.shells.push({ x, z, t: w.time + SALVO.fly + k * SALVO.gap, dmg: SALVO.dmg * FEARSOME.dmg, r: SALVO.r, kind: 'guided', owner: u.owner, team: u.team, warned: false, fx: u.x, fz: u.z, strike: id });
 }
 export const beam = (s: Strike) => { s.g = { x: s.x, z: s.z, ax: s.x, az: s.z }; };
-/** `only`: just this kind. A salvo keeps to the spot it was fired at unless its owner takes hold of it. */
-export function steer(w: World, c: number, x: number, z: number, only?: string): boolean { let ok = false; for (const s of w.strikes) if (s.owner === c && s.g && (!only || s.kind === only) && steerable(w, s)) { s.g.ax = clamp(x, 4, SIZE - 4); s.g.az = clamp(z, 4, SIZE - 4); ok = true; } return ok; }
+/** Only the lance answers to the mouse. */
+export function steer(w: World, c: number, x: number, z: number): boolean { let ok = false; for (const s of w.strikes) if (s.owner === c && s.g && s.kind === 'skylance' && steerable(w, s)) { s.g.ax = clamp(x, 4, SIZE - 4); s.g.az = clamp(z, 4, SIZE - 4); ok = true; } return ok; }
 
 const enemies = (w: World, T: Team, x: number, z: number, r: number) => w.list.filter(e => e.team !== T && (e.state === 'active' || e.state === 'garrison') && e.def.cls !== 'air' && dist(e.x, e.z, x, z) < r && w.spotted(e, T));
 export function stepGuided(w: World) {
   for (const s of w.strikes) {
     const g = s.g; if (!g || !steerable(w, s)) continue; const L = s.kind === 'skylance', u = w.units.get(s.unit);
-    if (!w.cmds[s.owner]?.human && w.tick % 8 === s.id % 8) { const e = enemies(w, s.team, g.x, g.z, L ? 40 : 14).sort((a, b) => b.def.cost / (12 + dist(b.x, b.z, g.x, g.z)) - a.def.cost / (12 + dist(a.x, a.z, g.x, g.z)))[0]; if (e) { g.ax = e.x; g.az = e.z; } }
+    if (!L) { const t = w.units.get(g.tgt ?? -1); if (t && t.state !== 'dead' && t.state !== 'embarked' && w.spotted(t, s.team)) { g.ax = t.x; g.az = t.z; } } /* out of sight: on to where it was last seen */
+    else if (!w.cmds[s.owner]?.human && w.tick % 8 === s.id % 8) { const e = enemies(w, s.team, g.x, g.z, 40).sort((a, b) => b.def.cost / (12 + dist(b.x, b.z, g.x, g.z)) - a.def.cost / (12 + dist(a.x, a.z, g.x, g.z)))[0]; if (e) { g.ax = e.x; g.az = e.z; } }
     let ax = g.ax, az = g.az; if (!L && u) { const d = dist(u.x, u.z, ax, az); if (d > SALVO.reach) { ax = u.x + (ax - u.x) * SALVO.reach / d; az = u.z + (az - u.z) * SALVO.reach / d; } }
     if (!L || w.time >= s.t - 1) { const d = dist(g.x, g.z, ax, az), m = (L ? LANCE.speed : SALVO.speed) * DT; if (d > m) { g.x += ((ax - g.x) / d) * m; g.z += ((az - g.z) / d) * m; } else { g.x = ax; g.z = az; } s.x = s.x2 = g.x; s.z = s.z2 = g.z; }
     if (L) { if (w.time >= s.t && w.tick % Math.round(LANCE.gap / DT) === 0) w.explode(g.x, g.z, LANCE.r, LANCE.dmg * STRIKE_DMG, s.owner, s.team, 'small', s.id); continue; }
