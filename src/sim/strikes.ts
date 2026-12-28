@@ -1,4 +1,4 @@
-// The big supports of round 14: fuel-air bomb, bunker buster, flying bomb, sea strike, low pass, bushfire, and the Pact's last weapon, the pulse.
+// The big supports of round 14: fuel-air bomb, deep rod, flying bomb, sea strike, low pass, bushfire, and the Pact's last weapon, the sub-soil strike.
 // Each one is a strike with a few scheduled rounds. This file says what is aimed where, what can be shot down on the way in, and what happens on the ground.
 import { CELL, N, SIZE, cellOf, clamp, dist, idx, lerp, type Team } from './core';
 import { KINDS } from './maps';
@@ -6,15 +6,17 @@ import { STRIKE_DMG, SUPPORT, type SupportId } from './units';
 import type { Shell, Strike, Unit, World } from './world'; import { drop } from './ghostbat';
 
 /** The rounds these supports use. The renderer draws them itself and must not treat them as ordinary shells. */
-export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'cessna', 'sea', 'pass', 'napalm', 'guided']);
-/** Seconds the fuel hangs in the air before it lights; seconds from the quiet entry to the ground letting go; how long a pilotless plane is in sight; seconds between sea missiles. */
-export const MIST = 2.4, HEAVE = 1.3, FLIGHT = 11, SEA_GAP = 0.55, SEA_N = 5;
+export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'pin', 'cessna', 'sea', 'pass', 'napalm', 'guided']);
+/** Seconds the fuel hangs in the air before it lights; seconds from the sub-soil rods going in to the ground letting go; how long a pilotless plane is in sight; seconds between sea missiles. */
+export const MIST = 2.4, HEAVE = 3, FLIGHT = 11, SEA_GAP = 0.55, SEA_N = 5;
 /** The low pass: seconds along the line, half its width, and how long a squad in the open is knocked silly. */
 export const PASS = { secs: 0.9, half: 24, stun: 6, inside: 2 };
 /** The pulse: how far it reaches, seconds enemy machines stay dead, seconds our own do, and seconds the enemy cannot call support. */
 export const PULSE = { r: 230, foe: 32, own: 6, mute: 45 };
 /** Burning napalm: how much faster it spreads, seconds it keeps that up, and what standing in it costs a second. */
 export const WILD = { fast: 3.6, secs: 75, inf: 58, other: 30, cap: 720 };
+/** What a sub-soil strike leaves: how wide from the middle to the lip, and how deep, in metres. */
+export const PIT = { r: 52, deep: 9 };
 const D = STRIKE_DMG;
 
 const ours = (u: Unit, T: Team) => u.team === T;
@@ -28,7 +30,8 @@ export const inbound = (T: Team) => (T === 0 ? Math.PI : 0);
 export function call(w: World, id: SupportId, T: Team, c: number, sid: number, t: number, x: number, z: number, x2: number, z2: number): boolean {
   const st = w.strikes.find(s => s.id === sid)!, r = SUPPORT[id].radius, put = (kind: Shell['kind'], px: number, pz: number, at: number, dmg: number, br: number) => w.shells.push({ x: px, z: pz, t: at, dmg: dmg * D, r: br, kind, owner: c, team: T, warned: false, fx: x, fz: z, strike: sid });
   if (id === 'fuelair') put('fuel', x + w.rng.range(-4, 4), z + w.rng.range(-4, 4), t, 1900, r);
-  else if (id === 'buster') put('deep', x + w.rng.range(-2.5, 2.5), z + w.rng.range(-2.5, 2.5), t + HEAVE, 2300, r);
+  else if (id === 'buster') put('pin', x + w.rng.range(-2.5, 2.5), z + w.rng.range(-2.5, 2.5), t, 4000, r);
+  else if (id === 'subsoil') { put('deep', x, z, t + HEAVE, 5200, r); w.moment(`${w.cmds[c]?.name ?? 'Command'} calls the sub-soil strike`, 5); }
   else if (id === 'cessna') put('cessna', x + w.rng.range(-3, 3), z + w.rng.range(-3, 3), t, 1750, r);
   else if (id === 'lowpass') put('pass', x, z, t + PASS.secs * 0.5, 0, r);
   else if (id === 'bushfire') { const n = 9; for (let i = 0; i < n; i++) put('napalm', lerp(x, x2, i / (n - 1)) + w.rng.range(-3, 3), lerp(z, z2, i / (n - 1)) + w.rng.range(-3, 3), t + i * 0.12, 190, 10); }
@@ -57,7 +60,8 @@ export function land(w: World, s: Shell): boolean {
   if (s.kind === 'fuel') { // the pressure gets into buildings, trenches and folds of ground alike
     for (const u of [...w.list]) if (u.state === 'garrison') { const d = dist(u.x, u.z, s.x, s.z); if (d < s.r) w.strikeHurt(u, s.dmg * 0.5 * (1 - (d / s.r) * 0.6), s.owner, s.strike, 'fuel-air bomb'); }
     w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'fuel', s.strike);
-  } else if (s.kind === 'deep') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'deep', s.strike); w.crater(s.x, s.z, s.r * 0.78, 5.2); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'underground blast'); }
+  } else if (s.kind === 'deep') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'deep', s.strike); w.crater(s.x, s.z, PIT.r, PIT.deep); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'underground blast'); }
+  else if (s.kind === 'pin') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'rod', s.strike); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'orbital strike'); }
   else if (s.kind === 'cessna') w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'bomb', s.strike);
   else if (s.kind === 'sea') { if (s.dmg > 0) w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'bomb', s.strike); }
   else if (s.kind === 'napalm') napalm(w, s);

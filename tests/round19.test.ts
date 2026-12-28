@@ -11,7 +11,7 @@ describe('artillery and aimed specials', { timeout: 60000 }, () => {
   it.each([0, 1] as const)('counts down to the first round and lands it around the spot, side %i', T => {
     const w = mk(), g = put(w, 'huntsman', T, X, Z), tx = X + 300; g.artyCd = 0; const ask = (x: number) => w.issue(T, { k: 'arty', ids: [g.id], type: 'standard', x, z: Z, x2: x, z2: Z });
     expect(ask(X + GUN_MIN - 10)).toBe(false); expect(ask(tx)).toBe(true); const s = w.strikes[0], due = s.t, L: number[] = []; let first = 0; run(w, 32, () => { for (const e of w.events) if (e.t === 'boom' && e.size === 'arty') { first ||= w.time; L.push(dist(e.x, e.z, tx, Z)); } });
-    expect(Math.abs(first - due)).toBeLessThan(0.3); expect(due).toBeGreaterThan(10); expect(due).toBeLessThan(20); expect(L.length).toBe(7); expect(Math.max(...L)).toBeLessThan(52); expect(g.artyCd).toBeGreaterThan(30);
+    expect(Math.abs(first - due)).toBeLessThan(0.3); expect(due).toBeGreaterThan(10); expect(due).toBeLessThan(20); expect(L.length).toBe(5); expect(Math.max(...L)).toBeLessThan(52); expect(g.artyCd).toBeGreaterThan(30);
   });
   it('burns squads in the cloud, hardly marks a tank, and goes out', () => {
     const w = mk(), g = put(w, 'huntsman', 0, X, Z), sq = put(w, 'at', 1, X + 200, Z), tank = put(w, 'abrams', 1, X + 200, Z + 5); sq.post = tank.post = false; w.zone('smoke', X + 200, Z, 12, PHOS.secs, 0, 0).burn = 0; void g; const h = sq.hp, H = tank.hp; run(w, 2); expect(h - sq.hp).toBeGreaterThan(20); expect(H - tank.hp).toBeLessThan(40);

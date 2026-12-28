@@ -1,4 +1,4 @@
-import type { UnitDef, Weapon } from './units'; import { FEARSOME, HARDER, SLOWER } from './units'; import { energy } from './sides';
+import type { UnitDef, Weapon } from './units'; import { FEARSOME, HARDER, SLOWER, weighty } from './units'; import { energy } from './sides';
 /** Added damage, and damage shrugged off, per level. */
 export const LEVEL_DMG = 0.2, LEVEL_ARMOUR = 0.1;
 /** Levels: each vehicle earns them by what it destroys, repairs or delivers. Every level adds a fifth to its damage and takes a tenth off what hits it. The third fits something new. */
@@ -9,7 +9,7 @@ export const LEVEL_AT = [0.5, 1.2, 2.2], SQUAD_AT = [700, 1600, 3200], FLOOR = 3
 export function levelAt(d: UnitDef, n: number): number { return d.cls === 'inf' || d.fort ? SQUAD_AT[n - 1] : LEVEL_AT[n - 1] * Math.max(FLOOR, d.cost); }
 export function levelFor(d: UnitDef, xp: number): number { let n = 0; while (n < 3 && xp >= levelAt(d, n + 1)) n++; return n; }
 
-const fit = (w: Omit<Weapon, 'mount'>): Weapon => ({ ...w, reload: w.reload * SLOWER, dmg: w.dmg * HARDER * 1.5, mount: 'free' });
+const fit = (w: Omit<Weapon, 'mount'>): Weapon => weighty({ ...w, reload: w.reload * SLOWER, dmg: w.dmg * HARDER * 1.5, mount: 'free' });
 const mg = (name: string, dmg = 8, air = 0.45): Kit => ({ name, kind: 'mg', w: fit({ name, kind: 'bullet', dmg, reload: 0.5, range: 105, speed: 0, acc: 0.8, vs: { inf: 1, light: 0.3, heavy: 0.03, air, struct: 0.08 } }) });
 const gl = (): Kit => ({ name: 'Grenade launcher', kind: 'gl', w: fit({ name: 'Grenade launcher', kind: 'auto', dmg: 14, reload: 0.9, range: 105, speed: 0, acc: 0.75, vs: { inf: 1, light: 0.5, heavy: 0.07, air: 0, struct: 0.3 } }) });
 const at = (name: string, dmg: number): Kit => ({ name, kind: 'tube', w: fit({ name, kind: 'missile', dmg, reload: 10, range: 130, minRange: 10, speed: 80, acc: 0.9, vs: { inf: 0.12, light: 1, heavy: 1, air: 0.2, struct: 0.35 } }) });

@@ -29,7 +29,7 @@ const known = new WeakMap<Boom, Punch[]>();
 /** Which buildings a burst opened and where. A round flying in opens the wall it met first, or the roof when it came from above; a blast opens the nearest face. */
 export function struck(w: World, e: Boom): Punch[] {
   const had = known.get(e); if (had) return had; const L: Punch[] = []; known.set(e, L); const i = e.from;
-  const R = i ? (big(i.w) ? 1.2 : 0.5) : { small: 0.35, shell: 0.95, arty: 1.7, bomb: 3.1, vehicle: 1, air: 0, mine: 0.6, nuke: 0, fuel: 1.6, deep: 0 }[e.size]; if (!R || e.size === 'air') return L;
+  const R = i ? (big(i.w) ? 1.2 : 0.5) : { small: 0.35, shell: 0.95, arty: 1.7, bomb: 3.1, vehicle: 1, air: 0, mine: 0.6, nuke: 0, fuel: 1.6, deep: 0, rod: 0.9 }[e.size]; if (!R || e.size === 'air') return L;
   for (const b of w.buildings) {
     if (b.dead) continue; const dx = e.x - b.x, dz = e.z - b.z, far = Math.max(b.w, b.d) / 2 + e.r; if (Math.abs(dx) > far || Math.abs(dz) > far) continue;
     const a = b.rot * Math.PI / 2, c = Math.cos(a), n = Math.sin(a), x = dx * c - dz * n, z = dx * n + dz * c, hw = b.w / 2, hd = b.d / 2, reach = Math.max(1.2, e.r * 0.42), gap = Math.hypot(Math.max(0, Math.abs(x) - hw), Math.max(0, Math.abs(z) - hd)); if (gap > reach) continue;

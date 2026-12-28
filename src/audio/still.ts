@@ -8,7 +8,7 @@ export const NEAR = 38, OUT = 85;
 /** seconds without a sharp sound close by before it starts to feel still, and until it is as still as it gets */ const SETTLE = 1.5, DEEP = 6;
 /** seconds of quiet a shot must break to count as breaking it */ const GAP = 1.1;
 /** What breaks a silence. Everything else plays as it always did. */
-const SHARP = new Set(['rifle', 'rifle_3030', 'mg', 'pistol', 'autocannon', 'tank_gun', 'arty_fire', 'missile', 'rail_whip', 'rail_needle', 'rail_burst', 'rail_tank', 'railgun', 'explosion_small', 'explosion_shell', 'explosion_arty', 'explosion_bomb', 'collapse', 'x_fuel_boom', 'x_deep_boom']);
+const SHARP = new Set(['rifle', 'rifle_3030', 'mg', 'pistol', 'autocannon', 'tank_gun', 'arty_fire', 'missile', 'rail_whip', 'rail_needle', 'rail_burst', 'rail_tank', 'railgun', 'explosion_small', 'explosion_shell', 'explosion_arty', 'explosion_bomb', 'collapse', 'x_fuel_boom', 'x_pit_boom', 'x_rod_hit']);
 export const sharp = (id: string) => SHARP.has(id);
 /** The noise of the place. Wind and rain stay: they are what silence sounds like out here. */
 const BED = new Set(['birds_day', 'night_crickets', 'distant_battle', 'siren_far', 'generator', 'fire']), MOTORS = new Set(['engine_diesel', 'engine_turbine', 'rotor', 'tracks']);

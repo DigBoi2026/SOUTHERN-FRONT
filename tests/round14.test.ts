@@ -19,8 +19,8 @@ describe('round fourteen', { timeout: 60000 }, () => {
     u.abCd = u.abCd.map(() => 0); expect(w.ability(u, 'release', 0, 0)).toBe(false); run(w, 8, () => { for (const b of w.bees) seen.add(b.id); }); expect(seen.size).toBe(SWARM.n); expect(u.state).toBe('leaving'); run(w, 200); expect(w.units.get(u.id)?.state ?? 'dead').toBe('dead'); expect(w.count(0)).toBe(n);
   });
   it('fuel-air gets at a squad indoors', () => { const w = mk(), { b, u } = housed(w, 1); call(w, 'fuelair', 0, b.x, b.z); run(w, land('fuelair')); expect(b.dead).toBe(false); expect(u.state === 'dead' || u.hp < u.def.hp * 0.5).toBe(true); });
-  it('the buster brings down the building in its circle and no other', () => {
-    const w = mk(), b = w.buildings.find(q => w.freeRoom(q) > 0 && !w.buildings.some(o => o !== q && dist(o.x, o.z, q.x, q.z) < SUPPORT.buster.radius))!, far = w.buildings.filter(q => dist(q.x, q.z, b.x, b.z) > SUPPORT.buster.radius * 2 + 20), u = put(w, 'at', 1, b.x, b.z); w.enter(u, b); b.hp = b.max = 1e5; call(w, 'buster', 0, b.x, b.z); run(w, land('buster')); expect(b.dead).toBe(true); expect(u.state === 'dead' || u.hp < u.def.hp * 0.6).toBe(true); expect(far.some(q => q.dead)).toBe(false);
+  it('the deep rod brings down the building in its circle and no other', () => {
+    const w = mk(), b = w.buildings.find(q => w.freeRoom(q) > 0 && !w.buildings.some(o => o !== q && dist(o.x, o.z, q.x, q.z) < SUPPORT.buster.radius))!, far = w.buildings.filter(q => dist(q.x, q.z, b.x, b.z) > SUPPORT.buster.radius * 2 + 20), u = put(w, 'at', 0, b.x, b.z); w.enter(u, b); b.hp = b.max = 1e5; call(w, 'buster', 1, b.x, b.z); run(w, land('buster')); expect(b.dead).toBe(true); expect(u.state === 'dead' || u.hp < u.def.hp * 0.6).toBe(true); expect(far.some(q => q.dead)).toBe(false);
   });
   it('the low pass stuns squads in the open and kills nobody', () => {
     const w = mk(), s = put(w, 'at', 1, X, Z), v = put(w, 'boxer', 1, X + 10, Z + 20), wide = put(w, 'at', 1, X + PASS.half * 2.5, Z), hp = [s, v, wide].map(u => u.hp); call(w, 'lowpass', 0, X, Z - 130, X, Z + 130); let t0 = 0; run(w, SUPPORT.lowpass.delay + 3, () => { if (!t0 && (s.stun ?? 0) > w.time) t0 = w.time; });
@@ -38,10 +38,10 @@ describe('round fourteen', { timeout: 60000 }, () => {
   it('air defence can bring the Cessna down short; nothing else does', () => {
     const go = (aa: boolean) => { const w = mk(), t = put(w, 'hercules', 1, X, Z); if (aa) w.spawn('nasams', 1, 1, X + 60, Z - 70); w.rng.chance = () => true; call(w, 'cessna', 0, X, Z); let down = 0; run(w, land('cessna'), () => { down += w.events.filter(e => e.t === 'downed').length; }); return { down, hurt: t.hp < t.def.hp }; }; expect(go(true)).toEqual({ down: 1, hurt: false }); expect(go(false)).toEqual({ down: 0, hurt: true });
   });
-  it('the pulse is the Pact\'s last weapon: it stops machines, drops aircraft and cuts support', () => {
-    expect(FINAL).toEqual(['ghostbat', 'emp']); expect((Object.keys(SUPPORT) as SupportId[]).filter(isFinal).sort()).toEqual(['emp', 'ghostbat', 'nuke']); const w = mk(); w.fund = [999, 999]; expect(w.supportReady(0, 'emp')).toBe('off'); expect(w.supportReady(1, 'ghostbat')).toBe('off'); expect(w.supportReady(0, 'nuke')).toBe('off'); expect(w.supportReady(0, 'ghostbat')).toBeNull();
-    const tank = put(w, 'abrams', 0, X, Z), air = put(w, 'apache', 0, X + 40, Z), squad = put(w, 'at', 0, X - 20, Z), mine = put(w, 'abrams', 1, X, Z + 90), out = put(w, 'boxer', 0, X + PULSE.r + 60, Z), hp = [tank.hp, squad.hp, mine.hp]; run(w, 1); call(w, 'emp', 1, X, Z); run(w, SUPPORT.emp.delay + 0.5);
-    expect(air.state === 'dead' || air.state === 'disabled').toBe(true); expect([tank.hp, squad.hp, mine.hp]).toEqual(hp); expect(tank.emp).toBeGreaterThan(PULSE.foe - 2); expect(mine.emp).toBeLessThanOrEqual(PULSE.own); expect(squad.emp).toBe(0); expect(out.emp).toBe(0); expect(w.supportReady(0, 'smoke')).toBe('cooldown'); expect(w.supportReady(0, 'buster')).toBe('cooldown'); expect(w.supportReady(1, 'smoke')).toBeNull();
+  it('the pulse, kept for the story, stops machines, drops aircraft and cuts support', () => {
+    expect(FINAL).toEqual(['ghostbat', 'subsoil']); expect((Object.keys(SUPPORT) as SupportId[]).filter(isFinal).sort()).toEqual(['emp', 'ghostbat', 'nuke', 'subsoil']); const w = mk(); w.fund = [999, 999]; expect(w.supportReady(0, 'subsoil')).toBe('off'); expect(w.supportReady(0, 'buster')).toBe('off'); expect(w.supportReady(1, 'ghostbat')).toBe('off'); expect(w.supportReady(0, 'nuke')).toBe('off'); expect(w.supportReady(0, 'ghostbat')).toBeNull();
+    const tank = put(w, 'abrams', 0, X, Z), air = put(w, 'apache', 0, X + 40, Z), squad = put(w, 'at', 0, X - 20, Z), mine = put(w, 'abrams', 1, X, Z + 90), out = put(w, 'boxer', 0, X + PULSE.r + 60, Z), hp = [tank.hp, squad.hp, mine.hp]; run(w, 1); w.fireSupport('emp', 1, 1, X, Z, X, Z); run(w, SUPPORT.emp.delay + 0.5);
+    expect(air.state === 'dead' || air.state === 'disabled').toBe(true); expect([tank.hp, squad.hp, mine.hp]).toEqual(hp); expect(tank.emp).toBeGreaterThan(PULSE.foe - 2); expect(mine.emp).toBeLessThanOrEqual(PULSE.own); expect(squad.emp).toBe(0); expect(out.emp).toBe(0); expect(w.supportReady(0, 'smoke')).toBe('cooldown');  expect(w.supportReady(1, 'smoke')).toBeNull();
     tank.post = false; const z0 = tank.z; w.issue(0, { k: 'order', ids: [tank.id], o: { k: 'move', x: X, z: Z + 60 } }); run(w, 10); expect(Math.abs(tank.z - z0)).toBeLessThan(0.5); run(w, PULSE.mute); expect(Math.abs(tank.z - z0)).toBeGreaterThan(10); expect(w.supportReady(0, 'smoke')).toBeNull();
   });
   it('the dome soaks up fire from outside, not from inside, and bursts', () => {
@@ -52,7 +52,7 @@ describe('round fourteen', { timeout: 60000 }, () => {
   it('keeps shelved supports and units out of skirmish, and in the missions', () => {
     const w = mk(), v = mk(5, true), L = (Object.keys(SUPPORT) as SupportId[]).filter(k => SUPPORT[k].shelved); expect(L.length).toBeGreaterThanOrEqual(11); v.fund = [999, 999];
     for (const k of L) for (const c of [0, 1]) { expect(w.supportReady(c, k), k).toBe('off'); expect(w.issue(c, { k: 'support', id: k, x: X, z: Z, x2: X, z2: Z }), k).toBe(false); expect(v.supportReady(c, k), k).toBeNull(); } expect(w.strikes.length).toBe(0);
-    for (const k of ['buster', 'seastrike', 'drone', 'smoke'] as SupportId[]) for (const c of [0, 1]) expect(w.supportReady(c, k), k).toBeNull(); /* round 18: the rest belong to one side */
+    for (const k of ['seastrike', 'drone', 'smoke'] as SupportId[]) for (const c of [0, 1]) expect(w.supportReady(c, k), k).toBeNull(); /* round 18: the rest belong to one side */
     for (const d of Object.values(UNITS).filter(u => u.shelved && !u.crew)) { expect(BUY_ORDER, d.id).not.toContain(d.id); expect(priceFor(d.id, d.roles[0], 0), d.id).toBeNull(); expect(v.spawn(d.id, 1, 1, X, Z).def.id).toBe(d.id); }
   });
 });

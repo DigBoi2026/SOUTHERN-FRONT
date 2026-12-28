@@ -1,6 +1,6 @@
 // What the big supports of round 14 look and sound like. The rules live in sim/strikes.ts; nothing here changes a fight.
 import { SIZE, clamp, dist, lerp } from '../sim/core';
-import { FLIGHT, HEAVE, MIST, PASS, inbound } from '../sim/strikes';
+import { FLIGHT, MIST, PASS, inbound } from '../sim/strikes';
 import { SUPPORT } from '../sim/units';
 import type { Ext } from '../sim/ext';
 import type { Strike, World } from '../sim/world';
@@ -63,12 +63,6 @@ export const fx: Record<string, Emitter[]> = {
   // buried charge: a slap of dust going in, cracks jetting, then the plug of earth thrown out of the hole
   x_deep_in: [{ sprite: 'puff', n: 14, life: [1.2, 2.8], size: [0.9, 4], speed: [8, 30], dir: 'up', spread: 0.3, drag: 2, wind: 0.4, grav: 4, radius: 1, floor: true, earth: 0.85, color: smoke(0x6a5638, 0x9a8868, 0.8) }, ring(20, 0.35, 0.45), { sprite: 'spark', n: 18, life: [0.2, 0.6], size: [0.5, 0.2], speed: [20, 60], dir: 'hemi', spread: 1, drag: 1.4, grav: 9.8, color: [[0, 0xfff0c0, 1], [1, 0xc05010, 0]], glow: 9 }],
   x_deep_crack: [{ sprite: 'puff', n: 3, life: [0.9, 2.2], size: [0.6, 3], speed: [10, 26], dir: 'up', spread: 0.14, drag: 2.2, wind: 0.4, grav: 5, radius: 0.8, floor: true, earth: 0.9, color: smoke(0x5e4a30, 0x94805e, 0.8) }, { sprite: 'debris', n: 3, life: [0.9, 1.8], size: [0.35, 0.35], speed: [6, 17], dir: 'up', spread: 0.35, grav: 9.8, spin: 8, floor: true, earth: 1, color: [[0, 0x4a3a26, 1], [0.9, 0x4a3a26, 1], [1, 0x4a3a26, 0]] }],
-  x_deep_blast: [
-    ring(64, 0.6, 0.5), { sprite: 'puff', n: 58, life: [3.4, 8], size: [3.4, 12], speed: [18, 78], dir: 'up', spread: 0.13, drag: 1.15, wind: 0.35, grav: 7, radius: 9, height: 0.4, floor: true, earth: 0.9, color: smoke(0x4a3a26, 0x8a7656, 0.96) },
-    { sprite: 'debris', n: 70, life: [3, 6], size: [1.1, 1.1], speed: [14, 44], dir: 'up', spread: 0.34, grav: 9.8, spin: 6, bounce: 0.2, radius: 10, floor: true, earth: 1, color: [[0, 0x4c3c28, 1], [0.94, 0x4c3c28, 1], [1, 0x4c3c28, 0]] },
-    { sprite: 'fire', n: 10, life: [0.3, 0.8], size: [2, 6], speed: [16, 40], dir: 'up', spread: 0.12, drag: 2, radius: 3, height: 1, color: FIRE, glow: 4, soot: 1 },
-    wall(46, [4.5, 15], 46, 11, smoke(0x86745a, 0xa8987a, 0.86)), { sprite: 'puff', n: 24, life: [14, 32], size: [6, 18], speed: [4, 20], dir: 'up', spread: 0.3, drag: 0.7, wind: 0.75, grav: -0.8, radius: 10, height: 4, delay: [0.4, 2.4], floor: true, earth: 0.6, boil: 1.1, color: smoke(0x5e4e38, 0x988868, 0.6) },
-  ],
   // sea strike and flying bomb
   x_sea_trail: [{ sprite: 'puff', n: 1, life: [0.8, 1.7], size: [0.5, 2], speed: [1, 4], dir: 'fwd', spread: 0.3, drag: 1.5, wind: 0.4, color: smoke(0xd6d2c8, 0xc4c0b6, 0.42) }], x_dart_trail: [{ sprite: 'fire', n: 1, life: [0.16, 0.3], size: [0.8, 0.2], speed: [0, 2], dir: 'fwd', spread: 0.2, color: VIOLET, glow: 9 }],
   x_cessna_smoke: [{ sprite: 'puff', n: 1, life: [1.4, 2.6], size: [0.4, 1.7], speed: [0.5, 2], dir: 'fwd', spread: 0.5, drag: 1, wind: 0.8, color: smoke(0x55524c, 0x807c74, 0.34) }],
@@ -99,7 +93,6 @@ export const sounds: Record<string, Rec> = {
   x_deep_in: (sr, r) => new Take(sr, r, 1.3).blast(0, 0.004, 1.1).noise(0, 0.5, LP, 0.9, glide(1500, 140, 0.05), ad(0.002, 0.09, 2.6)).osc(0, 0.6, glide(96, 42, 0.06), ad(0.003, 0.13, 1.5)).grit(0.05, 0.9, t => 160 * Math.exp(-t / 0.3), dec(0.35, 0.6), 400, 2600, 0.002, 0.008).space(0.14, 0.7, 1500).out(1.7, 0.2),
   /** The ground letting go: a groan that climbs with the dome, roots and rock tearing, then half a breath of nothing. */
   x_heave: (sr, r) => { const k = new Take(sr, r, 1.5), up = (t: number) => smooth(0, 0.95, t) * (1 - smooth(1.12, 1.26, t)); return k.osc(0, 1.4, t => 26 + 26 * t, t => 2.6 * up(t)).osc(0, 1.4, t => 41 + 46 * t * t, t => 0.8 * up(t), SAW).noise(0, 1.4, LP, 1.3, t => 120 + 420 * t, t => 3.2 * up(t)).grit(0.1, 1.2, t => 60 + 420 * up(t), t => 1.5 * up(t), 120, 1500, 0.004, 0.02).out(2.4, 0.08); },
-  x_deep_boom: (sr, r) => boom(sr, r, { len: 7.4, T: 0.026, crack: 0.8, f0: 60, f1: 22, sub: 3, subK: 0.8, body: 1.7, bodyK: 0.3, bright: 1700, roil: 0.85, crackle: 0.2, dirt: 1.35, dirtAt: 0.8, stones: 48, echo: [[0.3, 0.3, 420], [0.8, 0.22, 260], [1.5, 0.14, 180]], tail: 0.4, rt: 4.4, drive: 3.8 }),
   /** Eleven seconds of a flat four at full throttle, nearer and nearer, with a miss in it. */
   x_cessna: (sr, r) => { const k = new Take(sr, r, 11), f = (t: number) => (74 + 2.2 * Math.sin(t * 1.1)) * (t > 8.3 ? 1 + (t - 8.3) * 0.13 : 1), g = (t: number) => (0.05 + 0.95 * smooth(0, 10.4, t) ** 2.2) * (1 - smooth(10.7, 10.95, t)) * (Math.sin(t * 5.3) * Math.sin(t * 2.1) > 0.86 ? 0.45 : 1); return k.osc(0, 11, f, t => 0.8 * g(t), SAW).osc(0, 11, t => f(t) * 2.01, t => 0.42 * g(t), SAW).osc(0, 11, t => f(t) * 0.5, t => 0.5 * g(t)).noise(0, 11, BP, 1.4, t => f(t) * 7, t => 0.9 * g(t)).noise(0, 11, LP, 1, flat(420), t => 0.9 * g(t)).osc(0, 11, t => f(t) * 5.02, t => 0.1 * g(t), SAW).space(0.12, 0.8, 1500).out(1.5, 0.05); },
   x_courier: (sr, r) => { const k = new Take(sr, r, 11), f = (t: number) => 210 + 9 * Math.sin(t * 0.9) + (t > 8.3 ? (t - 8.3) * 34 : 0), g = (t: number) => (0.05 + 0.95 * smooth(0, 10.4, t) ** 2.2) * (1 - smooth(10.7, 10.95, t)); for (const [m, a] of [[1, 0.5], [1.013, 0.45], [2.02, 0.2], [3.98, 0.1]]) k.osc(0, 11, t => f(t) * m, t => a * g(t), SAW); return k.noise(0, 11, BP, 0.9, t => f(t) * 6, t => 1.1 * g(t)).noise(0, 11, LP, 1, flat(300), t => 0.7 * g(t)).space(0.12, 0.8, 1800).out(1.4, 0.05); },
@@ -116,7 +109,7 @@ export const sounds: Record<string, Rec> = {
 // ---- drawing
 type V3 = [number, number, number]; type Craft = { o: ReturnType<ViewApi['model']>; key: string };
 interface St { n: Record<string, number>; downed: number }
-const MINE = new Set(['fuelair', 'buster', 'cessna', 'lowpass', 'bushfire', 'seastrike', 'emp']);
+const MINE = new Set(['fuelair', 'cessna', 'lowpass', 'bushfire', 'seastrike', 'emp']);
 const craft = (v: ViewApi, id: string, key: string): Craft['o'] => { const M: Map<string, Craft> = (v.mem.craft ??= new Map()); let c = M.get(id); if (!c) { const o = v.model(key); v.root.add(o); c = { o, key }; M.set(id, c); } v.mem.used.add(id); return c.o; };
 const once = (v: ViewApi, k: string) => { const S: Set<string> = (v.mem.done ??= new Set()); if (S.has(k)) return false; S.add(k); return true; };
 /** Anything in the sky over ground the player cannot see stays hidden until it is nearly there. */
@@ -130,19 +123,6 @@ function fuel(v: ViewApi, w: World, s: Strike, left: number, dt: number) {
     const k = 1 - left / MIST; v.mem.ma = (v.mem.ma ?? 0) + dt * 26; while (v.mem.ma > 1) { v.mem.ma--; const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * s.r * 0.8 * k; v.fx(pact ? 'x_mist_v' : 'x_mist', x + Math.cos(a) * r, y + 1, z + Math.sin(a) * r, 0.4 + k * 0.6); }
     if (left < 0.5) v.light(x, y + 5, z, 60, pact ? [3, 1.6, 6] : [5, 4, 2], 0.06);
   }
-}
-/** How far the ground comes up over a buster, in metres. */
-const RISE = 17;
-function heave(v: ViewApi, w: World, s: Strike, dt: number) {
-  const sh = w.shells.find(q => q.strike === s.id && q.kind === 'deep'); if (!sh) return; const left = sh.t - w.time, x = sh.x, z = sh.z, y = v.ground(x, z), vis = s.team === v.team || v.team < 0 || v.seeGround(x, z);
-  if (left > HEAVE && left < HEAVE + 1.1) { const t = left - HEAVE, o = craft(v, `b${s.id}`, s.team ? 'x_dart' : 'bomb'); o.visible = vis; o.scale.setScalar(s.team ? 1.8 : 1.5); o.position.set(x, y + t * 210, z - (s.team ? 0 : -t * 40)); o.rotation.set(s.team ? Math.PI / 2 : 1.38, s.team ? 0 : Math.PI, 0, 'YXZ'); }
-  if (left > HEAVE || !vis) return; const k = 1 - left / HEAVE;
-  if (once(v, `i${s.id}`)) { v.fx('x_deep_in', x, y, z, 1.2); v.shake(0.25); v.light(x, y + 1, z, 30, [9, 6, 3], 0.12); v.splat(x, z, s.r * 0.75, 0, 0.8); }
-  // the ground comes up in a dome, hangs a moment, then is snatched down below where it started
-  const up = k < 0.74 ? 1 - (1 - k / 0.74) ** 2.4 : 1 - ((k - 0.74) / 0.26) ** 1.6 * 1.6; v.host.heave(x, z, s.r * 1.1, RISE * up); v.shake(0.1 + 0.4 * k);
-  for (const u of w.list) { if (u.def.cls === 'air' || u.state === 'garrison') continue; const d = dist(u.x, u.z, x, z) / (s.r * 1.1); if (d >= 1) continue; const g = v.visual(u.id)?.group; if (g && v.see(u)) { g.position.y += RISE * up * (1 - d ** 3) ** 1.5; const a = Math.atan2(u.x - x, u.z - z); g.rotateX(Math.cos(a - u.rot) * d * up * 0.8); g.rotateZ(-Math.sin(a - u.rot) * d * up * 0.8); } }
-  v.mem.sk = (v.mem.sk ?? 0) + dt * 60; while (v.mem.sk > 1) { v.mem.sk--; const a = Math.random() * 6.28, r = s.r * (0.95 + Math.random() * 0.2), X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; v.fx('x_deep_crack', X, v.ground(X, Z) + 1.5, Z, 1 + k); }
-  v.mem.ca = (v.mem.ca ?? 0) + dt * 130; while (v.mem.ca > 1) { v.mem.ca--; const n = (Math.random() * 7) | 0, a = n * 0.897 + s.id, r = Math.random() * s.r * 0.85 * Math.min(1, k * 1.6), b = a + Math.sin(r * 0.5 + n) * 0.16, X = x + Math.cos(b) * r, Z = z + Math.sin(b) * r; v.fx('x_deep_crack', X, v.ground(X, Z) + 2.5 + Math.max(0, RISE * up * (1 - (r / (s.r * 1.1)) ** 3) ** 1.5), Z, 0.7 + k * 0.6); }
 }
 function flyer(v: ViewApi, w: World, s: Strike, dt: number) {
   const sh = w.shells.find(q => q.strike === s.id && q.kind === 'cessna'); if (!sh) return; const left = sh.t - w.time; if (left > FLIGHT + 1 || left < 0) return; const a = inbound(s.team), V = 34, hit = !!sh.tried && !!s.downed, d = left * V, wob = Math.sin(v.time * 0.9) * 3.5 * Math.min(1, left / 3), dx = Math.sin(a), dz = Math.cos(a);
@@ -171,13 +151,13 @@ function fronts(v: ViewApi, w: World, dt: number) {
 }
 
 export const ext: Ext<St> = {
-  id: 'strikes', name: 'Big supports', blurb: 'Draws and sounds the big supports, from the fuel-air bomb to the pulse.',
+  id: 'strikes', name: 'Big supports', blurb: 'Draws and sounds the big supports, from the fuel-air bomb to the bushfire.',
   state: () => ({ n: {}, downed: 0 }),
   sim: { on(w, e, s) { if (e.t === 'strike') { const q = w.strikes.find(k => k.id === e.s); if (q && MINE.has(q.kind)) s.n[q.kind] = (s.n[q.kind] ?? 0) + 1; } else if (e.t === 'downed') s.downed++; } },
   view: {
     frame(v, w, _s, dt) {
       v.mem.used = new Set<string>(); for (const s of w.strikes) { if (!MINE.has(s.kind) || w.mission && s.kind === 'emp') continue; const left = s.t - w.time; if (left < -6) continue;
-        if (s.kind === 'fuelair') fuel(v, w, s, left, dt); else if (s.kind === 'buster') heave(v, w, s, dt); else if (s.kind === 'cessna') flyer(v, w, s, dt); else if (s.kind === 'seastrike') sea(v, w, s, dt); else if (s.kind === 'lowpass') boomer(v, w, s, dt); else if (s.kind === 'bushfire') burner(v, w, s);
+        if (s.kind === 'fuelair') fuel(v, w, s, left, dt); else if (s.kind === 'cessna') flyer(v, w, s, dt); else if (s.kind === 'seastrike') sea(v, w, s, dt); else if (s.kind === 'lowpass') boomer(v, w, s, dt); else if (s.kind === 'bushfire') burner(v, w, s);
         else if (s.kind === 'emp') { const y = v.ground(s.x, s.z); if (left > 0 && left < 9) { if (v.every('pc', 0.09, dt)) { const a = Math.random() * 6.28; v.fx('x_arc', s.x + Math.cos(a) * 14 * (left / 9), y + 95, s.z + Math.sin(a) * 14 * (left / 9), 2); v.light(s.x, y + 90, s.z, 120, [1.4 * (1 - left / 9), 2 * (1 - left / 9), 4 * (1 - left / 9)], 0.1); } } else if (left <= 0 && once(v, `e${s.id}`)) { v.fx('x_pulse', s.x, y + 95, s.z, 1); v.light(s.x, y + 90, s.z, 420, [16, 24, 46], 1.2); v.shake(0.6); v.mem.white = 1; } } }
       const M: Map<string, Craft> | undefined = v.mem.craft; if (M) for (const [k, c] of M) if (!v.mem.used.has(k)) { v.root.remove(c.o); M.delete(k); }
       fronts(v, w, dt); if (v.mem.white > 0) v.mem.white = Math.max(0, v.mem.white - dt * 0.9);
@@ -195,7 +175,7 @@ export const ext: Ext<St> = {
     event(a, w, e) {
       if (e.t === 'downed') { a.play('explosion_shell', 0.9, { x: e.x, z: e.z, y: 20, ref: 120 }); return; }
       if (e.t !== 'strike') return; const s = w.strikes.find(q => q.id === e.s); if (!s || !MINE.has(s.kind)) return; const d = s.t - w.time, at = (t: number) => Math.max(0, t), p = { x: s.x, z: s.z };
-      if (s.kind === 'fuelair') a.play('x_mist', 0.9, { ...p, ref: 90, delay: at(d - MIST) }); else if (s.kind === 'buster') { a.play('x_deep_in', 1, { ...p, ref: 120, delay: at(d) }); a.play('x_heave', 1, { ...p, ref: 170, delay: at(d + 0.05) }); }
+      if (s.kind === 'fuelair') a.play('x_mist', 0.9, { ...p, ref: 90, delay: at(d - MIST) });
       else if (s.kind === 'cessna') a.play(s.team ? 'x_courier' : 'x_cessna', 0.9, { ...p, y: 20, ref: 95, delay: at(d - FLIGHT + 0.4) }); else if (s.kind === 'lowpass') { a.play('x_boomer', 1, { x: (s.x + s.x2) / 2, z: (s.z + s.z2) / 2, y: 16, ref: 260, delay: at(d + PASS.secs * 0.5) }); }
       else if (s.kind === 'seastrike') for (let i = 0; i < 5; i++) a.play('x_skimmer', 0.7, { ...p, y: 12, ref: 110, delay: at(d + i * 0.55 - 2.2) }); else if (s.kind === 'bushfire') { a.play('jet_pass', 0.9, { ...p, y: 34, ref: 150, delay: at(d - 1.9) }); a.play('x_napalm', 1, { x: (s.x + s.x2) / 2, z: (s.z + s.z2) / 2, ref: 170, delay: at(d) }); }
       else if (s.kind === 'emp' && !w.mission) { a.play('orbit_charge', 0.8, { ...p, y: 60, ref: 260, delay: at(d - 2.4) }); a.play('x_pulse', 1, { delay: at(d) }); }

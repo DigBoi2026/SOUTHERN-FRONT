@@ -50,6 +50,8 @@ No tones left in the interface: clicks are switches, orders are a keyed handset,
 | Own | Cessna, Bushfire, Fuel-air bomb, Gun run, Low pass, the Light Brigade | Orbital lance, Rail storm, Drop pods, Repair swarm, Shrike run |
 | Final | Ghost Bat wing | Blackout pulse |
 
+Round 20 changed this on request: the buster is the Pact's alone (Deep rod) and the Pact's final weapon is the sub-soil strike. See ROUND20.md.
+
 The shared four and the Pact's new four were picked by the player from a list. The old `lance`, `airborne` and `repair` stay for the missions; the skirmish ones are `skylance`, `pods` and `mend`.
 
 ## Balance vote

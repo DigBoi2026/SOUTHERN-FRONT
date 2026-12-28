@@ -50,7 +50,7 @@ export class PactFire {
     const w = this.h.world(), u = w.units.get(s.u); if (!u || (i && u.state === 'dead')) return; const t = w.units.get(s.tgt); if (t && t.state !== 'dead') { s.tx = t.x; s.tz = t.z; if (t.def.cls === 'air') s.ty = t.y; }
     const kind = wp.fx!, r = s.hit ? 1.3 : 6.5, b = new THREE.Vector3(s.tx + J(r), s.ty + J(r * 0.6), s.tz + J(r)), a = this.start(s, b); if (!a) return; const d = b.clone().sub(a), L = d.length() || 1; d.divideScalar(L); const f: Dir = [d.x, d.y, d.z], back: Dir = [-d.x, 0.45, -d.z], B = this.h.beams(), vis = this.h.see(u);
     switch (kind) {
-      case 'tank': this.lance(a, b, d, L); if (vis) { this.h.fx('x_rail_muz', a.x, a.y, a.z, 1.25, f); this.h.light(a.x, a.y, a.z, 42, [5, 8, 14], 0.2); this.h.kick(u, 1); } this.h.fx('x_rail_hit', b.x, b.y, b.z, 1.2, back); this.h.light(b.x, b.y, b.z, 30, [4, 6.5, 11], 0.24); break;
+      case 'tank': this.lance(a, b, d, L); if (vis) { this.h.fx('x_rail_muz', a.x, a.y, a.z, 1.6, f); this.h.light(a.x, a.y, a.z, 52, [6.5, 10, 18], 0.26); this.h.kick(u, 1); } this.h.fx('x_rail_hit', b.x, b.y, b.z, 1.65, back); this.h.light(b.x, b.y, b.z, 40, [5.5, 9, 15], 0.3); break;
       // a thin hard line with beads of light strung along it, gone from the shooter's end first
       case 'lance': B.add(a, b, STEEL, 0.1, 0.45); for (let k = 1; k < 7; k++) { const p = a.clone().addScaledVector(d, L * k / 7); B.add(p, p.clone().addScaledVector(d, 2.4), ARC, 0.24, 0.22 + k * 0.07, 0.8); } if (vis) { this.h.fx('x_rail_muz', a.x, a.y, a.z, 0.6, f); this.h.light(a.x, a.y, a.z, 20, [3, 5, 8], 0.14); } this.h.fx('x_rail_hit', b.x, b.y, b.z, 0.75, back); break;
       // two parallel threads straight up into the sky
