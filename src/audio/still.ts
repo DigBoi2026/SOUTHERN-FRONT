@@ -1,5 +1,5 @@
 // The quiet between shots. Close in on the ground, the music and the noise of the battle fall away until there is mostly wind,
-// and the first shot or blast to break it carries further and lands a touch harder. Stay for the whole firefight and it fills back in.
+// and the first shot or blast to break it carries further and lands a touch harder. Stay for the whole firefight and the noise fills back in, but the music does not.
 // Pure numbers, no sound card: audio.ts asks this what to do. It never hints at an enemy nobody on your side can see.
 import { clamp, smooth } from '../sim/core';
 
@@ -25,6 +25,6 @@ export class Still {
     if (v < 0.05) return 1; const first = now - this.last > GAP, g = first ? 1 + 0.45 * this.k : 1; if (v > 0.1) { this.last = now; if (first && this.k > 0.5) this.cut = now; } return g;
   }
   /** true once, just after a silence was broken: time for the echo */ echo(now: number) { return now === this.cut; }
-  get music() { return clamp(1 - 0.86 * this.k, 0, 1); }
+  /** Close in on a unit there is no music, firefight or not. It comes back as the camera pulls out. */ get music() { return clamp(1 - 0.97 * this.close, 0, 1); }
   loop(id: string) { return BED.has(id) ? 1 - 0.8 * this.k : MOTORS.has(id) ? 1 - 0.3 * this.k : id === 'wind' ? 1 + 0.5 * this.k : 1; }
 }
