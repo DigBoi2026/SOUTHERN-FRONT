@@ -10,9 +10,12 @@ import type { ViewApi } from '../render/extview';
 import { clamp, dist } from '../sim/core';
 import { spotSeed } from '../render/land';
 import { SFX_KIT } from './a-sfx';
+import { knock } from '../render/jolt';
 
 /** Seconds a crew stays rattled, and what is left of their speed and aim meanwhile. */
 export const RATTLE = { secs: 1.5, speed: 0.65, aim: 0.7, /** least damage on paper, before armour and range, that counts as a big hit */ from: 200, /** metres past the edge of a bomb's blast */ near: 8 };
+/** How hard a rattled hull rocks, against 1 for one that is staggered. */
+const ROCK = 0.5;
 type Boom = Extract<Ev, { t: 'boom' }>;
 interface St { /** vehicle id: rattled until */ till: Map<number, number>; hits: number; near: number; punched: number }
 
@@ -119,8 +122,8 @@ export const ext: Ext<St> = {
   view: {
     event(v, w, e) {
       if (e.t !== 'boom') return; const i = e.from, d = v.far(e.x, e.y, e.z); if (d > 900) return;
-      if (i) { const u = w.units.get(i.u); if (vehicle(u) && v.see(u)) onHull(v, e, u); if (big(i.w) && e.size !== 'air') v.smash(e.x, e.z, 3.6); }
-      else if (GREAT.has(e.size) && e.size !== 'nuke') { let n = 0; for (const u of w.list) if (n < 6 && vehicle(u) && u.state === 'active' && v.see(u) && dist(u.x, u.z, e.x, e.z) < e.r + RATTLE.near) { n++; v.fx('x_hull_dust', u.x, u.y + 1.7, u.z); v.fx('x_ground_slap', u.x, u.y + 0.2, u.z, 0.8); } }
+      if (i) { const u = w.units.get(i.u); if (vehicle(u) && u.state === 'active' && big(i.w, u)) knock(w, u, i.x, i.z, ROCK); if (vehicle(u) && v.see(u)) onHull(v, e, u); if (big(i.w) && e.size !== 'air') v.smash(e.x, e.z, 3.6); }
+      else if (GREAT.has(e.size) && e.size !== 'nuke') { let n = 0; for (const u of w.list) if (vehicle(u) && u.state === 'active' && dist(u.x, u.z, e.x, e.z) < e.r + RATTLE.near) { knock(w, u, e.x, e.z, ROCK); if (n >= 6 || !v.see(u)) continue; n++; v.fx('x_hull_dust', u.x, u.y + 1.7, u.z); v.fx('x_ground_slap', u.x, u.y + 0.2, u.z, 0.8); } }
       let n = 0; for (const p of struck(w, e)) { if (n > 2) break; if (!v.seeGround(p.wx + p.nx * 3, p.wz + p.nz * 3)) continue; n++; const k = clamp(p.r / 1.2, 0.4, 1.7), b = w.buildings[p.b]; v.fx(TIN.has(b.kind) ? 'x_wall_tin' : 'x_wall_brick', p.wx + p.nx * 0.5, p.wy, p.wz + p.nz * 0.5, k > 1 ? 1 + (k - 1) * 0.4 : k, p.roof ? [0, 1, 0] : norm(p.nx, 0.38, p.nz), Math.min(1.3, k)); if (i && k > 0.6) { v.light(p.wx + p.nx * 1.5, p.wy + 0.5, p.wz + p.nz * 1.5, 24, [9, 5.4, 2.4], 0.16); if (d < 170) v.shake(0.1 * (1 - d / 170)); } }
     },
     frame(v, w, s, dt) {
@@ -128,7 +131,7 @@ export const ext: Ext<St> = {
       for (const id of s.till.keys()) {
         const u = w.units.get(id); if (!u || !v.see(u)) continue; const k = left(w, u, s); if (k <= 0) continue; const g = v.visual(id); if (!g?.group?.visible) continue; const [x, y, z] = v.pos(u);
         if (v.every('sd' + id, 0.12, dt)) v.fx('x_shed_dust', x, y + 1.6, z, 1, undefined, 0.5 + k);
-        const t = v.time * 31 + id; if (g.parts.turret) g.parts.turret.rotation.y += Math.sin(t) * 0.045 * k; if (g.parts.gun) g.parts.gun.rotation.x += 0.5 * k * dt + Math.sin(t * 1.31) * 0.02 * k; // the gun nods and hunts: the layer has lost the target
+        if (g.parts.gun) g.parts.gun.rotation.x += 0.5 * k * dt; // the gun droops: the layer has lost the target. The hull and turret rock in render/jolt.ts
       }
     },
   },
@@ -138,18 +141,8 @@ export const ext: Ext<St> = {
       if (vehicle(u)) a.play('x_slab', u.team === a.team ? 0.9 : 0.62, { ...at, ref: 55, gap: 0.08 }); else if (struck(w, e).length) a.play('x_bricks', 0.8, { ...at, ref: 55, gap: 0.12, delay: 0.03 });
     },
   },
+  // nothing is drawn over it: the hull rocking says it, and the hover tip explains it
   hud: {
-    /** Two pairs of shaking brackets round a rattled vehicle, amber, gone as the crew recovers. */
-    draw(h, w, s) {
-      if (h.mapOpen || h.camDist > 300 || !s.till.size) return; const c = h.c;
-      for (const id of s.till.keys()) {
-        const u = w.units.get(id); if (!u || (h.team >= 0 && u.team !== h.team && u.seenT <= w.time)) continue; const k = left(w, u, s); if (k <= 0) continue; const p = h.project(u.x, u.y + 1.6, u.z), q = h.project(u.x, u.y + 1.6 + u.def.radius, u.z); if (!p.ok) continue;
-        const r = Math.min(64, Math.max(15, Math.abs(q.y - p.y) * 1.25)), j = Math.sin(h.now * 55 + id) * 2.6 * k; c.save(); c.lineCap = 'round';
-        for (const [col, wd] of [['rgba(20,14,6,', 4.4], ['rgba(255,190,84,', 2.2]] as const) { c.lineWidth = wd; c.strokeStyle = `${col}${Math.min(1, k * 1.8).toFixed(2)})`; for (const m of [-1, 1]) for (const [o, a] of [[0, 0.5], [6, 0.38]]) { const mid = m > 0 ? 0 : Math.PI; c.beginPath(); c.arc(p.x + j, p.y, r + o, mid - a, mid + a); c.stroke(); } }
-        c.restore();
-      }
-    },
-    tag: (w, u, s) => (left(w, u, s) > 0 ? 'Crew rattled' : ''),
     tip: (w, u, s) => (left(w, u, s) > 0 ? `Crew rattled by a big hit: ${Math.round((1 - RATTLE.speed) * 100)}% slower, ${Math.round((1 - RATTLE.aim) * 100)}% less accurate for a moment` : ''),
   },
   probe: (_w, s) => ({ crewsRattled: s.hits, byNearMiss: s.near, wallsPunched: s.punched }),

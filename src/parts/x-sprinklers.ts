@@ -22,7 +22,7 @@ export const fx: Record<string, Emitter[]> = {
 const { Take, ad, LP, BP } = SFX_KIT;
 export const sounds: Record<string, (sr: number, r: () => number) => Float32Array> = {
   // the arm knocking the jet: a wet hiss with seven quick taps cut into it
-  x_sprink_tick: (sr, r) => { const k = new Take(sr, r, 1.5); k.noise(0, 1.45, BP, 0.6, () => 3400, t => 0.5 * Math.min(1, t * 6, (1.45 - t) * 6)); for (let i = 0; i < 7; i++) k.noise(0.06 + i * 0.19, 0.06, BP, 1.4, () => 2100 + 300 * r(), ad(0.001, 0.016, 1.6)).noise(0.06 + i * 0.19, 0.04, LP, 0.8, () => 700, ad(0.001, 0.01, 0.8)); return k.out(1.1, 0.05); },
+  x_sprink_tick: (sr, r) => { const k = new Take(sr, r, 1.5); k.noise(0, 1.45, BP, 0.6, () => 1500, t => 0.35 * Math.min(1, t * 6, (1.45 - t) * 6)); for (let i = 0; i < 7; i++) k.noise(0.06 + i * 0.19, 0.06, BP, 0.8, () => 900 + 200 * r(), ad(0.001, 0.014, 1.3)).noise(0.06 + i * 0.19, 0.04, LP, 0.8, () => 700, ad(0.001, 0.01, 0.8)); return k.out(1.1, 0.05); },
 };
 
 const VS = `attribute vec4 aHead; attribute vec4 aRand; uniform float uT; uniform float uOn[${H}]; uniform float uBad[${H}]; varying float vA; varying vec2 vQ;

@@ -52,8 +52,8 @@ export const sounds = {
   /** lift fans running away: a rough rising and falling howl */
   /** an aircraft going in: the airframe tearing the air, blades thudding slower and slower, and the engine coughing. It was a wavering whine once. */
   x_dem_whine: (sr: number, r: () => number) => { const n = Math.floor(sr * 1.9), d = new Float32Array(n), v = 0.9 + r() * 0.2; let a = 0, lp = 0, l2 = 0, lo = 0, ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, e = Math.min(1, t * 6) * Math.min(1, (1.9 - t) * 4), w = r() * 2 - 1; ph += (15 - 3.6 * t) * v / sr; const beat = Math.pow(0.5 + 0.5 * Math.cos(6.2832 * ph), 4), cut = 0.05 + 0.07 * t / 1.9; lp += (w - lp) * cut; l2 += (lp - l2) * cut * 1.6; lo += (w - lo) * 0.018; a += (58 - 9 * t) * (1 + 0.05 * Math.sin(t * 61)) * v / sr; d[i] = e * Math.tanh(1.5 * l2 * (0.7 + 0.6 * t) + 2.4 * lo * (0.35 + beat) + 1.3 * lp * beat + 0.2 * Math.sin(6.2832 * a) * (0.6 + 0.4 * Math.sin(t * 74))) * 0.9; } d[n - 1] = 0; return d; },
-  /** a short electric crack */
-  x_dem_zap: (sr: number, r: () => number) => { const n = Math.floor(sr * 0.22), d = new Float32Array(n); let g = 1; for (let i = 0; i < n; i++) { if (i % 90 === 0) g = r() < 0.55 ? 1 : 0.12; const k = i / n; d[i] = 0.75 * (1 - k) ** 2 * g * ((r() * 2 - 1) * 0.7 + 0.3 * Math.sign(Math.sin(i * 0.055))); } d[n - 1] = 0; return d; },
+  /** a fuse box going: one dry snap and a scrape of burnt air */
+  x_dem_zap: (sr: number, r: () => number) => { const n = Math.floor(sr * 0.22), d = new Float32Array(n); let a = 0, b = 0, g = 1, pk = 1e-6; for (let i = 0; i < n; i++) { if (i % 170 === 0) g = 0.25 + 0.75 * r(); const t = i / sr; a += (r() * 2 - 1 - a) * 0.28; b += (a - b) * 0.05; d[i] = (a - b) * (3 * Math.exp(-t / 0.004) + g * Math.exp(-t / 0.05)) * Math.min(1, i / 8) * Math.min(1, (n - 1 - i) / 300); pk = Math.max(pk, Math.abs(d[i])); } for (let i = 0; i < n; i++) d[i] *= 0.6 / pk; return d; },
 };
 
 export const ext: Ext<{ n: Partial<Record<End, number>>; air: number }> = {

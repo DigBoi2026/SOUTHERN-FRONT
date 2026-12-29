@@ -7,7 +7,7 @@ import type { Ext } from '../sim/ext';
 import { GOOD, JOB, tag } from './x-tags';
 import { SIZE, cellAt, clamp, dist } from '../sim/core';
 import { S } from '../sim/maps';
-import type { Unit, World } from '../sim/world';
+import type { Unit, World } from '../sim/world'; import { trenchOf } from '../sim/trench';
 
 /** seconds still before spades come out, seconds still until fully dug in, metres a squad may shuffle, share of damage kept off at full depth, most scrapes kept on a map */
 const START = 5, DONE = 25, SLACK = 3, KEEP = 0.3, CAP = 44, MEN = 8;
@@ -74,7 +74,7 @@ export const ext: Ext<St> = {
         if (!d) { if (old) vacate(w, s, old); s.stay.set(u.id, { x: u.x, z: u.z, t: w.time, pit: null, done: false, hp: u.hp }); continue; }
         const age = w.time - d.t;
         if (!d.pit) {
-          if (age < START || u.cover !== 'open' || !soft(w, u.x, u.z)) continue;
+          if (age < START || u.cover !== 'open' || trenchOf(w, u) || !soft(w, u.x, u.z)) continue;
           // fresh holes go over the top of any old empty ones; past the cap the oldest empty one is filled in
           s.pits = s.pits.filter(p => p.u >= 0 || dist(p.x, p.z, u.x, u.z) > 4.5); if (s.pits.length >= CAP) { const i = s.pits.findIndex(p => p.u < 0); if (i < 0) continue; s.pits.splice(i, 1); }
           d.pit = { id: s.next++, x: u.x, z: u.z, rot: u.rot, n: Math.min(MEN, Math.max(1, Math.ceil((u.hp / u.def.hp) * (u.def.squad ?? 6)))), t0: w.time, dur: (DONE - START) * (u.def.repair ? 0.5 : 1), p: 0, u: u.id }; s.pits.push(d.pit); s.started++;
@@ -85,7 +85,7 @@ export const ext: Ext<St> = {
     },
     on(w, e, s) { if (e.t === 'shot' && e.hit) { const u = w.units.get(e.tgt); if (u && cover(w, u, s) > 0.03) s.hits++; } },
     // the bought 'Dig in' ability already does more than this, so the two never stack
-    damage(w, u, by, area, s) { return u.def.cls === 'inf' && !w.buff(u, 'entrench') ? 1 - cover(w, u, s) : 1; },
+    damage(w, u, by, area, s) { return u.def.cls === 'inf' && !trenchOf(w, u) ? 1 - cover(w, u, s) : 1; },
   },
   view: {
     init(v, w) {

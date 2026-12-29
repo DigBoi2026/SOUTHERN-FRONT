@@ -63,11 +63,11 @@ export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Ar
   x_era_clang: (sr, rnd) => {
     const n = Math.floor(sr * 1.1), d = new Float32Array(n), v = 0.94 + rnd() * 0.12;
     for (const [at, amp] of [[0, 1], [0.24, 0.42], [0.36, 0.16]]) {
-      const a = Math.floor(at * sr), ph = [0, 1, 2, 3, 4].map(() => rnd() * 6.283);
+      let lp = 0; const a = Math.floor(at * sr), ph = [0, 1, 2, 3, 4].map(() => rnd() * 6.283);
       for (let i = a; i < n; i++) {
-        const t = (i - a) / sr; let q = 0;
-        [[196, 0.9, 0.16], [431, 0.7, 0.2], [787, 0.45, 0.14], [1290, 0.3, 0.09], [2140, 0.16, 0.05]].forEach(([f, g, k], j) => { q += g * Math.sin(6.283 * f * v * t + ph[j]) * Math.exp(-t / k); });
-        q += (rnd() * 2 - 1) * 0.9 * Math.exp(-t / 0.012) + 1.1 * Math.sin(6.283 * 78 * t) * Math.exp(-t / 0.05);
+        const t = (i - a) / sr; let q = 0; if (t > 0.5) break;
+        [[93, 0.9, 0.05], [171, 1, 0.034], [263, 0.8, 0.026], [418, 0.5, 0.018], [702, 0.25, 0.01]].forEach(([f, g, k], j) => { q += g * Math.sin(6.283 * f * v * t + ph[j]) * Math.exp(-t / k); });
+        q += (lp += (rnd() * 2 - 1 - lp) * 0.22) * 4 * Math.exp(-t / 0.022) + 1.1 * Math.sin(6.283 * 78 * t) * Math.exp(-t / 0.05);
         d[i] += q * amp * Math.min(1, t / 0.0008);
       }
     }

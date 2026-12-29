@@ -11,10 +11,10 @@ const away = (a: number, b: number): Emitter[] => [
   { sprite: 'flash', n: 1, life: [0.07, 0.1], size: [3.4, 5], speed: [0, 0], dir: 'up', spread: 0, color: hot(a, b), glow: 14 },
 ];
 export const fx: Record<string, Emitter[]> = { x_glance: away(0xffc060, 0xd0500c), x_glance_rail: away(0xb8c0ff, 0x5a48e0) };
-const { Take, glide, ad, HP, BP } = SFX_KIT;
+const { Take, crack, slam, tear, clank } = SFX_KIT;
 export const sounds = {
   /** a sledgehammer on a thick plate, then the bent round tearing away through the air */
-  x_glance: (sr: number, r: () => number) => { const k = new Take(sr, r, 1.7), v = k.u(0.94, 1.08); k.noise(0, 0.08, HP, 0.8, () => 3000, ad(0.001, 0.016, 1.2)); for (const [f, a, d] of [[187, 0.9, 0.13], [341, 0.6, 0.09], [613, 0.4, 0.06], [1130, 0.2, 0.03]]) k.osc(0, 1.5, () => f * v, ad(0.001, d, a)); return k.osc(0.03, 1.1, glide(2900 * v, 720 * v, 0.42), ad(0.02, 0.2, 0.05)).noise(0.03, 0.9, BP, 4, t => (2900 - 2200 * Math.min(1, t / 0.8)) * v, ad(0.02, 0.25, 0.7)).space(0.2, 1.1, 3200).out(2.1, 0.2); },
+  x_glance: (sr: number, r: () => number) => { const k = new Take(sr, r, 1.7), v = k.u(0.85, 1.1); crack(k, 0, 0.9, 1.5); clank(k, 0, 1.4, 0.75 * v, 2.6); clank(k, 0.004, 0.8, 0.5 * v, 3); slam(k, 0, 1.2, 58, 0.06); tear(k, 0.02, 1.2, 0.6, 1200, 360, 0.16); return k.echo([[0.17, 0.2, 800], [0.4, 0.12, 460]]).space(0.18, 1.2, 1000, 1.2).out(1.7, 0.2); },
 };
 export const ext: Ext<{ n: [number, number]; at: Map<number, number> }> = {
   id: 'glance', name: 'Glancing hits', blurb: 'Tank rounds and missiles sometimes fly off a main battle tank.',

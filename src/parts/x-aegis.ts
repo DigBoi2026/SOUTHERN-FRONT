@@ -37,25 +37,22 @@ export const fx: Record<string, Emitter[]> = {
   x_dome_out: [{ sprite: 'spark', n: 90, life: [0.4, 1.5], size: [0.7, 0.2], speed: [14, 44], dir: 'hemi', spread: 1, drag: 1, grav: 9.8, radius: 20, height: 6, color: [[0, 0xffffff, 1], [0.4, 0xa0acff, 1], [1, 0x4a40c0, 0]], glow: 10 }, { sprite: 'ring', n: 1, life: [0.5, 0.55], size: [18, 46], speed: [0, 0], dir: 'up', spread: 0, floor: true, color: [[0, 0xb0bcff, 0.8], [1, 0x8090ff, 0]] }, { sprite: 'flash', n: 1, life: [0.16, 0.2], size: [30, 44], speed: [0, 0], dir: 'up', spread: 0, height: 6, color: [[0, 0xd0d6ff, 1], [1, 0x8a94ff, 0]], glow: 9 }],
 };
 export const budget = 4200;
-const { Take, glide, ad, dec, flat, smooth, LP, HP, BP } = SFX_KIT;
+const { Take, glide, ad, dec, flat, smooth, LP, rag, mass, crack, slam, tear } = SFX_KIT;
 const TAU = Math.PI * 2;
-/** The bounce: something heavy landing on a stretched skin. The note drops as the skin gives, with one deep throb in it that is gone almost at once: a single vwomp. Left to go on throbbing it said wah-wah-wah.
- * f0 to f1 is the fall in pitch, p0 to p1 the throbs a second, len how long it rings. */
-const womp = (sr: number, r: () => number, f0: number, f1: number, p0: number, p1: number, len: number, hard: number) => {
-  const k = new Take(sr, r, len + 0.3), v = k.u(0.9, 1.12), q = k.u(0.88, 1.14), T = len * 0.42, end = (t: number) => 1 - smooth(len * 0.7, len + 0.25, t), f = (t: number) => (f1 + (f0 - f1) * Math.exp(-t / (len * 0.07))) * v;
-  const beat = (t: number) => Math.pow(0.5 + 0.5 * Math.cos(TAU * q * (p1 * t + (p0 - p1) * T * (1 - Math.exp(-t / T)))), 1.6), env = (t: number) => Math.min(1, t / 0.003) * Math.exp(-t / (len * 0.36)) * end(t), d = (t: number) => 0.9 * Math.exp(-t / (len * 0.12)), g = (t: number) => env(t) * (1 - d(t) + d(t) * beat(t));
-  k.osc(0, len + 0.25, f, t => 1.1 * g(t)).osc(0, len + 0.25, t => f(t) * 1.51, t => 0.42 * g(t) * Math.exp(-t / (len * 0.3))).osc(0, len + 0.25, t => f(t) * 0.5, t => 0.5 * hard * env(t));
-  k.noise(0, len + 0.25, LP, 0.7, flat(f1 * 5 + 160), t => 0.9 * g(t)); // the throb is in the loudness alone: a filter opening and shutting with it says "wah"
-  return k.noise(0, 0.06, BP, 0.9, flat(1900 - 900 * hard), ad(0.0008, 0.012, 0.7 + 0.5 * hard)).noise(0, 0.25, LP, 0.8, flat(150), ad(0.002, 0.07, 1.3 * hard)).space(0.16, 0.5 + 0.7 * hard, 1900).out(1.15 + 0.4 * hard, 0.14, 26);
+/** The bounce: something heavy landing on a stretched skin. All pressure and dull air: a blow, the skin giving under it, one slow heave back. No note.
+ * low is the bottom of the blow in Hz, len how long the skin moves, hard how much crack is left in it. */
+const womp = (sr: number, r: () => number, low: number, len: number, hard: number) => {
+  const k = new Take(sr, r, len + 0.3), w = rag(k, len + 0.3, 14 / len, 0.5), end = (t: number) => 1 - smooth(len * 0.7, len + 0.25, t); if (hard > 0) crack(k, 0, 0.5 * hard, 1.6); k.blast(0, 0.002 + 0.004 * hard, 0.7);
+  slam(k, 0, 1.2, low, len * 0.13); mass(k, len * 0.1, len, flat(low * 3.4), t => 0.55 * smooth(0, len * 0.16, t) * Math.exp(-t / (len * 0.3)) * w(t) * end(t)); return k.space(0.14, 0.5 + 0.7 * hard, 900, 1.1).out(1.3 + 0.3 * hard, 0.14, 26);
 };
 export const sounds: Record<string, (sr: number, r: () => number) => Float32Array> = {
-  /** What bounces off: a light throbbing ping for bullets, a womp for cannon and rail rounds, a deep slow one for missiles, bombs and artillery. Several takes of each, so a burst is a patter. */
-  ...Object.fromEntries([0, 1, 2].map(i => [`x_dome_ping${i}`, (sr: number, r: () => number) => womp(sr, r, 860 - i * 110, 250 - i * 25, 34, 20, 0.26, 0)])),
-  ...Object.fromEntries([0, 1, 2].map(i => [`x_dome_hit${i}`, (sr: number, r: () => number) => womp(sr, r, 430 - i * 45, 96 - i * 7, 21, 9, 0.72, 0.5)])),
-  ...Object.fromEntries([0, 1].map(i => [`x_dome_heavy${i}`, (sr: number, r: () => number) => womp(sr, r, 260 - i * 35, 47 - i * 4, 15, 5.5, 1.25, 1)])),
-  /** The dome itself: a rising chord as it goes up, glass and thunder when it bursts. */
-  x_dome_up: (sr, r) => { const k = new Take(sr, r, 2.2), g = (t: number) => smooth(0, 0.5, t) * (1 - smooth(1.2, 2.2, t)); for (const [f, a] of [[98, 0.8], [147, 0.5], [294.6, 0.3], [441, 0.14]]) k.osc(0, 2.2, flat(f * 0.5), t => a * g(t)); return k.noise(0, 1.6, BP, 0.7, t => 500 + 900 * smooth(0, 0.7, t), t => 1.6 * g(t)).noise(0, 1.6, LP, 0.8, flat(180), t => 1.2 * g(t)).space(0.24, 1.4, 2400).out(1.3, 0.3); },
-  x_dome_out: (sr, r) => { const k = new Take(sr, r, 3); k.blast(0, 0.004, 1.6).osc(0, 1.6, glide(320, 34, 0.18), ad(0.003, 0.35, 1.6)).noise(0, 0.7, HP, 0.7, flat(3400), ad(0.002, 0.13, 1.3)).crackle(0.02, 1.6, t => 520 * Math.exp(-t / 0.35), dec(0.45, 0.9)); for (let i = 0; i < 7; i++) k.noise(k.u(0.02, 0.5), 0.2, BP, 1.5, flat(k.u(1400, 4200)), ad(0.001, 0.03, 0.4)); return k.space(0.34, 2, 2400).out(1.8, 0.5); },
+  /** What bounces off: a dull pat for bullets, a womp for cannon and rail rounds, a deep slow one for missiles, bombs and artillery. Several takes of each, so a burst is a patter. */
+  ...Object.fromEntries([0, 1, 2].map(i => [`x_dome_ping${i}`, (sr: number, r: () => number) => womp(sr, r, 112 - i * 12, 0.24, 0)])),
+  ...Object.fromEntries([0, 1, 2].map(i => [`x_dome_hit${i}`, (sr: number, r: () => number) => womp(sr, r, 70 - i * 6, 0.7, 0.5)])),
+  ...Object.fromEntries([0, 1].map(i => [`x_dome_heavy${i}`, (sr: number, r: () => number) => womp(sr, r, 46 - i * 4, 1.25, 1)])),
+  /** The dome itself: pressure leaning on the ears as it goes up, a slab of air falling in when it bursts. */
+  x_dome_up: (sr, r) => { const k = new Take(sr, r, 2.2), g = (t: number) => smooth(0, 0.7, t) * (1 - smooth(1.1, 2.2, t)), w = rag(k, 2.2, 12, 0.6); mass(k, 0, 2.2, flat(210), t => 0.9 * g(t) * w(t)); mass(k, 0, 2.2, flat(640), t => 0.22 * g(t) * w(t), 0.5); return k.noise(0, 2.2, LP, 0.8, flat(90), t => 3 * g(t)).space(0.2, 1.4, 900, 1.3).out(1.3, 0.3); },
+  x_dome_out: (sr, r) => { const k = new Take(sr, r, 3); crack(k, 0, 1.3, 2.4); k.blast(0, 0.006, 1.6); slam(k, 0, 1.9, 40, 0.3); tear(k, 0.01, 2, 0.9, 1300, 240, 0.4); return k.crackle(0.02, 1, t => 150 * Math.exp(-t / 0.35), dec(0.45, 0.5), 0.0007).echo([[0.2, 0.24, 620], [0.52, 0.16, 360]]).space(0.3, 2.1, 850, 1.4).out(1.7, 0.5); },
 };
 
 const VS = `varying vec3 vN, vP, vL; void main() { vL = position; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalize(mat3(modelMatrix) * position); gl_Position = projectionMatrix * viewMatrix * p; }`;

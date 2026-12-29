@@ -73,8 +73,8 @@ function onHull(v: ViewApi, u: Unit, x: number, y: number, z: number) { const g 
 
 /** Working clank: a shackle pin, then the chain running out and coming tight. */
 const chain = (sr: number, rnd: () => number) => {
-  const n = Math.round(sr * 0.9), o = new Float32Array(n), hit = (t: number, g: number, f: number, k: number) => { const i0 = Math.round(t * sr); for (let i = i0; i < n; i++) { const q = (i - i0) / sr, e = Math.exp(-q / k); if (e < 0.002) break; o[i] += g * e * (Math.sin(6.283 * f * q) * 0.5 + Math.sin(6.283 * f * 2.76 * q) * 0.3 + (rnd() * 2 - 1) * 0.35 * Math.exp(-q / 0.006)); } };
-  hit(0.01, 0.5, 620, 0.05); let t = 0.14; while (t < 0.56) { hit(t, 0.12 + rnd() * 0.16, 1500 + rnd() * 1700, 0.012 + rnd() * 0.012); t += 0.022 + rnd() * 0.03; } hit(0.6, 0.7, 340, 0.07);
+  const n = Math.round(sr * 0.9), o = new Float32Array(n), hit = (t: number, g: number, f: number, k: number) => { let lp = 0; const i0 = Math.round(t * sr); for (let i = i0; i < n; i++) { const q = (i - i0) / sr, e = Math.exp(-q / k); if (e < 0.002) break; o[i] += g * e * (Math.sin(6.283 * f * q) * 0.35 + Math.sin(6.283 * f * 1.47 * q) * 0.25 + (lp += (rnd() * 2 - 1 - lp) * 0.25) * 1.5 * Math.exp(-q / 0.012)); } };
+  hit(0.01, 0.6, 260, 0.018); let t = 0.14; while (t < 0.56) { hit(t, 0.12 + rnd() * 0.16, 380 + rnd() * 520, 0.005 + rnd() * 0.006); t += 0.022 + rnd() * 0.03; } hit(0.6, 0.9, 150, 0.03);
   let p = 0; for (const x of o) p = Math.max(p, Math.abs(x)); for (let i = 0; i < n; i++) o[i] *= (0.7 / p) * Math.min(1, i / 40, (n - 1 - i) / 800); return o;
 };
 export const sounds = { x_tow_chain: chain };

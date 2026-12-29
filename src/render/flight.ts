@@ -8,7 +8,7 @@ import type { Weapon } from '../sim/units';
 import type { Unit, World } from '../sim/world';
 import { FRAMES, JETS, PLAIN, blade, lump, missile, plate, wound, type Frame, type Jets, type StoreKind } from './airframe';
 import { Darts, Plumes, type Aim } from './jets';
-import { Geo } from './kit';
+import { Geo } from './kit'; import { reel } from './jolt';
 import { HEAD, LIGHT, shaderMat } from './shaders';
 
 type V3 = [number, number, number];
@@ -99,12 +99,13 @@ export class Flight {
     // a helicopter leans to go anywhere; a jet with fans tilts those and leans less
     const wp = (0.1 * fr + s.ax * (jet ? 0.017 : pact ? 0.021 : 0.029) * f.nimble + n1 * 0.022 * slow - (jet ? 0.05 * slow : 0) - (u.tgt[0] != null ? 0.02 : 0)) * air, wr = (-Math.atan(turn * Math.max(v0, 5) / 9.8) * (jet ? 0.86 : 0.52) * Math.min(1.15, f.nimble) + n2 * 0.026 * slow) * air + sick * air * (0.05 * Math.sin(T * 2.1 + id) + 0.05 * (id % 2 ? 1 : -1)), ww = (n1 * 0.03 * slow + sick * 0.07 * Math.sin(T * 1.7 + id * 3)) * air;
     const N = Math.max(1, Math.ceil(dt / 0.02)), d = Math.min(dt, 0.2) / N, K = 20 * f.nimble, D = 5.4 * Math.sqrt(f.nimble); for (let i = 0; i < N; i++) { s.vp += ((clamp(wp, -0.42, 0.44) - s.p) * K - s.vp * D) * d; s.p += s.vp * d; s.vr += ((clamp(wr, jet ? -1 : -0.72, jet ? 1 : 0.72) - s.r) * K - s.vr * D) * d; s.r += s.vr * d; s.vw += ((ww - s.w) * 12 - s.vw * 4) * d; s.w += s.vw * d; }
+    const J0 = air > 0.3 ? reel(this.h.world(), u, 'air', T) : null, jk = J0 ? air : 0, jp = jk && J0!.p * jk, jl = jk && J0!.r * jk, jy = jk && J0!.yaw * jk, ju = jk && Math.max(J0!.y, -0.3 * Math.max(0, y - this.h.world().ground(x, z))) * jk, jX = jk && (J0!.x * cs + J0!.z * sn) * jk, jZ = jk && (J0!.z * cs - J0!.x * sn) * jk; // a heavy blow, see jolt.ts
     // the controls move first and the body follows: the disc tips, or the ailerons lift, before the machine leans
-    const ck = 1 - Math.exp(-dt * 9), to = (a: number, b: number, m: number) => a + (clamp(b, -m, m) - a) * ck; s.cf = to(s.cf, ((wp - s.p) * 1.5 + s.vp * 0.12 + n1 * 0.05 * slow) * air, 0.5); s.cs = to(s.cs, ((wr - s.r) * 1.5 + s.vr * 0.1 + n2 * 0.05 * slow) * air, 0.5); s.ped = to(s.ped, turn * 0.8 + n2 * 0.08 * slow * air, 1); s.lev = to(s.lev, clamp(Math.abs(turn) * fr * 0.7 - s.ax * 0.035 + n1 * 0.12 * slow, -0.5, 1) * air, 1);
+    const ck = 1 - Math.exp(-dt * 9), to = (a: number, b: number, m: number) => a + (clamp(b, -m, m) - a) * ck; s.cf = to(s.cf, ((wp - s.p) * 1.5 + s.vp * 0.12 + n1 * 0.05 * slow) * air, 0.5); s.cs = to(s.cs, ((wr - s.r) * 1.5 + s.vr * 0.1 + n2 * 0.05 * slow) * air, 0.5); s.ped = to(s.ped, turn * 0.8 + n2 * 0.08 * slow * air, 1); s.lev = to(s.lev, clamp(Math.abs(turn) * fr * 0.7 - s.ax * 0.035 + n1 * 0.12 * slow + (J0 ? J0.hold * 0.9 : 0), -0.5, 1) * air, 1); if (J0) { s.cs = to(s.cs, -J0.r * 0.9, 0.5); s.cf = to(s.cf, -J0.p, 0.5); s.jit = Math.max(s.jit, J0.hold * 0.5); } /* stick against the roll, lever up to stop the drop */
     s.jit = Math.max(sick * 0.6, s.jit - dt * 1.4); const J = s.jit * air * 0.012, jx = Math.sin(T * 47 + id) * J, jr = Math.sin(T * 39 + id * 2) * J;
-    Q.setFromEuler(E.set(clamp(s.p, -0.55, 0.55) + jx, rot + s.w, clamp(s.r, -1.05, 1.05) + jr, 'YXZ')); g.quaternion.copy(Q);
+    Q.setFromEuler(E.set(clamp(s.p, -0.55, 0.55) + jx + jp, rot + s.w + jy, clamp(s.r, -1.05, 1.05) + jr + jl, 'YXZ')); g.quaternion.copy(Q);
     // it leans about the middle of the body, not the wheels, and never quite hangs still
-    const mid = f.mid * f.scale; B.set(0, mid, 0).applyQuaternion(Q); g.position.set(x - B.x + n2 * 0.42 * slow * air, y + mid - B.y + (Math.sin(T * 1.05 + id) * 0.2 + n1 * 0.12) * air, z - B.z + n1 * 0.38 * slow * air);
+    const mid = f.mid * f.scale; B.set(0, mid, 0).applyQuaternion(Q); g.position.set(x - B.x + jX + n2 * 0.42 * slow * air, y + mid - B.y + ju + (Math.sin(T * 1.05 + id) * 0.2 + n1 * 0.12) * air, z - B.z + jZ + n1 * 0.38 * slow * air);
     s.load += ((on ? 0.35 + 0.65 * air + clamp(Math.abs(turn) * fr * 0.3 - s.ax * 0.02, -0.2, 0.5) : 0) - s.load) * Math.min(1, dt * 4); s.rev = clamp(s.rev + (on ? (0.45 + 0.55 * air - s.rev) * Math.min(1, dt * 0.9) : -dt * 0.2), 0, 1); s.ph += dt * s.rev;
     if (J2) this.vector(J2, s, P, turn, fr, air, slow, T, id, dt, on); else if (pact) this.fansTilt(s, P, turn, fr, air, slow, T, id, dt); else this.rig(s, P, fr, air, dt); if (P.gun) this.aim(s, v, g, dt); this.hits(s, v, hp, g, T);
     g.updateMatrixWorld(true); if (v.shown > 0.3 && far < 900) this.spin(s, v, far, hp, T); if (J2 && v.shown > 0.3 && far < 900) this.blow(J2, s, v, g, far, dt, T); if (far < 260 && v.shown > 0.5 && air > 0.9) this.vapour(s, v, g, turn, fr, dt); if (far < 330) this.hang(s, v, g, T); if (far < 420) this.scars(s, v, g); this.burn(s, v, g, hp, v0, dt, far);

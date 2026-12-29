@@ -131,38 +131,29 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
     mix(out, filt(white(n, r), sr, 'bp', 3400, 0.6), 0.16, leaf);
     return finish(out, sr, 1.1, 45);
   },
-  // Steady rain on dirt and leaves, with fatter drops hitting a tin roof somewhere to the side.
+  // Rain as you stop noticing it: one soft dark wash over the paddocks, leaning a little with the weather. No drops, no roof, nothing to pick out.
   rain(sr, r) {
-    const out = ring(sr, 8), n = out.length, T = n / sr, body = drift(n, r, 5, 0.82, 1);
-    mix(out, filt(filt(white(n, r), sr, 'hp', 1100), sr, 'lp', 7200), 0.17, body);
-    mix(out, filt(white(n, r), sr, 'bp', 520, 0.5), 0.13, body);
-    for (let i = 0; i < 3600; i++) { const a = Math.pow(r(), 3); ping(out, sr, r() * T, span(r, 1500, 7500), span(r, 0.0007, 0.0026), 0.05 + 0.26 * a); }
-    for (let i = 0; i < 150; i++) { const t = r() * T, a = 0.03 + 0.11 * r() * r(), f = span(r, 340, 620); ping(out, sr, t, f, 0.010, a * 0.7); ping(out, sr, t, f * 2.67, 0.010, a * 0.8); ping(out, sr, t, f * 4.3, 0.005, a * 0.6); }
-    return finish(out, sr, 1.5, 80);
+    const out = ring(sr, 11), n = out.length, w = white(n, r), body = drift(n, r, 4, 0.8, 1);
+    mix(out, filt(filt(w, sr, 'lp', 620, 0.6), sr, 'lp', 1300, 0.6), 1, body); mix(out, filt(w, sr, 'bp', 1100, 0.4), 0.1, body); return finish(out, sr, 0.9, 110);
   },
-  // One long roll: a tearing onset, several heavy lumps, a slow mutter, then quiet before it comes round again.
+  // Thunder, far off and seldom: one low mutter over the horizon, then the better part of a minute of nothing before it comes round again.
   thunder_roll(sr, r) {
-    const src = ring(sr, 10), n = src.length, crack = ring(sr, 10), cut = new Float32Array(n), out = new Float32Array(n), len = 7.6, t0 = 0.5;
-    const lumps: [number, number, number, number][] = [[0, 0.04, 0.45, 0.9]];
-    let t = 0.3; while (t < 5.2) { lumps.push([t, span(r, 0.05, 0.22), span(r, 0.3, 0.75), span(r, 0.45, 1) * Math.exp(-t / 3.2)]); t += span(r, 0.22, 0.75); }
-    for (const [at, a, d, g] of lumps) puff(src, sr, r, t0 + at, a, d, g);
-    for (let i = 0; i < 34; i++) { const at = Math.pow(r(), 1.8) * 0.9; puff(crack, sr, r, t0 + at, 0.002, span(r, 0.008, 0.035), (1 - at) * span(r, 0.2, 0.7)); }
-    for (let i = 0; i < n; i++) { const s = i / sr - t0; cut[i] = s < 0 ? 110 : 90 + 460 * Math.exp(-s / 1.7); }
-    const low = filt(filt(src, sr, 'lp', cut, 0.8), sr, 'lp', 1100);
-    mix(out, low, 1); mix(out, filt(src, sr, 'bp', 190, 0.8), 0.3); mix(out, filt(crack, sr, 'bp', 780, 0.6), 0.32);
-    const w = air(out, sr, r, 1, 0.45, 1.3, 260, 28);
-    for (let i = 0; i < n; i++) { const s = i / sr - t0; w[i] *= s < 0 ? 0 : 1 - smooth((s - len + 2.2) / 2.2); }
-    return finish(w, sr, 1.6, 26);
+    const src = ring(sr, 10), n = src.length, cut = new Float32Array(n), out = new Float32Array(n), len = 8.4, t0 = 0.5; let t = 0;
+    while (t < 5.2) { puff(src, sr, r, t0 + t, span(r, 0.12, 0.4), span(r, 0.35, 0.8), span(r, 0.45, 1) * Math.exp(-t / 3.2)); t += span(r, 0.3, 0.9); }
+    for (let i = 0; i < n; i++) { const s = i / sr - t0; cut[i] = s < 0 ? 90 : 80 + 170 * Math.exp(-s / 1.7); }
+    mix(out, filt(filt(src, sr, 'lp', cut, 0.7), sr, 'lp', 420), 1); mix(out, filt(src, sr, 'bp', 170, 0.6), 0.25);
+    const w = air(out, sr, r, 0.8, 0.5, 1.5, 200, 20); for (let i = 0; i < n; i++) { const s = i / sr - t0; w[i] *= s < 0 ? 0 : 1 - smooth((s - len + 3) / 3); }
+    const roll = finish(w, sr, 1.1, 30), all = ring(sr, 56); /* finish() turns the ring to its calmest sample, which is in the silence, so this joins nothing to nothing */ all.set(roll, (sr * 20) | 0); return all;
   },
   // Grass and timber alight: a breathing roar, busy small crackle in flurries, and the odd branch letting go.
   fire(sr, r) {
     const out = ring(sr, 9), n = out.length, T = n / sr, roar = drift(n, r, 22, 0.35, 1), busy = drift(n, r, 9, 0.05, 1, 1.6), snap = ring(sr, 9), pop = ring(sr, 9);
     mix(out, filt(white(n, r), sr, 'lp', 260, 0.8), 0.6, roar);
     mix(out, filt(white(n, r), sr, 'bp', 800, 0.5), 0.10, roar);
-    mix(out, filt(white(n, r), sr, 'hp', 3200), 0.022, busy);
-    for (let i = 0; i < 1100; i++) { const t = r() * T; if (r() > busy[(t * sr) | 0]) continue; const a = Math.pow(r(), 4); puff(snap, sr, r, t, 0.0003, span(r, 0.0006, 0.003), 0.10 + 0.9 * a); }
-    for (let i = 0; i < 13; i++) { const t = r() * T, a = span(r, 0.35, 0.8); puff(pop, sr, r, t, 0.0004, 0.007, a); ping(out, sr, t, span(r, 420, 950), 0.007, a * 0.2); if (r() < 0.6) for (let k = 0; k < 6; k++) puff(snap, sr, r, t + span(r, 0.02, 0.22), 0.0003, 0.0015, a * r()); }
-    mix(out, filt(snap, sr, 'hp', 1400), 0.6); mix(out, filt(pop, sr, 'bp', 1500, 0.7), 0.8);
+    mix(out, filt(white(n, r), sr, 'bp', 1900, 0.5), 0.022, busy);
+    for (let i = 0; i < 1100; i++) { const t = r() * T; if (r() > busy[(t * sr) | 0]) continue; const a = Math.pow(r(), 4); puff(snap, sr, r, t, 0.0004, span(r, 0.0015, 0.005), 0.10 + 0.9 * a); }
+    for (let i = 0; i < 13; i++) { const t = r() * T, a = span(r, 0.35, 0.8); puff(pop, sr, r, t, 0.0004, 0.007, a); ping(out, sr, t, span(r, 180, 360), 0.007, a * 0.2); if (r() < 0.6) for (let k = 0; k < 6; k++) puff(snap, sr, r, t + span(r, 0.02, 0.22), 0.0003, 0.0015, a * r()); }
+    mix(out, filt(snap, sr, 'bp', 1700, 0.5), 0.75); mix(out, filt(pop, sr, 'bp', 750, 0.6), 0.9);
     return finish(out, sr, 1.5, 40);
   },
   // Six-cylinder turbo diesel at a working 1300 rpm. Each cylinder has its own slightly wrong timing and weight.
@@ -171,10 +162,10 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
     for (let c = 0; c < cycles; c++) for (let p = 0; p < 6; p++) {
       const y = cyl[p], b = (c + p / 6) * T / cycles, t = b + y.d + hunt[Math.min(n - 1, (b * sr) | 0)] + span(r, -0.0011, 0.0011), a = y.a * span(r, 0.75, 1.15);
       ping(out, sr, t, 74, 0.012, a * 0.26); ping(out, sr, t + 0.0008, 158, 0.009, a * 0.50); ping(out, sr, t + 0.0012, 290, 0.006, a * 0.3); ping(out, sr, t + 0.0014, 540, 0.0035, a * 0.16);
-      puff(knock, sr, r, t + 0.002, 0.0004, 0.0028, y.k * span(r, 0.7, 1.2)); ping(knock, sr, t + 0.002, 1750 + 90 * p, 0.0022, y.k * 0.5);
+      puff(knock, sr, r, t + 0.002, 0.0004, 0.0028, y.k * span(r, 0.7, 1.2)); 
     }
-    mix(out, filt(knock, sr, 'bp', 1900, 0.8), 0.42);
-    mix(out, filt(white(n, r), sr, 'bp', 480, 0.5), 0.14); mix(out, filt(white(n, r), sr, 'bp', 2300, 0.8), 0.04);
+    mix(out, filt(knock, sr, 'bp', 1050, 0.6), 0.5);
+    mix(out, filt(white(n, r), sr, 'bp', 480, 0.5), 0.14); mix(out, filt(white(n, r), sr, 'bp', 1300, 0.6), 0.04);
     mix(out, filt(white(n, r), sr, 'lp', 170), 0.4); // the weight of the block instead of a turbo whistle
     return finish(out, sr, 1.0, 38);
   },
@@ -200,13 +191,12 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
     for (let i = 0; i < 1500; i++) { const t = r() * T; puff(crack, sr, r, t, 0.0006, span(r, 0.002, 0.007), (0.15 + 0.85 * Math.pow(r(), 3)) * push[(t * sr) | 0]); }
     mix(out, filt(filt(crack, sr, 'bp', 480, 0.5), sr, 'lp', 1400), 0.5); return finish(filt(out, sr, 'lp', 1600), sr, 1.3, 30);
   },
-  // The Kestrel's heavy laser held on its target: a deep steady hum under a wall of burning air. Dead level from end to end: nothing in it pulses, slides or sings.
+  // The Kestrel's heavy laser held on its target: a furnace with its door off. Uneven, close and low, spitting as things let go. No hum and no note anywhere in it.
   beam_heavy(sr, r) {
-    const out = ring(sr, 6), n = out.length, T = n / sr, spit = ring(sr, 6);
-    tone(out, sr, 42, 0.3); tone(out, sr, 84, 0.2); tone(out, sr, 126, 0.1);
-    mix(out, filt(white(n, r), sr, 'lp', 210, 0.7), 1); mix(out, filt(white(n, r), sr, 'bp', 460, 0.5), 0.42); mix(out, filt(filt(white(n, r), sr, 'hp', 1100), sr, 'lp', 3000), 0.09);
-    for (let k = 0; k < 1500; k++) puff(spit, sr, r, r() * T, 0.0004, span(r, 0.001, 0.004), span(r, 0.1, 0.6));
-    mix(out, filt(spit, sr, 'bp', 900, 0.5), 0.35); return finish(out, sr, 1.4, 30);
+    const out = ring(sr, 6), n = out.length, T = n / sr, spit = ring(sr, 6), w = white(n, r), lean = drift(n, r, 60, 0.5, 1), rag = drift(n, r, 230, 0.3, 1, 1.3);
+    mix(out, filt(w, sr, 'lp', 130, 0.7), 1.5, lean); mix(out, filt(white(n, r), sr, 'bp', 270, 0.5), 0.75, rag); mix(out, filt(w, sr, 'bp', 760, 0.4), 0.2, rag);
+    for (let k = 0; k < 700; k++) puff(spit, sr, r, r() * T, 0.0006, span(r, 0.002, 0.007), 0.1 + 0.6 * Math.pow(r(), 3));
+    mix(out, filt(spit, sr, 'bp', 620, 0.5), 0.45); return finish(out, sr, 1.4, 30);
   },
   // Steel track over sprocket and road wheels, loaded with dirt.
   tracks(sr, r) {
@@ -214,11 +204,11 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
     const plate = Array.from({ length: 8 }, () => span(r, 0.86, 1.16));
     for (const [side, g] of [[0, 1], [0.37, 0.7]]) for (let k = 0; k < links; k++) {
       const t = (k + side) * T / links + span(r, -0.003, 0.003), f = plate[(k + (side ? 3 : 0)) % 8], a = g * slack[Math.min(n - 1, (k / links * n) | 0)] * span(r, 0.55, 1.1);
-      ping(out, sr, t, 215 * f, 0.022, a * 0.42); ping(out, sr, t, 610 * f, 0.016, a * 0.30); ping(out, sr, t + 0.001, 1130 * f, 0.012, a * 0.20); ping(out, sr, t + 0.001, 1870 * f, 0.009, a * 0.13); ping(out, sr, t + 0.002, 3020 * f, 0.006, a * 0.08);
+for (const [m, d, l] of [[165, 0.013, 0.42], [330, 0.01, 0.34], [590, 0.007, 0.2], [1010, 0.005, 0.1]]) ping(out, sr, t, m * f * span(r, 0.93, 1.07), d, a * l);
       puff(dirt, sr, r, t, 0.006, 0.018, a * 0.9);
-      if (r() < 0.3) ping(out, sr, t + span(r, 0.018, 0.035), 1480 * f, 0.010, a * 0.14);
+      if (r() < 0.3) ping(out, sr, t + span(r, 0.018, 0.035), 520 * f, 0.007, a * 0.16);
     }
-    mix(out, filt(dirt, sr, 'bp', 720, 0.6), 0.26); mix(out, filt(white(n, r), sr, 'lp', 150), 0.55, slack); mix(out, filt(white(n, r), sr, 'bp', 1500, 0.5), 0.035, slack);
+    mix(out, filt(dirt, sr, 'bp', 480, 0.6), 0.42); mix(out, filt(white(n, r), sr, 'lp', 170), 0.6, slack); mix(out, filt(white(n, r), sr, 'bp', 1500, 0.5), 0.035, slack);
     return finish(out, sr, 1.3, 38);
   },
   // Four-bladed military helicopter, about 260 rpm: the slap you feel in the window glass, and the wash under it. No tail buzz and no turbine note.
@@ -279,9 +269,8 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
     let t = 0;
     while (t < T) {
       t += -Math.log(1 - r() * 0.9999) / 34; if (t >= T) break; if (r() * 34 > rate[(t * sr) | 0]) continue;
-      const a = span(r, 0.82, 1); ping(out, sr, t, 2450, 0.0011, a); ping(out, sr, t, 4100, 0.0007, a * 0.6); ping(out, sr, t, 940, 0.0018, a * 0.3);
+      const a = span(r, 0.82, 1); ping(out, sr, t, 620, 0.0011, a); puff(out, sr, r, t, 0.0002, 0.0007, a * 0.4); // a dry tick from the case of the set, not a beep
     }
-    mix(out, filt(white(n, r), sr, 'bp', 2400, 0.8), 0.004);
-    return finish(out, sr, 1.1, 150);
+    return finish(filt(out, sr, 'lp', 1800), sr, 1.1, 120);
   },
 };

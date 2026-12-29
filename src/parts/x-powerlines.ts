@@ -128,8 +128,8 @@ const arc: Emitter[] = [
 ];
 export const fx: Record<string, Emitter[]> = { x_powerlines_arc: arc };
 export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Array> = {
-  // a flat crack, then the fault buzzing at twice mains frequency until the fuse goes
-  x_powerlines_snap: (sr, rnd) => { const n = Math.round(sr * 0.7), d = new Float32Array(n); let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = rnd() * 2 - 1; lp += (w - lp) * 0.35; const buzz = Math.sign(Math.sin(t * 628.3)) * Math.pow(Math.abs(Math.sin(t * 628.3)), 0.4); d[i] = clamp((w * Math.exp(-t * 90) * 0.8 + (buzz * 0.16 + lp * 0.4 * Math.max(0, buzz)) * (t < 0.42 ? 1 : Math.exp(-(t - 0.42) * 40))) * Math.min(1, i / 20), -0.9, 0.9) * Math.min(1, (n - 1 - i) / 400); } return d; },
+  // a flat crack and a thump, then the fault tearing at the air until the fuse goes
+  x_powerlines_snap: (sr, rnd) => { const n = Math.round(sr * 0.7), d = new Float32Array(n); let a = 0, b = 0, g = 1, pk = 1e-6; for (let i = 0; i < n; i++) { const t = i / sr; if (i % 160 === 0) g = 0.15 + 0.85 * rnd() * rnd(); a += (rnd() * 2 - 1 - a) * 0.3; b += (a - b) * 0.04; d[i] = ((a - b) * (3.4 * Math.exp(-t * 110) + 0.8 * g * (t < 0.42 ? 1 : Math.exp(-(t - 0.42) * 30))) + 0.9 * Math.sin(6.283 * 82 * t) * Math.exp(-t * 26)) * Math.min(1, i / 12) * Math.min(1, (n - 1 - i) / 400); pk = Math.max(pk, Math.abs(d[i])); } for (let i = 0; i < n; i++) d[i] *= 0.75 / pk; return d; },
 };
 export const loops: Record<string, (sr: number, rnd: () => number) => Float32Array> = {
   x_powerlines_hum: (sr, rnd) => { let n1 = 0; const n = sr * 2, d = new Float32Array(n); /* wet insulators spitting at mains rate, hardly a note in it */ for (let i = 0; i < n; i++) { const p = (i / sr) * Math.PI * 200; const c = Math.abs(Math.sin(p / 2)); n1 += (rnd() * 2 - 1 - n1) * 0.12; d[i] = 0.1 * Math.sin(p / 2) + 0.05 * Math.sin(p) + 0.4 * n1 * c * c * c; } return d; },

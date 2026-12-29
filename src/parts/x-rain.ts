@@ -114,27 +114,22 @@ let camY = 60;
 
 // ---------------------------------------------------------------- sound
 type R = () => number;
-function strike(o: Float32Array, sr: number, t: number, f: number, decay: number, amp: number) {
-  const n = o.length, len = Math.min(n, (decay * 6 * sr) | 0), w = 6.28318 * f / sr, d = Math.exp(-1 / (decay * sr)), c = 2 * d * Math.cos(w), e = d * d; let i = Math.floor(t * sr) % n, a = 0, b = -amp * Math.sin(w) / d;
-  for (let k = 0; k < len; k++) { const y = c * a - e * b; b = a; a = y; o[i] += k < 20 ? y * k / 20 : y; if (++i === n) i = 0; }
-}
 function level(o: Float32Array, peak: number) { let m = 1e-6; for (const q of o) m = Math.max(m, Math.abs(q)); for (let i = 0; i < o.length; i++) o[i] *= peak / m; return o; }
 export const loops = {
-  /** Under a tin roof: a close roar with the sheet ringing in it, heavier and lighter as the squall leans on it. Written round a ring, so it joins up. */
+  /** Near a tin roof: the same dark wash a little fuller, as if from inside the shed. No drops and no ring to the sheet. Written round a ring, so it joins up. */
   x_rain_tin(sr: number, r: R): Float32Array {
-    const T = 9, n = Math.round(sr * T), o = new Float32Array(n), p1 = r() * 6.28, p2 = r() * 6.28, gust = (t: number) => 0.74 + 0.16 * Math.sin(6.28318 * t / T + p1) + 0.1 * Math.sin(6.28318 * 3 * t / T + p2);
+    const T = 9, n = Math.round(sr * T), o = new Float32Array(n), p1 = r() * 6.28, p2 = r() * 6.28, gust = (t: number) => 0.8 + 0.13 * Math.sin(6.28318 * t / T + p1) + 0.07 * Math.sin(6.28318 * 3 * t / T + p2);
     const src = new Float32Array(n); for (let i = 0; i < n; i++) src[i] = r() * 2 - 1;
-    const kl = 1 - Math.exp(-6.28318 * 2100 / sr), kh = 1 - Math.exp(-6.28318 * 260 / sr); let a = 0, b = 0, c = 0;
-    for (let i = -Math.round(sr * 0.2); i < n; i++) { const q = src[(i + n) % n]; a += (q - a) * kl; b += (a - b) * kl; c += (b - c) * kh; if (i >= 0) o[i] = (b - c) * 0.34 * gust(i / sr); }
-    for (let i = 0; i < 3000; i++) { const t = r() * T; if (r() > gust(t)) continue; const k = 0.03 + 0.2 * Math.pow(r(), 4), f = 310 + 520 * r(); strike(o, sr, t, f, 0.009, k); strike(o, sr, t, f * 2.71, 0.006, k * 0.6); if (i % 3 === 0) strike(o, sr, t, f * 5.2, 0.002, k * 0.7); }
+    const kl = 1 - Math.exp(-6.28318 * 640 / sr), kh = 1 - Math.exp(-6.28318 * 130 / sr); let a = 0, b = 0, c = 0;
+    for (let i = -Math.round(sr * 0.2); i < n; i++) { const q = src[(i + n) % n]; a += (q - a) * kl; b += (a - b) * kl; c += (b - c) * kh; if (i >= 0) o[i] = (b - c) * gust(i / sr); }
     return level(o, 0.6);
   },
 };
 export const sounds = {
-  /** Tyres through standing water: a soft slap and a falling hiss. */
+  /** Tyres through standing water: a soft, heavy slosh. */
   x_rain_wade(sr: number, r: R): Float32Array {
     const n = Math.round(sr * 0.75), o = new Float32Array(n); let a = 0, b = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr, k = 1 - Math.exp(-6.28318 * (700 + 2600 * Math.exp(-t * 6)) / sr); a += ((r() * 2 - 1) - a) * k; b += (a - b) * 0.03; o[i] = (a - b) * Math.min(1, t / 0.025) * Math.exp(-t * 6.5) * (1 - smooth(0.6, 0.74, t)); }
+    for (let i = 0; i < n; i++) { const t = i / sr, k = 1 - Math.exp(-6.28318 * (420 + 900 * Math.exp(-t * 6)) / sr); a += ((r() * 2 - 1) - a) * k; b += (a - b) * 0.03; o[i] = (a - b) * Math.min(1, t / 0.025) * Math.exp(-t * 6.5) * (1 - smooth(0.6, 0.74, t)); }
     return level(o, 0.5);
   },
 };
@@ -212,9 +207,9 @@ export const ext: Ext<St> = {
     event(a, w, e) { if (e.t === 'boom' && e.size !== 'small' && a.far(e.x, e.z) < 160) a.mem.duck = 1.5; }, // the rain gives way to the guns
     frame(a, w, s, dt) {
       a.mem.duck = Math.max(0, (a.mem.duck ?? 0) - dt); let near = 99; if (w.rain > 0.03) for (const b of w.buildings) { const r = ROOF[b.kind]; if (b.dead || !r?.tin) continue; const f = Math.max(0, a.far(b.x, b.z) - Math.min(b.w, b.d) / 2); if (f < near) near = Math.min(near, Math.hypot(f, camY - w.ground(b.x, b.z) - r.eave)); }
-      const k = 1 - smooth(9, 52, near), v = w.rain * 0.36 * k * k * (a.mem.duck > 0 ? 0.45 : 1); a.loop('x_rain_tin', v < 0.02 ? 0 : v);
+      const k = 1 - smooth(9, 52, near), v = w.rain * 0.045 * k * k * (a.mem.duck > 0 ? 0.45 : 1); a.loop('x_rain_tin', v < 0.012 ? 0 : v);
       if (s.soak < 0.1 || camY > 60) return; const run = (a.mem.in ??= new Map<number, number>()) as Map<number, number>;
-      for (const u of w.list) { if (!drives(u) || Math.abs(u.speed) < 3 || a.far(u.x, u.z) > 55 || !(a.team < 0 || u.team === a.team || u.seenT > w.time)) continue; const i = wading(s, u.x, u.z); if (i !== (run.get(u.id) ?? -1)) { run.set(u.id, i); if (i >= 0) a.play('x_rain_wade', 0.24, { x: u.x, y: u.y, z: u.z, ref: 14, gap: 0.8 }); } }
+      for (const u of w.list) { if (!drives(u) || Math.abs(u.speed) < 3 || a.far(u.x, u.z) > 55 || !(a.team < 0 || u.team === a.team || u.seenT > w.time)) continue; const i = wading(s, u.x, u.z); if (i !== (run.get(u.id) ?? -1)) { run.set(u.id, i); if (i >= 0) a.play('x_rain_wade', 0.16, { x: u.x, y: u.y, z: u.z, ref: 14, gap: 0.8 }); } }
     },
   },
   probe: (w, s) => ({ groundSoakedPct: Math.round(s.peakSoak * 100), puddlePlaces: s.pud.filter(p => !p.hole).length, mostPuddlesAtOnce: s.peak, vehiclesThroughPuddles: s.crossed, shellHoles: s.holes, holesHoldingWater: s.pud.filter(p => p.hole && full(p)).length }),

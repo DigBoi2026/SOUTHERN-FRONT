@@ -4,14 +4,14 @@
 export type RadioId =
   | 'match_start' | 'reinforce_ack' | 'reinforce_inbound' | 'reinforce_landed' | 'order_move' | 'order_attack' | 'order_garrison'
   | 'under_fire' | 'unit_lost' | 'vehicle_down' | 'vehicle_recovered' | 'repair_start'
-  | 'arty_plotting' | 'arty_away' | 'arty_splash' | 'support_called' | 'support_denied'
+  | 'arty_plotting' | 'arty_away' | 'arty_splash' | 'support_called' | 'bats_in' | 'bats_kill' | 'bats_out' | 'bats_lost' | 'support_denied'
   | 'enemy_arty' | 'enemy_armour' | 'enemy_air' | 'enemy_nuke'
   | 'point_taken' | 'point_lost' | 'point_contested' | 'winning' | 'losing' | 'last_minute'
   | 'building_collapse' | 'fire_spreading' | 'power_out' | 'rain_start' | 'dust_front' | 'role_changed'
   | 'ping_attack' | 'ping_defend' | 'ping_arty' | 'ping_aa' | 'ping_repair' | 'ally_yes' | 'ally_no'
   | 'tier_up' | 'nuke_fund' | 'nuke_ready' | 'nuke_inbound' | 'nuke_after' | 'victory' | 'defeat'
   | 'tip_open_infantry' | 'tip_bomb_building';
-export interface RadioLine { who: 'hq' | 'unit' | 'pilot' | 'guns' | 'recovery' | 'ally'; pri: 0 | 1 | 2 | 3; calm: string[]; hard: string[]; }
+export interface RadioLine { who: 'hq' | 'unit' | 'pilot' | 'guns' | 'recovery' | 'ally'; pri: 0 | 1 | 2 | 3; calm: string[]; hard?: string[]; /** only the commander it is about hears it */ own?: boolean; }
 
 export const RADIO: Record<RadioId, RadioLine> = {
   match_start: { who: 'hq', pri: 2,
@@ -62,6 +62,10 @@ export const RADIO: Record<RadioId, RadioLine> = {
   support_called: { who: 'hq', pri: 1,
     calm: ['Copy, your support\'s on the way.', 'Approved. Stay clear of the target.', 'Yep, passing that on now.', 'Support request received. Stand by.', 'They\'ve got your mark. Stand by.'],
     hard: ['Copy. It\'s coming. Hang on.', 'Approved. Tell everyone to keep back.', 'They heard you. Hold on a bit longer.', 'Yes. Sending it now.', 'It\'s on the way. Keep your heads down.'] },
+  bats_in: { who: 'pilot', pri: 2, own: true, calm: ['Ghosts are inbound. Three of them. Heads down.', 'Here they come, low and fast.'] },
+  bats_kill: { who: 'pilot', pri: 2, own: true, calm: ['Well, he was shit out of luck.', 'Good hit. Scratch that one.', 'Yep. He\'s cooked. Next.'] },
+  bats_out: { who: 'pilot', pri: 2, own: true, calm: ['Ghosts are out. Heading home.', 'Rails are empty. We\'re off.'] },
+  bats_lost: { who: 'pilot', pri: 2, own: true, calm: ['Lost a Ghost. Good thing nobody\'s in it.'] },
   support_denied: { who: 'hq', pri: 1,
     calm: ['Can\'t do that one just yet.', 'Negative for now. Try again shortly.', 'Sorry, that\'s not available at the moment.', 'No good. Pick something else for now.', 'I asked. They said not yet.'],
     hard: ['No. I\'m sorry. Not yet.', 'I can\'t get you that right now.', 'Nothing to send. You\'re on your own there.', 'I asked twice. It\'s still no.', 'Negative. Make do for a minute.'] },

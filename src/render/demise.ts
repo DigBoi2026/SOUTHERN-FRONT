@@ -7,7 +7,7 @@ import { hovers, WALKER } from '../sim/sides';
 import type { Unit, World } from '../sim/world';
 import { Geo, MAT } from './kit';
 import type { Gait } from './running';
-import { buckle, fallen, LIES, limbs } from './stride';
+import { buckle, fallen, LIES, limbs } from './stride'; import { settle } from './jolt';
 
 export type End = 'plain' | 'toss' | 'cookoff' | 'crackle' | 'brew' | 'slew' | 'flip' | 'plough' | 'bounce' | 'surge' | 'skid' | 'popped' | 'topple';
 /** seconds from the kill until it lies still */
@@ -44,7 +44,7 @@ export class Demise {
 
   /** Takes a vehicle that has just been killed. Returns whether it makes its own explosion, so the ordinary one is left out. */
   start(v: Body, by: number): { how: End; own: boolean } {
-    const w = this.h.world(), u = v.u, g = v.grp; let how = ending(w, u, by); if (!g || (this.L.length > 9 && how !== 'topple')) how = 'plain'; if (!v.parts.turret && (how === 'toss' || how === 'cookoff' || how === 'popped')) how = 'brew'; if (how === 'plain' || !g) return { how: 'plain', own: false };
+    const w = this.h.world(), u = v.u, g = v.grp; if (g) settle(g); let how = ending(w, u, by); if (!g || (this.L.length > 9 && how !== 'topple')) how = 'plain'; if (!v.parts.turret && (how === 'toss' || how === 'cookoff' || how === 'popped')) how = 'brew'; if (how === 'plain' || !g) return { how: 'plain', own: false };
     const r: Run = { v, g, how, id: u.id, t: 0, T: LASTS[how], x: g.position.x, y: g.position.y, z: g.position.z, rot: u.rot, q0: g.quaternion.clone(), dir: pick(u.id, 5) < 0.5 ? -1 : 1, big: u.def.cls === 'heavy' ? 1 : 0.72, r: u.def.radius, done: new Set(), lob: null, ox: 0, oz: 0, ditch: null, laps: 2 };
     if (how === 'plough') { let open = true; for (let i = 0; i < 12 && open; i++) { const a = u.rot + (i / 12) * 6.28; if (!w.nav.passable(1, clamp(r.x + Math.cos(u.rot) * R0 * r.dir + Math.sin(a) * R0, 4, w.map.n * 4 - 4), clamp(r.z - Math.sin(u.rot) * R0 * r.dir + Math.cos(a) * R0, 4, w.map.n * 4 - 4))) open = false; } r.laps = open ? 2 : -2; this.plough(r); }
     g.userData.busy = true; v.obj.z = how === 'plough' || how === 'surge' || how === 'skid' ? 0.6 : 1; this.L.push(r); return { how, own: how !== 'toss' };

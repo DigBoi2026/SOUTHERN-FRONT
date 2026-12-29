@@ -93,8 +93,8 @@ export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Ar
     const n = Math.round(sr * 1.9), o = new Float32Array(n);
     // each pane is a grain of bright noise, not a note: pure tones here were heard as plinks
     for (let i = 0; i < 90; i++) {
-      const t0 = 0.01 + 1.45 * rnd() ** 2.4, g = (0.25 + 0.75 * rnd()) * Math.exp(-t0 * 1.5), k = 0.004 + 0.018 * rnd(), a0 = Math.round(t0 * sr), m = Math.min(n - a0, Math.round(k * 5.5 * sr)), c = 0.35 + 0.5 * rnd(); let lo = 0, hi = 0;
-      for (let j = 0; j < m; j++) { const t = j / sr, w = rnd() * 2 - 1; hi += (w - hi) * c; lo += (hi - lo) * 0.3; o[a0 + j] += g * Math.exp(-t / k) * Math.min(1, t / 0.0006) * (hi - lo); }
+      const t0 = 0.01 + 1.45 * rnd() ** 2.4, g = (0.25 + 0.75 * rnd()) * Math.exp(-t0 * 1.5), k = 0.004 + 0.018 * rnd(), a0 = Math.round(t0 * sr), m = Math.min(n - a0, Math.round(k * 5.5 * sr)), c = 0.16 + 0.24 * rnd(); let lo = 0, hi = 0;
+      for (let j = 0; j < m; j++) { const t = j / sr, w = rnd() * 2 - 1; hi += (w - hi) * c; lo += (hi - lo) * 0.12; o[a0 + j] += g * Math.exp(-t / k) * Math.min(1, t / 0.0006) * (hi - lo); }
     }
     return level(o, sr, 0.6);
   },
