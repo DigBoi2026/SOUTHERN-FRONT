@@ -93,23 +93,17 @@ const A: P3 = [0, 0, 0], B: P3 = [0, 0, 0];
 const mine = (s: St, team: number) => s.sides[team < 0 ? 2 : team];
 
 // ---------- voices ----------
-/** n overlapping calls. Each is a buzzing, wavering tone; `rough` tears it into a screech. */
-function calls(sr: number, rnd: () => number, len: number, n: number, dur: number, f0: number, rise: number, rough: number): Float32Array {
-  const o = new Float32Array(Math.round(len * sr));
-  for (let c = 0; c < n; c++) {
-    const t0 = c === 0 ? 0.02 : 0.05 + (len - dur * 1.4 - 0.1) * Math.pow(rnd(), 1.2), d = dur * (0.75 + rnd() * 0.5), f = f0 * (0.85 + rnd() * 0.3), g = c === 0 ? 1 : 0.35 + rnd() * 0.45, m = Math.round(d * sr), i0 = Math.round(t0 * sr), wob = 55 + rnd() * 35; let ph = 0, nz = 0;
-    for (let i = 0; i < m && i0 + i < o.length; i++) {
-      const u = i / m, t = i / sr; nz += (rnd() * 2 - 1 - nz) * 0.18; ph += (6.2832 * f * (1 + rise * Math.sin(u * 2.6) + rough * (nz * 0.9 + 0.12 * Math.sin(6.2832 * wob * t)))) / sr;
-      const e = Math.min(1, u / 0.08) * Math.min(1, (1 - u) / 0.3), am = 1 - rough * 0.5 * (0.5 + 0.5 * Math.sin(6.2832 * wob * t));
-      o[i0 + i] += g * e * am * (Math.sin(ph) + 0.6 * Math.sin(ph * 2) + 0.35 * Math.sin(ph * 3) + rough * nz * 0.8);
-    }
-  }
-  let z = 0; for (let i = 0; i < o.length; i++) { const t = i / sr, beat = Math.max(0, Math.sin(6.2832 * 7 * t + Math.sin(t * 9))); z += (rnd() * 2 - 1 - z) * 0.25; o[i] += z * beat * 0.5 * Math.min(1, t / 0.05) * Math.exp(-t / 0.7); }   // wings leaving the leaves
-  let p = 0; for (const x of o) p = Math.max(p, Math.abs(x)); const tail = 0.12 * sr; for (let i = 0; i < o.length; i++) o[i] *= (0.7 / p) * Math.min(1, (o.length - 1 - i) / tail); return o;
+/** A flock leaving a tree: n birds, each a short run of wing claps, and the leaves they leave behind. No screeching: it was a wavering tone. */
+function wings(sr: number, rnd: () => number, len: number, n: number, rate: number, bright: number): Float32Array {
+  const o = new Float32Array(Math.round(len * sr)), kl = 1 - Math.exp(-6.2832 * bright / sr); let p = 0, z = 0, lo = 0;
+  const env = new Float32Array(o.length);
+  for (let c = 0; c < n; c++) { let t = 0.02 + (c ? 0.7 * Math.pow(rnd(), 1.3) : 0); const g = c ? 0.3 + rnd() * 0.5 : 0.9, beat = 1 / (rate * (0.85 + rnd() * 0.3)), m = 5 + Math.floor(rnd() * 9); for (let k = 0; k < m; k++) { const i0 = Math.round(t * sr), e = g * (1 - 0.8 * k / m), L = Math.round(0.07 * sr); for (let i = 0; i < L && i0 + i < o.length; i++) env[i0 + i] += e * Math.min(1, i / (0.01 * sr)) * Math.exp(-i / (0.016 * sr)); t += beat * (0.88 + rnd() * 0.24); } }
+  for (let i = 0; i < o.length; i++) { const t = i / sr, w = rnd() * 2 - 1; z += (w - z) * kl; lo += (z - lo) * 0.03; o[i] = (z - lo) * env[i] + (w - z) * 0.07 * Math.min(1, t / 0.08) * Math.exp(-t / 0.6); p = Math.max(p, Math.abs(o[i])); }
+  const tail = 0.12 * sr; for (let i = 0; i < o.length; i++) o[i] *= (0.6 / p) * Math.min(1, (o.length - 1 - i) / tail); return o;
 }
 export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Array> = {
-  x_birds_cockatoo: (sr, r) => calls(sr, r, 2.6, 6, 0.5, 1150, 0.35, 0.55),
-  x_birds_galah: (sr, r) => calls(sr, r, 2.2, 13, 0.13, 1500, 0.5, 0.16),
+  x_birds_cockatoo: (sr, r) => wings(sr, r, 2.4, 7, 9, 1500),
+  x_birds_galah: (sr, r) => wings(sr, r, 2, 12, 12, 2200),
 };
 
 export const ext: Ext<St> = {

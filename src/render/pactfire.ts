@@ -13,7 +13,7 @@ export interface FireHost {
   see(u: Unit): boolean; seen(x: number, z: number): boolean; /** where this weapon's shots leave from; still: always the same barrel */ muzzle(u: Unit, w: number, still: boolean): V3; /** back and front of the main gun's rails */ rails(u: Unit): [V3, V3] | null; kick(u: Unit, k: number): void; /** the volley of the rules that this unit has just let go, while it is in the air */ volley(u: Unit): Aim; /** draws one missile of a ripple */ dart(u: Unit, a: V3, aim: Aim, T: number, i: number): void; far(p: V3): number;
 }
 interface Shot { u: number; w: number; tgt: number; tx: number; ty: number; tz: number; hit: boolean }
-interface Held { s: Shot; t: number; until: number; at: V3; from: V3 | null; ox: number; oz: number; tick: number }
+interface Held { /** the jump jet's laser: thicker, white at the heart */ big: boolean; s: Shot; t: number; until: number; at: V3; from: V3 | null; ox: number; oz: number; tick: number }
 /** Colours: rails are cold blue-white, the gatling laser deep red, a held beam green-white, plasma white-hot going to orange as it cools. */
 const ARC = 0x86c4ff, ARC_DEEP = 0x5a7cff, STEEL = 0xa8d2ff, RUBY = 0xff0c28, RUBY_HOT = 0xff2418, BEAM = 0x3dffa2, GAS = 0xff8a3c, GAS_HOT = 0xffd9b0;
 /** Rounds drawn for one shot of the rules, and the share of its reload they fill. */
@@ -84,9 +84,9 @@ export class PactFire {
   bolt(a: V3, b: V3) { const d = b.clone().sub(a), L = d.length() || 1; this.gas(a, b, d.divideScalar(L), L, 0.62, true); }
 
   private hold(s: Shot, wp: Weapon) {
-    const k = s.u + ':' + s.w, was = this.held.get(k), last = Math.min(2.4, wp.reload * 1.12 + 0.12); const miss = s.hit ? 0 : 3.6, q = Math.random() * 6.28;
+    const k = s.u + ':' + s.w, was = this.held.get(k), big = wp.name === 'Heavy laser', last = big ? wp.reload * 1.9 + 0.2 /* its ticks come slower under fire, and the beam must not blink */ : Math.min(2.4, wp.reload * 1.12 + 0.12); const miss = s.hit ? 0 : big ? 1.5 : 3.6, q = Math.random() * 6.28;
     if (was && was.s.tgt === s.tgt) { was.until = this.now + last; was.s = s; was.ox = Math.cos(q) * miss; was.oz = Math.sin(q) * miss; return; }
-    this.held.set(k, { s, t: 0, until: this.now + last, at: new THREE.Vector3(s.tx, s.ty, s.tz), from: null, ox: Math.cos(q) * miss, oz: Math.sin(q) * miss, tick: 0 });
+    this.held.set(k, { big, s, t: 0, until: this.now + last, at: new THREE.Vector3(s.tx, s.ty, s.tz), from: null, ox: Math.cos(q) * miss, oz: Math.sin(q) * miss, tick: 0 });
   }
   step(dt: number) {
     this.now += dt; if (this.late.length) { const go = this.late.filter(q => (q.t -= dt) <= 0); if (go.length) { this.late = this.late.filter(q => q.t > 0); for (const q of go) q.f(); } }
@@ -96,8 +96,8 @@ export class PactFire {
       q.t += dt; const e = 1 - Math.exp(-dt * 11), n = this.now; q.at.x += (q.s.tx + q.ox + Math.sin(n * 2.7 + q.s.u) * 0.45 - q.at.x) * e; q.at.z += (q.s.tz + q.oz + Math.cos(n * 2.1 + q.s.u) * 0.45 - q.at.z) * e; q.at.y += (q.s.ty + Math.sin(n * 3.3) * 0.25 - q.at.y) * e;
       const a = this.start(q.s, q.at, true); if (!a) continue; const vis = this.h.see(u), up = Math.min(1, q.t / 0.14) * clamp((q.until - n) / 0.16, 0, 1), sh = 0.9 + 0.1 * Math.sin(n * 61) + J(0.08); if (up <= 0) continue;
       // steady and thin, with the air shimmering round it; dust drifting through shows as glints
-      B.hold(a, q.at, BEAM, 0.085 * up * sh, up); B.hold(a, q.at, BEAM, 0.42 * up, 0.16 * up); const d = q.at.clone().sub(a), L = d.length() || 1; d.divideScalar(L); if (dt > 0 && Math.random() < 0.5) { const p = a.clone().addScaledVector(d, Math.random() * L); B.add(p, p.clone().addScaledVector(d, 0.5), 0xe0fff0, 0.13, 0.1, 0.8); }
-      if (dt > 0 && (q.tick -= dt) <= 0) { q.tick = 0.07; const f: Dir = [-d.x * 0.6, 0.7, -d.z * 0.6]; this.h.fx('x_burn', q.at.x, q.at.y, q.at.z, 1, f); this.h.light(q.at.x, q.at.y + 0.4, q.at.z, 13, [2.6, 5.5, 3], 0.12); if (vis) this.h.light(a.x, a.y, a.z, 7, [0.8, 3, 1.7], 0.1); }
+      if (q.big) { B.hold(a, q.at, 0xf4fff8, 0.11 * up * sh, up); B.hold(a, q.at, BEAM, 0.27 * up * sh, 0.95 * up); B.hold(a, q.at, BEAM, 1.05 * up, 0.24 * up); } else { B.hold(a, q.at, BEAM, 0.085 * up * sh, up); B.hold(a, q.at, BEAM, 0.42 * up, 0.16 * up); } const d = q.at.clone().sub(a), L = d.length() || 1; d.divideScalar(L); if (dt > 0 && Math.random() < 0.5) { const p = a.clone().addScaledVector(d, Math.random() * L); B.add(p, p.clone().addScaledVector(d, 0.5), 0xe0fff0, 0.13, 0.1, 0.8); }
+      if (dt > 0 && (q.tick -= dt) <= 0) { q.tick = 0.07; const f: Dir = [-d.x * 0.6, 0.7, -d.z * 0.6], K = q.big ? 2 : 1; this.h.fx('x_burn', q.at.x, q.at.y, q.at.z, q.big ? 1.9 : 1, f); this.h.light(q.at.x, q.at.y + 0.4, q.at.z, 13 * K, [2.6 * K, 5.5 * K, 3 * K], 0.12); if (vis) this.h.light(a.x, a.y, a.z, 7 * K, [0.8 * K, 3 * K, 1.7 * K], 0.1); }
     }
     for (const [id, c] of this.charge) {
       c.t += dt; const u = w.units.get(id); if (!u || u.state === 'dead' || c.t > c.d + 0.4) { this.charge.delete(id); continue; } if (!this.h.see(u)) continue; const r = this.h.rails(u); if (!r) continue; const k = Math.min(1, c.t / c.d), [a, b] = r;

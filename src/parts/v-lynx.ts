@@ -68,36 +68,27 @@ function fan(g: Geo, R: number, h: number, blades: number): void {
   g.mat(MAT.METAL, 0x777b7f); for (let i = 0; i < blades; i++) { const a = (i / blades) * Math.PI * 2; g.box(Math.sin(a) * q * 0.56, h * 0.12, Math.cos(a) * q * 0.56, q * 0.3, 0.018, q * 0.8, { ry: a, rz: 0.36 }); }
   g.mat(MAT.PAINT, GREY_DK).cyl(0, h * 0.16, 0, q * 0.25, q * 0.14, h * 0.4, 'y', 10);
 }
-/** Scout lift gear, +X side: fans held off the hull on a pair of swept arms and canted outward. */
+/** Scout lift gear, +X side: fans held off the hull on a pair of swept arms. */
 function outrigger(g: Geo, z: number, R: number): void {
   const x = 1.22 + R * 0.87, y = 0.82, s = Math.sign(z);
   g.mat(MAT.PAINT, GREY_DK).box(1.16, 0.9, z, 0.22, 0.34, 0.86, { bevel: 0.05 });
   g.mat(MAT.METAL, STEEL); for (const q of [-0.3, 0.3]) bar(g, [1.2, 1.0, z + q * 1.2], [x - R * 0.72, y + 0.06, z + q * 1.35], 0.1, 0.08);
   g.mat(MAT.RUBBER, DARK); bar(g, [1.2, 1.06, z - s * 0.1], [x - R * 0.9, y + 0.2, z - s * 0.06], 0.045);
-  g.push(x, y, z, 0, 0, -0.2); fan(g, R, 0.36, 5);
+  g.push(x, y, z); fan(g, R, 0.36, 5);
   g.mat(MAT.FLAT, ORANGE).box(R * 1.03, 0.03, 0, 0.03, 0.1, 0.26);
   g.mat(MAT.METAL, 0x8d9092).box(0, 0.183, R * 0.91, 0.3, 0.012, 0.03).box(0, 0.183, -R * 0.91, 0.3, 0.012, 0.03);
   g.pop();
 }
-/** Sokol lift gear, +X side: a jointed leg pressing a heavy eight-sided repulsor pad towards the ground. */
-function repulsor(g: Geo, z: number, R: number): void {
+/** Sokol lift gear, +X side: a jointed leg holding a deep ducted fan low beside the wheel arch. */
+function legFan(g: Geo, z: number, R: number): void {
   const x = 1.2 + R * 0.78;
-  g.push(x, 0, z, 0, Math.PI / 8);
-  g.mat(MAT.FLAT, 0x17181a); lathe(g, [[R * 0.5, 0.33], [R * 0.86, 0.33], [R * 0.92, 0.4], [R * 0.5, 0.4]], 8);
-  g.mat(MAT.LIGHT, ARC).cyl(0, 0.35, 0, R * 0.5, R * 0.5, 0.03, 'y', 8); lathe(g, [[R * 0.6, 0.395], [R * 0.965, 0.395], [R * 0.965, 0.45], [R * 0.6, 0.45]], 8);
-  g.mat(MAT.PAINT, GREY_DK); lathe(g, [[R * 0.3, 0.45], [R * 1.02, 0.45], [R * 1.05, 0.55], [R * 0.9, 0.6], [R * 0.3, 0.6]], 8);
-  g.mat(MAT.PAINT, GREY); lathe(g, [[R * 0.2, 0.6], [R * 0.84, 0.6], [R * 0.58, 0.69], [R * 0.2, 0.69]], 8);
-  g.mat(MAT.LIGHT, ARC); lathe(g, [[R * 0.28, 0.685], [R * 0.44, 0.685], [R * 0.42, 0.71], [R * 0.3, 0.71]], 8);
-  g.mat(MAT.METAL, STEEL).cyl(0, 0.72, 0, R * 0.26, R * 0.2, 0.12, 'y', 8);
-  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; g.box(Math.sin(a) * R * 0.88, 0.605, Math.cos(a) * R * 0.88, 0.05, 0.03, 0.05, { ry: a }); }
-  g.pop();
+  g.push(x, 0.56, z); fan(g, R, 0.42, 7); g.pop();
   // leg: root casting, forearm, two rams and a feed hose
   g.mat(MAT.PAINT, GREY_DK).box(1.2, 1.0, z, 0.26, 0.36, 0.62, { bevel: 0.05 });
-  g.mat(MAT.PAINT, GREY_LT); bar(g, [1.24, 1.08, z], [x + 0.02, 0.82, z], 0.22, 0.13);
-  g.mat(MAT.METAL, STEEL).cyl(x, 0.82, z, 0.09, 0.09, 0.3, 'z', 8);
-  for (const q of [-0.2, 0.2]) { g.mat(MAT.METAL, 0x9a9ea0); bar(g, [1.28, 0.92, z + q], [x - R * 0.2, 0.7, z + q], 0.05); }
-  g.mat(MAT.RUBBER, DARK); bar(g, [1.3, 1.12, z - 0.17], [x, 0.92, z - 0.13], 0.045);
-  g.mat(MAT.FLAT, ORANGE).box(x + R * 0.985, 0.5, z, 0.03, 0.06, 0.2);
+  g.mat(MAT.PAINT, GREY_LT); bar(g, [1.24, 1.02, z], [x - R * 0.86, 0.76, z], 0.22, 0.13);
+  for (const q of [-0.2, 0.2]) { g.mat(MAT.METAL, 0x9a9ea0); bar(g, [1.28, 0.92, z + q], [x - R * 0.9, 0.56, z + q], 0.05); }
+  g.mat(MAT.RUBBER, DARK); bar(g, [1.3, 1.12, z - 0.17], [x - R * 0.88, 0.8, z - 0.13], 0.045);
+  g.mat(MAT.FLAT, ORANGE).box(x + R * 1.03, 0.6, z, 0.03, 0.1, 0.24);
 }
 
 interface Shape { roofBack: number; tailTop: V; doorBack: number; }
@@ -114,7 +105,7 @@ function chassis(r: () => number, sam: boolean): Geo {
   for (const z of [-1.1, 0, 1.1]) g.mat(MAT.LIGHT, ARC).box(0, 0.335, z, 0.7, 0.03, 0.5);
   g.mirror(() => {
     g.mat(MAT.FLAT, 0x34363a); for (let i = 0; i < 7; i++) g.box(0.835, 0.47, -1.7 + i * 0.55, 0.04, 0.2, 0.05);
-    if (sam) { repulsor(g, 1.7, 0.48); repulsor(g, -1.72, 0.57); } else { outrigger(g, 1.68, 0.43); outrigger(g, -1.66, 0.52); }
+    if (sam) { legFan(g, 1.7, 0.52); legFan(g, -1.72, 0.6); } else { outrigger(g, 1.68, 0.43); outrigger(g, -1.66, 0.52); }
   });
 
   // lower body: unbroken flanks, the sills tuck in to shed blast

@@ -24,6 +24,12 @@ const fans = (RR: number, n: number, fill: number, tip: number, lift: number): D
 
 /** The jump jet's swivelling nozzles: from the hinge to the middle of the mouth, and the mouth's radius; and the left wingtip, where vapour streams off. */
 export const JET = { mouth: 0.75, r: 0.34, tip: [5.2, 2.35, -2.5] as V };
+/** Everything that flies on jets, by model. noz: the parts that swivel, left before right, front pair before rear; pipe: the fixed nozzle in the tail; lift: a small jet fixed under the nose that only blows in the hover. */
+export interface Jets { noz: string[]; mouth: number; r: number; tip: V; pipe: V; lift?: V }
+export const JETS: Record<string, Jets> = {
+  apache_e: { noz: ['nozFL', 'nozFR', 'nozRL', 'nozRR'], ...JET, pipe: [0, 2.29, -6.7] },
+  tiger_e: { noz: ['nacL', 'nacR'], mouth: 1.3, r: 0.33, tip: [4.42, 2.0, -1.5], pipe: [0, 2.16, -6.1], lift: [0, 1.43, 3.1] },
+};
 /** Its 24 darts, one in each tube, in firing order: left, right, left, right, one from each of the four pods in every salvo. */
 const DARTS: Frame['rails'] = [[1, 1], [-1, 0], [1, -1], [-1, 1], [1, 0], [-1, -1]].flatMap(([c, r]) => ([[3, 1.72, 0.17], [-4.15, 1.62, -0.43], [4.15, 1.62, -0.43], [-3, 1.72, 0.17]] as V[]).map(([x, y, z]) => ({ kind: 'dart' as const, at: [x + Math.sign(x) * c * 0.118, y + r * 0.236, z] as V })));
 
@@ -51,12 +57,12 @@ export const FRAMES: Record<string, Frame> = {
     engine: [0, 2.3, -1.2], pipes: [[0.2, 1.95, -2.3], [-0.2, 1.95, -2.3]],
   },
   apache_e: {
-    scale: 1, mid: 2.2, nimble: 0.95, rails: DARTS, gun: { slot: 1, yaw: 1.25, down: 1.0, up: 0.2, rate: 3 }, discs: [],
+    scale: 1, mid: 2.2, nimble: 0.95, rails: DARTS, gun: { slot: 0, yaw: 1.25, down: 1.0, up: 0.2, rate: 3 }, discs: [],
     wounds: [L(1.53, 2.1, -0.75, 1.1), R(1.54, 2.05, -0.5, 1.15), T(2.7, 2.65, -0.9, 0.9), L(0.69, 1.72, 5.35, 0.7), R(1.085, 2.2, -4.1, 0.9)],
     engine: [0.9, 2.9, -1.6], pipes: [[0, 2.29, -6.7]],
   },
   tiger_e: {
-    scale: 0.94, mid: 2.1, nimble: 1.15, rails: [], gun: { slot: 0, yaw: 0.16, down: 0.3, up: 0.22, rate: 1.6 }, discs: fans(1.19, 9, 0.3, 0xe0672a, 0.02),
+    scale: 0.94, mid: 2.1, nimble: 1.15, rails: [], gun: { slot: 0, yaw: 0.16, down: 0.3, up: 0.22, rate: 1.6 }, discs: [],
     wounds: [T(0.8, 2.59, 1.0, 0.95), L(0.72, 2.1, -2.6, 0.95), T(-1.2, 2.54, 0.1, 1), R(0.67, 2.0, -3.6, 0.95), T(0.1, 2.95, -1.8, 0.8)],
     engine: [0, 2.8, -2.4], pipes: [[0, 2.16, -6.1]],
   },

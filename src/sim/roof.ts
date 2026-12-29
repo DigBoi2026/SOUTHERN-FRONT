@@ -4,7 +4,7 @@ import type { Building, Unit, World } from './world';
 
 /** below this share of its strength the roof is no place to stand */ export const ROOF = 0.4;
 /** Where the planking goes on each kind of roof, measured from the building models: x, y, z in the building's own metres. A kind that is not here has no post. */
-const SPOT: Partial<Record<BuildingKind, [number, number, number]>> = { flats: [0, 12.2, 0], office: [0, 20.88, -1], hall: [0, 21.3, 5.5] /* top of the clock tower, around the flagpole */, silo: [-11, 23.9, -1.2], pub: [0, 9.88, 0], church: [0, 9.88, -1], brewery: [2.8, 18.75, 0] /* the malt tower's ridge */, stadium: [0, 10.3, -4.6] /* over the arms, where the tin is stiffest */ };
+const SPOT: Partial<Record<BuildingKind, [number, number, number]>> = { flats: [0, 12.2, 0], office: [0, 20.88, -1], hall: [0, 21.3, 5.5] /* top of the clock tower, around the flagpole */, silo: [-11, 23.9, -1.2], pub: [0, 9.88, 0], church: [0, 9.88, -1], brewery: [2.8, 18.75, 0] /* the malt tower's ridge */, stadium: [0, 10.3, -4.6] /* over the arms, where the tin is stiffest */, bendingo: [0, 22.1, -1], commonwelf: [0, 22.1, -1] };
 export const tall = (b: Building) => !b.dead && b.kind in SPOT;
 /** fit to stand on */ export const roofed = (b: Building) => tall(b) && b.hp >= b.max * ROOF;
 /** metres from the ground to a lookout's eyes */ export const eyeHeight = (b: Building) => (SPOT[b.kind]![1] * b.h) / KINDS[b.kind].h + 1.7;

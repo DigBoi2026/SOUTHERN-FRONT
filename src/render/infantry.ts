@@ -27,7 +27,7 @@ const POSE: Record<Stance, number[]> = {
 };
 
 /** What the drill asks of a body this frame. */
-export interface Ask { stance: Stance; /** heading */ yaw: number; /** weapon elevation, up positive */ aim: number; /** look about as if nothing is wrong */ calm: boolean; /** keep low while moving */ low: boolean; /** weapon up while moving */ ready: boolean; /** seconds since this man fired, and since the squad did */ shot: number; burst: number; /** seconds the weapon takes to load again, 0 when he has nothing to load */ load: number; /** head turned this far and up this much */ look: number; up: number; /** dogs: which way the gun points */ gun: number }
+export interface Ask { stance: Stance; /** heading */ yaw: number; /** weapon elevation, up positive */ aim: number; /** look about as if nothing is wrong */ calm: boolean; /** keep low while moving */ low: boolean; /** weapon up while moving */ ready: boolean; /** seconds since this man fired, and since the squad did */ shot: number; burst: number; /** seconds the weapon takes to load again, 0 when he has nothing to load */ load: number; /** throwing himself down: flat even while he is still moving, and how far round he has rolled */ dive?: boolean; spin?: number; /** head turned this far and up this much */ look: number; up: number; /** dogs: which way the gun points */ gun: number }
 export interface Body {
   rig: Rig; seed: number; x: number; z: number; y: number; vx: number; vz: number; sp: number; ax: number; yaw: number; turn: number; ph: number; go: boolean; feet: Foot[]; p: number[]; gr: number;
   /** springs: a blow, recoil */ b: number; vb: number; r: number; vr: number; still: number; sitT: number; /** muzzle in the world, and when it was worked out */ muz: number[]; mt: number; slip: number; /** how long he had been standing, and what is left of a hand signal */ still0: number; sig: number; /** drawn a little larger as the camera pulls back, so weapons can still be told apart */ big: number;
@@ -142,9 +142,9 @@ export class Infantry {
 
   // ------------------------------------------------------------ two legs
   man(b: Body, x: number, y: number, z: number, a: Ask, dt: number, far: number) {
-    const R = b.rig; b.big = 1 + 0.4 * sm(50, 150, far); if (R.dog) { this.dog(b, x, y, z, a, dt, far); return; } this.follow(b, x, y, z, a.yaw, dt); const p = b.p, K = R.K, S = R.S, heavy = R.pact, t = this.time + b.seed * 47, v = b.sp / S / K, run = b.go ? 1 : 0;
+    const R = b.rig; b.big = 1 + 0.4 * sm(50, 150, far); if (R.dog) { this.dog(b, x, y, z, a, dt, far); return; } this.follow(b, x, y, z, a.yaw, dt); const p = b.p, K = R.K, S = R.S, heavy = R.pact, t = this.time + b.seed * 47, v = b.sp / S / K, run = b.go && !a.dive ? 1 : 0; this.spin = a.spin ?? 0;
     // what the body would like to look like
-    const st = b.go && a.stance !== 'hang' ? (a.low ? 'crouch' : 'stand') : a.stance, T = POSE[st]; for (let i = 0; i < NP; i++) PK[i] = T[i];
+    const st = b.go && a.stance !== 'hang' && !a.dive ? (a.low ? 'crouch' : 'stand') : a.stance, T = POSE[st]; for (let i = 0; i < NP; i++) PK[i] = T[i];
     const low = a.low ? 1 : 0, jog = sm(1.6, 3.2, v), sprint = sm(5, 7.6, v), breath = Math.sin(t * (b.still < 6 ? 3.2 : 1.7));
     const len = (v < 2 ? 0.42 + 0.2 * v : 0.3 + 0.26 * Math.min(v, 7)) * (1 - 0.24 * low) * (heavy ? 0.94 : 1), duty = lerp(lerp(0.62, 0.42, jog), 0.31, sprint) + 0.07 * low, cyc = 2 * len * K * S, ph = b.ph * Math.PI * 2;
     if (st === 'stand' || st === 'crouch') { if (R.sky && R.tube) PK[ARM] = -0.38; else if (R.tube) PK[ARM] = low ? 0.05 : 0.02; else if (R.sky) PK[ARM] = a.look || a.up ? 0 : 0.8; else if (b.go && a.ready) PK[ARM] = 0.12; else if (b.go) PK[ARM] = lerp(0.7, 0.5, jog); }
@@ -177,9 +177,10 @@ export class Infantry {
   }
 
   /** Writes a whole figure from its hip position, bends and feet. */
+  private spin = 0;
   private pose(b: Body, hx: number, hy: number, hz: number, back: number, twist: number, roll: number, arm: number, armL: number, head: number, look: number, hang: boolean) {
     const R = b.rig, p = b.p, K = R.K, S = this.S, near = this.far < 230, tilt = Math.abs(Math.sin(back)), lie = (Math.atan(b.gr) * Math.sin(back)); back -= Math.abs(back) > 1 ? lie : 0;
-    rot(RH, b.yaw + twist, back, roll); this.put(R.hull, hx, hy, hz, RH); const at = (v: number[], sx: number, o: number[]) => { const X = v[0] * sx, Y = v[1] - R.hipY, Z = v[2]; o[0] = hx + RH[0] * X + RH[3] * Y + RH[6] * Z; o[1] = hy + RH[1] * X + RH[4] * Y + RH[7] * Z; o[2] = hz + RH[2] * X + RH[5] * Y + RH[8] * Z; };
+    rot(RH, b.yaw + twist, back, roll); if (this.spin) { const c = Math.cos(this.spin), s = Math.sin(this.spin); hy += 0.1 * (1 - c) * K; for (let i = 0; i < 3; i++) { const X = RH[i], Z = RH[6 + i]; RH[i] = X * c - Z * s; RH[6 + i] = X * s + Z * c; } } this.put(R.hull, hx, hy, hz, RH); const at = (v: number[], sx: number, o: number[]) => { const X = v[0] * sx, Y = v[1] - R.hipY, Z = v[2]; o[0] = hx + RH[0] * X + RH[3] * Y + RH[6] * Z; o[1] = hy + RH[1] * X + RH[4] * Y + RH[7] * Z; o[2] = hz + RH[2] * X + RH[5] * Y + RH[8] * Z; };
     at(R.headAt, 1, T3); rot(RX, b.yaw + twist * 0.5 + clamp(look, -1.25, 1.25), clamp(head, back - 1.45, back + 0.8), roll * 0.5); if (this.cut & HEAD_OFF) this.put(this.stump, T3[0], T3[1] , T3[2], RH); else this.put(R.head, T3[0], T3[1], T3[2], RX);
     rot(RA, b.yaw + twist, arm - (tilt > 0.9 ? lie : 0), roll); at(R.sh, -1, T3); this.put(R.armR, T3[0], T3[1], T3[2], RA); const z = R.muz; b.muz[0] = this.wx + (T3[0] + RA[0] * z[0] + RA[3] * z[1] + RA[6] * z[2]) * S; b.muz[1] = this.wy + (T3[1] + RA[1] * z[0] + RA[4] * z[1] + RA[7] * z[2]) * S; b.muz[2] = this.wz + (T3[2] + RA[2] * z[0] + RA[5] * z[1] + RA[8] * z[2]) * S; b.mt = this.time;
     if (Math.abs(armL) > 0.002) rot(RA, b.yaw + twist, arm + armL - (tilt > 0.9 ? lie : 0), roll); at(R.sh, 1, T3); if (this.cut & ARML_OFF) this.put(this.stump, T3[0], T3[1], T3[2], RA); else this.put(R.armL, T3[0], T3[1], T3[2], RA);

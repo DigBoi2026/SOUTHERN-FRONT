@@ -1,6 +1,7 @@
 // The town fire siren. One old motor siren on a pole beside the hall (or whatever the town has instead). When fire gets in
-// among the houses it winds up, holds for a few turns and winds down, and then leaves everyone alone for a good long while.
-// It is sound and scenery only: it changes nothing about the fight, and both sides hear the same thing.
+// among the houses the red lamp on top flashes for a while, and then leaves everyone alone for a good long while.
+// The siren itself makes no sound: the player asked for everything that goes "wee woo" to go, and this was one. Do not put it back.
+// It is scenery only: it changes nothing about the fight, and both sides see the same thing.
 import { Geo, MAT, type Model } from '../render/kit';
 import type { Ext } from '../sim/ext';
 import { SIZE, CELL, N, cellAt, cellOf, dist } from '../sim/core';
@@ -42,38 +43,6 @@ function setUp(w: World): St {
   return s;
 }
 
-// ------------------------------------------------------------------------------------------------ the sound
-// A siren is a fan chopping air through ports: pitch, loudness and edge all follow the speed of the motor.
-// Two rows of ports, five to six, give it the sour minor third every country town knows.
-const TOP = 452, TAB = 1024;
-const wave = (roll: number) => { const t = new Float32Array(TAB + 1); for (let i = 0; i <= TAB; i++) { let v = 0; for (let n = 1; n <= 9; n++) v += Math.sin(i / TAB * Math.PI * 2 * n + n * n * 0.35) / Math.pow(n, roll); t[i] = v; } return t; };
-/** speed(t) is the motor, 0..1. level(t) joins one piece to the next. */
-function siren(sr: number, rnd: () => number, len: number, speed: (t: number) => number, level: (t: number) => number): Float32Array {
-  const n = Math.round(len * sr), dry = new Float32Array(n), hard = wave(1.15), dull = wave(2.3), wob = rnd() * 6;
-  let p = rnd(), q = rnd(), air = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / sr, v = speed(t), f = TOP * v * (1 + 0.004 * Math.sin(t * 5.1 + wob));
-    p += f / sr; if (p >= 1) p--; q += f * 5 / 6 / sr; if (q >= 1) q--;
-    const a = (p * TAB) | 0, b = (q * TAB) | 0, k = v * v;
-    const tone = (hard[a] * k + dull[a] * (1 - k)) * 0.62 + (hard[b] * k + dull[b] * (1 - k)) * 0.5;
-    air += ((rnd() * 2 - 1) - air) * 0.22;
-    dry[i] = (tone * 0.3 + air * 0.16 * (1 + 0.5 * hard[a])) * Math.pow(v, 1.7) * level(t);
-  }
-  // off the shopfronts across the road and the silos behind them
-  const out = new Float32Array(n), taps: [number, number][] = [[0.093, 0.2], [0.21, 0.16], [0.37, 0.1]]; let lp = 0;
-  for (let i = 0; i < n; i++) { let e = 0; for (const [d, g] of taps) { const j = i - Math.round(d * sr); if (j >= 0) e += dry[j] * g; } lp += (e - lp) * 0.2; const x = (dry[i] + lp) * Math.min(1, (n - 1 - i) / (0.06 * sr)); out[i] = 0.9 * Math.tanh(x * 1.5); }
-  return out;
-}
-const ease = (a: number, b: number, t: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
-const JOIN = 0.55, SAG = 0.8, UP = 4.6, TURN = 3.4, DOWN = 7.5;
-export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Array> = {
-  x_siren_up: (sr, r) => siren(sr, r, UP, t => (1 - Math.exp(-t / 1.05)) * (1 - (1 - SAG) * ease(UP - 1.2, UP - 0.1, t)), t => 1 - ease(UP - JOIN, UP - 0.06, t)),
-  x_siren_turn: (sr, r) => siren(sr, r, TURN, t => SAG + (1 - SAG) * ease(0.1, 1.1, t) * (1 - ease(TURN - 1.2, TURN - 0.1, t)), t => ease(0, JOIN, t) * (1 - ease(TURN - JOIN, TURN - 0.06, t))),
-  x_siren_down: (sr, r) => siren(sr, r, DOWN, t => (SAG + (1 - SAG) * ease(0.1, 1.1, t)) * Math.exp(-Math.max(0, t - 1.5) / 2.3), t => ease(0, JOIN, t) * (1 - ease(DOWN - 2.2, DOWN - 0.1, t))),
-};
-/** Short pieces, so that losing the building cuts it off within a turn. Seconds from the start. */
-const SCORE: [string, number][] = [['x_siren_up', 0], ['x_siren_turn', UP - JOIN], ['x_siren_turn', UP + TURN - JOIN * 2], ['x_siren_turn', UP + TURN * 2 - JOIN * 3], ['x_siren_down', UP + TURN * 3 - JOIN * 4]];
-
 // ------------------------------------------------------------------------------------------------ the pole
 const HEAD = 9.6;
 const pole = () => {
@@ -90,7 +59,7 @@ export const budget = 1200;
 export const models: Record<string, (r: () => number) => Model> = { x_siren_pole: () => ({ parts: [{ name: 'hull', geo: pole() }] }) };
 
 export const ext: Ext<St> = {
-  id: 'siren', name: 'Town fire siren', blurb: 'The town siren winds up when fire gets in among the houses.',
+  id: 'siren', name: 'Town fire lamp', blurb: 'A red lamp flashes over the town when fire gets in among the houses.',
   state: setUp,
   sim: {
     second(w, s) {
@@ -103,7 +72,7 @@ export const ext: Ext<St> = {
       }
       s.now = n; s.worst = Math.max(s.worst, n); s.heat = n ? Math.min(SERIOUS, s.heat + n) : Math.max(0, s.heat - 0.5); s.calm = n === 0 ? s.calm + 1 : 0;
       if (!s.armed && s.calm >= CALM && w.time - s.at > GAP) s.armed = true;
-      if (s.armed && s.heat >= SERIOUS) { s.armed = false; s.runs++; s.at = w.time; w.moment(`Fire takes hold among the houses and the siren goes at the ${KINDS[w.buildings[s.b].kind].name.toLowerCase()}`); }
+      if (s.armed && s.heat >= SERIOUS) { s.armed = false; s.runs++; s.at = w.time; w.moment(`Fire takes hold among the houses and the fire lamp flashes at the ${KINDS[w.buildings[s.b].kind].name.toLowerCase()}`); }
     },
   },
   view: {
@@ -116,20 +85,9 @@ export const ext: Ext<St> = {
       const on = sounding(w, s), flash = on && (v.time * 1.4) % 1 < 0.45;
       if (flash && !m.l.visible) v.light(s.x, v.ground(s.x, s.z) + HEAD + 1, s.z, 16, [3, 0.5, 0.25], 0.3);
       m.l.visible = flash;
-      // the pole goes with the building: leaning, scorched and quiet
+      // the pole goes with the building: leaning, scorched and dark
       if (m.lean < 1 && w.buildings[s.b].dead) m.lean = Math.min(1, m.lean + dt * 0.7);
       if (w.buildings[s.b].dead) { m.g.rotation.x = 0.5 * m.lean * m.lean; m.p.userData.ob.z = 0.8 * m.lean; }
-    },
-  },
-  sound: {
-    frame(a, w, s, dt) {
-      const m = a.mem;
-      if (m.runs === undefined) m.runs = w.time - s.at < 3 ? s.runs - 1 : s.runs;
-      if (s.runs !== m.runs) { m.runs = s.runs; if (w.time - s.at < 6) { m.t = 0; m.i = 0; } }
-      if (m.i === undefined || m.i >= SCORE.length) return;
-      if (!works(w, s)) { m.i = undefined; return; }
-      while (m.i < SCORE.length && SCORE[m.i][1] - m.t < 0.25) { a.play(SCORE[m.i][0], 0.3, { x: s.x, y: w.ground(s.x, s.z) + HEAD, z: s.z, ref: 110, delay: Math.max(0, SCORE[m.i][1] - m.t) }); m.i++; }
-      m.t += dt;
     },
   },
   probe: (w, s) => ({ siteKind: s.b < 0 ? -1 : SITES.indexOf(w.buildings[s.b].kind), homesInReach: s.homes.length, worstHomesAlight: s.worst, sirenRuns: s.runs, lastAt: Math.round(s.at), siteStanding: works(w, s) ? 1 : 0 }),

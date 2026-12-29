@@ -93,7 +93,7 @@ function posts(v: ViewApi, L: Blade[]): Geo {
     for (const s of [0, Math.PI]) { g.push(n / 2 + 0.05, 2.72, 0, 0, s); text(g, b.name, 0, 0.075, 0.018, 0.03, 0x24304a); g.pop(); } g.pop(); } return g;
 }
 /** What each blast flattens, a little under what it does to the game's own street props. */
-const REACH: Record<string, number> = { small: 3, shell: 6, arty: 12, bomb: 24, vehicle: 7, air: 7, nuke: 260, mine: 6, fuel: 30, deep: 60, rod: 8 };
+const REACH: Record<string, number> = { small: 3, shell: 6, arty: 12, bomb: 24, vehicle: 7, air: 7, nuke: 260, mine: 6, fuel: 30, deep: 74, rod: 8 };
 const PAGES: Record<string, [string[], number]> = { x_streetlife_led: [['x_streetlife_led0', 'x_streetlife_led2', 'x_streetlife_led1'], 7], x_streetlife_cross: [['x_streetlife_cross0', 'x_streetlife_cross1'], 6], x_streetlife_vms: [['x_streetlife_vms0', 'x_streetlife_vms1'], 8], x_streetlife_clock: [['x_streetlife_clock0', 'x_streetlife_clock1'], 9], x_streetlife_price: [['x_streetlife_price0', 'x_streetlife_price1', 'x_streetlife_price2'], 0] };
 interface Mem { by: Map<string, number[]>; sets: { k: string; b: Batch; L: number[] }[]; gone: Uint8Array; /** hit, but not where the player can see yet */ due: number[]; dueB: Blade[]; blades: Blade[]; mesh: any; at: [number, number, number]; dirty: boolean }
 

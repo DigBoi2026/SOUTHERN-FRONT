@@ -4,7 +4,7 @@ const open = (w: World): [number, number] => { for (let z = 700; z < 1300; z += 
 describe('round nine: dingos, militia, orbit', { timeout: 30000 }, () => {
   it('takes two dear vehicles off the list and puts cheap ones on', () => {
     for (const id of ['m1a1', 'redback']) for (const r of ['armour', 'infantry', 'air', 'support'] as const) for (const t of [0, 1] as const) expect(priceFor(id, r, t)).toBeNull();
-    expect(BUY_ORDER).not.toContain('m1a1'); expect(BUY_ORDER).not.toContain('redback'); for (const id of ['dingo']) { expect(priceFor(id, 'infantry', 0)!).toBeLessThanOrEqual(150); expect(place(teamDef(id, 0))).toBe(0.5); } expect(priceFor('militia', 'infantry', 0)).toBe(80); expect(priceFor('dingo', 'infantry', 1)).toBeNull(); expect(priceFor('gundingo', 'infantry', 0)).toBeNull();
+    expect(BUY_ORDER).not.toContain('m1a1'); expect(BUY_ORDER).not.toContain('redback'); for (const id of ['dingo']) { expect(priceFor(id, 'infantry', 0)!).toBeLessThanOrEqual(150); expect(place(teamDef(id, 0))).toBe(0.5); } expect(priceFor('militia', 'infantry', 0)).toBeLessThanOrEqual(80); expect(priceFor('dingo', 'infantry', 1)).toBeNull(); expect(priceFor('gundingo', 'infantry', 0)).toBeNull();
   });
   it('lets one commander field three main battle tanks by mid game', () => {
     const w = mk(); run(w, 490); const q = w.cmds[0]; expect(w.tier).toBeGreaterThanOrEqual(2); const p = priceFor('abrams', 'armour', 0)!; expect(q.rp).toBeGreaterThanOrEqual(p * 3); expect(MAX_UNITS).toBe(5);

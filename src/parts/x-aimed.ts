@@ -19,7 +19,7 @@ export const gunOut = (w: World, u: Unit) => Math.max(0, (u.gunOut ?? 0) - w.tim
 /** That part is out already, so there is nothing to aim for. */
 export const already = (w: World, u: Unit, a: Aim) => (w.ext<St>('aimed')?.rest.get(a + u.id) ?? 0) > w.time || (a === 'gun' ? gunOut(w, u) > 0 : stopped(w, u) || (w.ext<St>('aimed')?.held.get(u.id) ?? 0) > w.time);
 /** The right word for what is being shot at. */
-export const partName = (u: Unit, a: Aim) => (a === 'gun' ? (u.def.weapons[0]?.kind === 'missile' || u.def.weapons[0]?.kind === 'sam' ? 'launcher' : 'gun') : { track: 'tracks', tyre: 'wheels', fan: 'fans', leg: 'legs' }[runs(u)]);
+export const partName = (u: Unit, a: Aim) => (a === 'gun' ? (u.def.weapons[0]?.kind === 'missile' || u.def.weapons[0]?.kind === 'sam' ? 'launcher' : 'gun') : { track: 'tracks', tyre: 'wheels', fan: 'lift', leg: 'legs' }[runs(u)]);
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const label = (w: World, u: Unit) => `${cap(partName(u, 'gun'))} out, ${Math.max(1, Math.ceil(gunOut(w, u)))} s`;
 

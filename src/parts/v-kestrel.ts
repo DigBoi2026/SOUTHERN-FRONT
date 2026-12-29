@@ -252,12 +252,17 @@ function buildHull(r: () => number, glass: Geo): Geo {
 }
 
 function buildGun(): Geo {
-  const g = new Geo().mat(MAT.PAINT, GREY_D);
-  g.box(0, .03, -.08, .28, .24, 1.0, { bevel: .06, taper: [.8, .9] });
-  g.mirror(() => g.box(.18, .07, 0, .07, .26, .42, { bevel: .03, taper: [1, .7] }));
-  g.mat(MAT.METAL, STEEL).cyl(0, -.02, .62, .12, .085, .5, 'z', 10).cyl(0, -.02, 1.45, .052, .046, 1.4, 'z', 8);
-  g.cyl(0, -.02, 2.24, .085, .1, .26, 'z', 8).mat(MAT.LIGHT, GLOW).cyl(0, -.02, 2.375, .062, .05, .02, 'z', 8);                    // the one beam lens
-  g.mat(MAT.METAL, 0x55564f); for (let i = 0; i < 3; i++) g.cyl(0, -.02, .98 + i * .1, .075, .075, .035, 'z', 8);
+  const g = new Geo().mat(MAT.PAINT, GREY_D), GREEN = 0x3dffa2, y = -.06;
+  // drum on the chin ring, breech block with a coolant bottle each side
+  g.cyl(0, .06, 0, .4, .34, .26, 'y', 14).box(0, y, .02, .46, .42, 1.5, { bevel: .08, taper: [.86, .9] });
+  g.mirror(() => { g.mat(MAT.PAINT, GREY_L).cyl(.3, y, -.02, .13, .13, 1.0, 'z', 10); g.mat(MAT.METAL, 0x55564f); for (const z of [-.36, .32]) g.cyl(.3, y, z, .142, .142, .07, 'z', 10); g.mat(MAT.FLAT, ORANGE).cyl(.3, y, .5, .1, .06, .05, 'z', 10); });
+  // the tube: as thick as a tank gun, ringed with cooling collars, the light inside showing through slots between them
+  g.mat(MAT.METAL, STEEL).cyl(0, y, 1.0, .2, .17, .6, 'z', 12).cyl(0, y, 1.95, .13, .13, 1.5, 'z', 12);
+  g.mat(MAT.LIGHT, GREEN).box(0, y, 1.9, .275, .035, 1.2).box(0, y, 1.9, .035, .275, 1.2);
+  for (let i = 0; i < 6; i++) g.mat(MAT.METAL, i % 2 ? 0x55564f : 0x7d8182).cyl(0, y, 1.34 + i * .235, .185, .185, .09, 'z', 12);
+  // flared shroud round one big lens
+  g.mat(MAT.PAINT, GREY_L).cyl(0, y, 2.82, .17, .235, .36, 'z', 14).mat(MAT.FLAT, ORANGE).cyl(0, y, 2.9, .232, .24, .06, 'z', 14).mat(MAT.METAL, 0x15171a).cyl(0, y, 3.005, .205, .205, .02, 'z', 14).mat(MAT.LIGHT, GREEN).cyl(0, y, 3.02, .15, .12, .03, 'z', 14);
+  for (let k = 0; k < g.pos.length; k++) if (k % 3 !== 2) g.pos[k] *= 1.3;   // stouter all round, no longer
   return g;
 }
 
@@ -290,8 +295,8 @@ function buildNozzle(): Geo {
 /** Compressor face: raked blades round a spinner, turning about Z. */
 function buildFace(): Geo {
   const g = new Geo(), n = 16, R = .335; g.mat(MAT.METAL, 0x15171a).cyl(0, 0, -.03, R, R, .02, 'z', n);
-  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, P = (r: number, t: number, z: number): V => [Math.cos(a + t) * r, Math.sin(a + t) * r, z]; g.mat(MAT.METAL, i % 2 ? 0x8b8f92 : 0x74787b).quad(P(.11, 0, .06), P(R, .06, .05), P(R, .27, -.01), P(.11, .3, 0)); }
-  g.mat(MAT.METAL, STEEL).cyl(0, 0, .08, .14, .03, .16, 'z', 10).mat(MAT.FLAT, ORANGE).box(.05, 0, .1, .06, .035, .1, { ry: .6 }); return g;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, P = (r: number, t: number, z: number): V => [Math.cos(a + t) * r, Math.sin(a + t) * r, z]; g.mat(MAT.METAL, i % 2 ? 0x34373a : 0x2a2d30).quad(P(.11, 0, .06), P(R, .06, .05), P(R, .27, -.01), P(.11, .3, 0)); }
+  g.mat(MAT.METAL, STEEL).cyl(0, 0, .08, .14, .03, .16, 'z', 10).mat(MAT.FLAT, ORANGE).box(.05, 0, .1, .04, .02, .06, { ry: .6 }); return g;
 }
 
 /** Left flap. Origin on the hinge at the middle of its span. */
@@ -320,7 +325,7 @@ export const models: Record<string, (r: () => number) => Model> = {
       ...pair('nozF', noz, NOZ_F), ...pair('nozR', noz, NOZ_R), ...pair('ail', buildFlap(), [3.47, wingAt(3.47).y, HINGE]), ...pair('elv', buildTailplane(), ELV), ...pair('rud', buildRudder(), RUD), ...pair('cmp', buildFace(), CMP),
       { name: 'glass', geo: glass, parent: 'hull' },
     ],
-    muzzles: [{ part: 'gun', at: [0, -.02, 2.4] }, at(a, 1), at(b, -1), at(b, 1), at(a, -1)],
+    muzzles: [{ part: 'gun', at: [0, -.08, 3.05] }, at(a, 1), at(b, -1), at(b, 1), at(a, -1)],
     exhaust: [0, 2.29, -6.9],
   }; },
 };

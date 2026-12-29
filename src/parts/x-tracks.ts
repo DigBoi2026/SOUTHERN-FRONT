@@ -1,4 +1,4 @@
-// Thrown tracks and blown tyres. One hard hit, or a mine, can leave a ground vehicle standing where it is for about 25 seconds, guns still working.
+// Thrown tracks and blown tyres. One hard hit, or a mine, can leave a ground vehicle standing where it is for about 14 seconds, guns still working.
 // What you see: the track really comes off the hull and lies out behind it with the road wheels bare, or a corner sits down on its rim with the tyre beside it.
 // A shed track bends only at its pins, up and down, so it lies almost straight. It does not curl sideways like a rope.
 import type * as THREE from 'three';
@@ -12,7 +12,7 @@ import { DT, dist, wrap } from '../sim/core';
 import { hovers, WALKER } from '../sim/sides';
 
 /** Seconds to fix alone, how many times faster with help beside it, reach of that help (same as the game's own repairs), and the wait before the same vehicle can break again. */
-const FIX = 25, HELP = 4, REACH = 17, AGAIN = 90;
+const FIX = 14, HELP = 4, REACH = 17, AGAIN = 90;
 /** A single blow must take this share of full health to count, and leave the vehicle with at least FIT of it: one that is nearly gone has enough troubles. At most MOST vehicles down per side at once. */
 const HARD = 0.15, FIT = 0.35, MOST = 2;
 
@@ -36,7 +36,7 @@ interface Down { id: number; track: boolean; runs: Runs; /** seconds it takes in
 interface St { down: Down[]; hp: Map<number, number>; ready: Map<number, number>; n: { hits: number; tracks: number; tyres: number; mines: number; fixed: number; helped: number; lost: number; secs: number; side: [number, number] } }
 const find = (s: St, u: Unit) => { for (const b of s.down) if (b.id === u.id) return b; return undefined; };
 const secs = (b: Down) => Math.max(1, Math.ceil(b.left / (b.help ? HELP : 1)));
-const WORDS: Record<Runs, string> = { track: 'Track off', tyre: 'Tyre blown', fan: 'Fan out', leg: 'Leg hit' };
+const WORDS: Record<Runs, string> = { track: 'Track off', tyre: 'Tyre blown', fan: 'Lift out', leg: 'Leg hit' };
 const label = (b: Down) => `${WORDS[b.runs]}, ${secs(b)} s`;
 
 function look(w: World, u: Unit, b: Down) {
@@ -71,7 +71,7 @@ export const strip = () => new Geo().mat(MAT.RUBBER, 0x232325).box(0, 0.05, 0.16
 /** The same hull without one track, or without one tyre. Shares every buffer with the original and only adds an index, so it costs next to nothing. Kept for as long as the original is. */
 const made = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
 export const gone = (m: number, x: number, y: number, z: number, g: Gear, side: number, front: boolean) => x * side > 0.6 && (g[0] === 'track' ? m === MAT.TRACK && y < 1.35 : m === MAT.RUBBER && Math.hypot(z - (front ? g[4] : g[3]), y - g[2]) < g[2] * 1.08);
-function bare(v: ViewApi, src: THREE.BufferGeometry, g: Gear, side: number, front: boolean) {
+export function bare(v: ViewApi, src: THREE.BufferGeometry, g: Gear, side: number, front: boolean) {
   let L = made.get(src); if (!L) made.set(src, (L = new Map())); const key = side + (g[0] === 'track' ? '' : String(front)), old = L.get(key); if (old) return old;
   const P = src.attributes.position, M = src.attributes.mat, I: number[] = []; for (let i = 0; i < P.count; i += 3) if (!gone(M.getX(i), (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, (P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 3, g, side, front)) I.push(i, i + 1, i + 2);
   const n = new v.THREE.BufferGeometry(); for (const k in src.attributes) n.setAttribute(k, src.attributes[k]); n.setIndex(I); n.boundingSphere = src.boundingSphere; n.boundingBox = src.boundingBox; L.set(key, n); return n;
@@ -104,7 +104,7 @@ export const ext: Ext<St> = {
         if ((w.tick + b.id) % 20 === 0) look(w, u, b); const f = u as unknown as { face?: number }; if (f.face !== undefined) { b.face = f.face; f.face = undefined; }   // no pivoting on one track; finish the turn afterwards
         if (b.help) b.aided += DT; b.left -= DT * (b.help ? HELP : 1); if (u.hp - (s.hp.get(u.id) ?? u.hp) > u.def.hp * 0.3) b.left = 0;   // emergency repairs called in on top of it
         if (b.left > 0) continue; s.down.splice(i, 1); s.ready.set(b.id, w.time + AGAIN); s.n.fixed++; s.n.secs += w.time - b.t; if (b.face !== undefined && !u.path) f.face = b.face;
-        if (b.aided > 2) { s.n.helped++; w.award(b.helper, 10, 'repairs', u.x, u.z, { track: 'Track refitted', tyre: 'Tyre changed', fan: 'Fan replaced', leg: 'Leg repaired' }[b.runs]); } if (w.cmds[u.owner]?.human) w.radio('x_tracks_fixed', u.owner, u.team, undefined, 0, u.x, u.z);
+        if (b.aided > 2) { s.n.helped++; w.award(b.helper, 10, 'repairs', u.x, u.z, { track: 'Track refitted', tyre: 'Tyre changed', fan: 'Lift repaired', leg: 'Leg repaired' }[b.runs]); } if (w.cmds[u.owner]?.human) w.radio('x_tracks_fixed', u.owner, u.team, undefined, 0, u.x, u.z);
       }
       for (const u of w.list) { if (!GEAR[u.def.id]) continue; const was = s.hp.get(u.id); if (was === u.hp) continue; s.hp.set(u.id, u.hp); if (was !== undefined && u.hitT === w.time && was - u.hp >= u.def.hp * HARD && u.hp >= u.def.hp * FIT && mayBreak(w, s, u)) hit(w, s, u, r); }
     },

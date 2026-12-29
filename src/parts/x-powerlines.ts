@@ -5,7 +5,7 @@ import { Geo, MAT } from '../render/kit';
 import type { Emitter } from '../render/fxtypes';
 import type { ViewApi } from '../render/extview';
 import { clamp, dist, smooth, type Team } from '../sim/core';
-import { extent } from '../sim/nav';
+import { extent } from '../sim/nav'; import { BIG, REACH as SPAN } from '../sim/pit';
 import type { Ext } from '../sim/ext';
 import { ACT, JOB, tag, clear } from './x-tags';
 import type { Building, Unit, World } from '../sim/world';
@@ -154,10 +154,11 @@ export const ext: Ext<St> = {
       if (e.t === 'boom') {
         if (e.size === 'nuke') s.fell = w.tick; if (e.size === 'air' || e.size === 'small') return;
         // what the blast throws about on the ground, and a bit further for the big stuff
-        const big = e.size === 'arty' || e.size === 'bomb', R = e.r * (e.size === 'nuke' ? 1.3 : big ? 0.8 : 0.55);
+        const big = e.size === 'arty' || e.size === 'bomb', R = e.r * (e.size === 'nuke' ? 1.3 : e.size === 'deep' ? 0.9 : big ? 0.8 : 0.55);
         for (let i = 0; i < s.poles.length; i++) { const p = s.poles[i]; if (p.up && Math.abs(p.x - e.x) < R && dist(p.x, p.z, e.x, e.z) < R) { p.up = false; s.downs.push({ p: i, t: w.time }); } }
         if (s.box && big && w.powered && dist(s.box.x, s.box.z, e.x, e.z) < R) { s.fell = w.tick; w.powered = false; w.ev({ t: 'power', on: false }); w.radio('power_out', 0, 0, undefined, 30); }
-      } else if (e.t === 'collapse') { if (w.buildings[e.b].kind === 'substation') s.fell = w.tick; }
+      } else if (e.t === 'crater') { for (const p of s.poles) if (dist(p.x, p.z, e.x, e.z) < e.r * SPAN) p.y = w.ground(p.x, p.z); /* it stands, or lies, on the ground as it is now */ }
+      else if (e.t === 'collapse') { if (w.buildings[e.b].kind === 'substation') s.fell = w.tick; }
       else if (e.t === 'power') {
         if (e.on) { s.story = false; return; }
         s.story = !!w.mission && w.tick - s.fell > 1; s.since = w.time; s.box = null; s.cuts++; s.sent = [0, 0]; for (const q of s.sites) q.work = 0;
@@ -184,6 +185,9 @@ export const ext: Ext<St> = {
       s.spans.forEach(([a, b], i) => { for (let k = 0; k < wiresIn(s.poles[a], s.poles[b]); k++) shape(v, s.poles[a], s.poles[b], k, P, (i * WIRES + k) * (SEG + 1) * 3); });
       v.mem.draw = (i: number) => { const [a, b] = s.spans[i]; for (const m of [v.mem.near, v.mem.far] as THREE.Mesh[]) { const p = m.geometry.attributes.position as THREE.BufferAttribute, q = m.geometry.attributes.normal as THREE.BufferAttribute; for (let k = 0; k < wiresIn(s.poles[a], s.poles[b]); k++) skin(p.array as Float32Array, q.array as Float32Array, P, (i * WIRES + k) * (SEG + 1) * 3, (i * WIRES + k) * VERTS, m.userData.R); p.needsUpdate = true; q.needsUpdate = true; } };
       for (let i = 0; i < n; i++) v.mem.draw(i);
+    },
+    event(v, _w, e, s) { // wires that hung from or lay on ground that moved
+      if (e.t !== 'crater' || e.r < BIG || !v.mem.P) return; const W = (SEG + 1) * 3; s.spans.forEach(([a, b], i) => { const A = s.poles[a], B = s.poles[b]; if (Math.min(dist(A.x, A.z, e.x, e.z), dist(B.x, B.z, e.x, e.z)) > e.r * 2.2) return; const F = v.mem.fall as { i: number }[], j = F.findIndex(f => f.i === i); if (j >= 0) F.splice(j, 1); for (let k = 0; k < wiresIn(A, B); k++) shape(v, A, B, k, v.mem.P, (i * WIRES + k) * W); v.mem.draw(i); });
     },
     frame(v, w, s, dt) {
       const M = v.mem, W = (SEG + 1) * 3, F = M.fall as { i: number; t: number; from: Float32Array; to: Float32Array }[], A = M.arcs as { x: number; z: number; end: number }[];

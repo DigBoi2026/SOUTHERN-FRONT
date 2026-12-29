@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { DT, cellAt, clamp, lerp, smooth, wrap } from '../sim/core';
 import type { Weapon } from '../sim/units';
 import type { Unit, World } from '../sim/world';
-import { FRAMES, JET, PLAIN, blade, lump, missile, plate, wound, type Frame, type StoreKind } from './airframe';
+import { FRAMES, JETS, PLAIN, blade, lump, missile, plate, wound, type Frame, type Jets, type StoreKind } from './airframe';
 import { Darts, Plumes, type Aim } from './jets';
 import { Geo } from './kit';
 import { HEAD, LIGHT, shaderMat } from './shaders';
@@ -95,7 +95,7 @@ export class Flight {
     const s = this.of(v), u = v.u, f = s.f, P = v.parts, g = v.grp!, T = this.h.time(), id = u.id, air = 1 - u.lift, on = u.state !== 'disabled', hp = clamp(u.hp / u.def.hp, 0, 1), far = this.h.eye().distanceTo(A.set(x, y, z)), sn = Math.sin(rot), cs = Math.cos(rot);
     // push, in the aircraft's own axes, from a velocity that lags behind the real one
     const vx = (u.x - u.px) / DT, vz = (u.z - u.pz) / DT, k = 1 - Math.exp(-dt * 2.6), ex = vx - s.vx, ez = vz - s.vz; s.vx += ex * k; s.vz += ez * k; const push = clamp((ex * sn + ez * cs) * 2.6, -13, 13), v0 = Math.hypot(vx, vz), fr = clamp(v0 / u.def.speed, 0, 1.1), turn = wrap(u.rot - u.prot) / DT; s.ax += (push - s.ax) * Math.min(1, dt * 7);
-    const jet = !!P.nozFL, pact = !!P.fanL || jet, slow = 1 - smooth(0.08, 0.5, fr), sick = 1 - smooth(0.12, 0.5, hp), n1 = Math.sin(T * 0.83 + id) * 0.6 + Math.sin(T * 1.37 + id * 2.3) * 0.4, n2 = Math.sin(T * 0.71 + id * 1.9) * 0.6 + Math.sin(T * 1.13 + id * 0.7) * 0.4;
+    const J2 = JETS[v.key], jet = !!J2, pact = !!P.fanL || jet, slow = 1 - smooth(0.08, 0.5, fr), sick = 1 - smooth(0.12, 0.5, hp), n1 = Math.sin(T * 0.83 + id) * 0.6 + Math.sin(T * 1.37 + id * 2.3) * 0.4, n2 = Math.sin(T * 0.71 + id * 1.9) * 0.6 + Math.sin(T * 1.13 + id * 0.7) * 0.4;
     // a helicopter leans to go anywhere; a jet with fans tilts those and leans less
     const wp = (0.1 * fr + s.ax * (jet ? 0.017 : pact ? 0.021 : 0.029) * f.nimble + n1 * 0.022 * slow - (jet ? 0.05 * slow : 0) - (u.tgt[0] != null ? 0.02 : 0)) * air, wr = (-Math.atan(turn * Math.max(v0, 5) / 9.8) * (jet ? 0.86 : 0.52) * Math.min(1.15, f.nimble) + n2 * 0.026 * slow) * air + sick * air * (0.05 * Math.sin(T * 2.1 + id) + 0.05 * (id % 2 ? 1 : -1)), ww = (n1 * 0.03 * slow + sick * 0.07 * Math.sin(T * 1.7 + id * 3)) * air;
     const N = Math.max(1, Math.ceil(dt / 0.02)), d = Math.min(dt, 0.2) / N, K = 20 * f.nimble, D = 5.4 * Math.sqrt(f.nimble); for (let i = 0; i < N; i++) { s.vp += ((clamp(wp, -0.42, 0.44) - s.p) * K - s.vp * D) * d; s.p += s.vp * d; s.vr += ((clamp(wr, jet ? -1 : -0.72, jet ? 1 : 0.72) - s.r) * K - s.vr * D) * d; s.r += s.vr * d; s.vw += ((ww - s.w) * 12 - s.vw * 4) * d; s.w += s.vw * d; }
@@ -106,34 +106,35 @@ export class Flight {
     // it leans about the middle of the body, not the wheels, and never quite hangs still
     const mid = f.mid * f.scale; B.set(0, mid, 0).applyQuaternion(Q); g.position.set(x - B.x + n2 * 0.42 * slow * air, y + mid - B.y + (Math.sin(T * 1.05 + id) * 0.2 + n1 * 0.12) * air, z - B.z + n1 * 0.38 * slow * air);
     s.load += ((on ? 0.35 + 0.65 * air + clamp(Math.abs(turn) * fr * 0.3 - s.ax * 0.02, -0.2, 0.5) : 0) - s.load) * Math.min(1, dt * 4); s.rev = clamp(s.rev + (on ? (0.45 + 0.55 * air - s.rev) * Math.min(1, dt * 0.9) : -dt * 0.2), 0, 1); s.ph += dt * s.rev;
-    if (jet) this.vector(s, P, turn, fr, air, slow, T, id, dt, on); else if (pact) this.fansTilt(s, P, turn, fr, air, slow, T, id, dt); else this.rig(s, P, fr, air, dt); if (P.gun) this.aim(s, v, g, dt); this.hits(s, v, hp, g, T);
-    g.updateMatrixWorld(true); if (v.shown > 0.3 && far < 900) this.spin(s, v, far, hp, T); if (jet && v.shown > 0.3 && far < 900) this.blow(s, v, g, far, dt, T); if (far < 260 && v.shown > 0.5 && air > 0.9) this.vapour(s, v, g, turn, fr, dt); if (far < 330) this.hang(s, v, g, T); if (far < 420) this.scars(s, v, g); this.burn(s, v, g, hp, v0, dt, far);
+    if (J2) this.vector(J2, s, P, turn, fr, air, slow, T, id, dt, on); else if (pact) this.fansTilt(s, P, turn, fr, air, slow, T, id, dt); else this.rig(s, P, fr, air, dt); if (P.gun) this.aim(s, v, g, dt); this.hits(s, v, hp, g, T);
+    g.updateMatrixWorld(true); if (v.shown > 0.3 && far < 900) this.spin(s, v, far, hp, T); if (J2 && v.shown > 0.3 && far < 900) this.blow(J2, s, v, g, far, dt, T); if (far < 260 && v.shown > 0.5 && air > 0.9) this.vapour(s, v, g, turn, fr, dt); if (far < 330) this.hang(s, v, g, T); if (far < 420) this.scars(s, v, g); this.burn(s, v, g, hp, v0, dt, far);
   }
   /** The part of a rotor head that does not turn, and the tailplane: the plate under the hub tips the way the stick goes and rides up with the lever; the tailplane hangs down in the hover and comes level with speed. */
   private rig(s: Fly, P: Craft['parts'], fr: number, air: number, dt: number) {
     if (P.swash) { const y = (P.swash.userData.y ??= P.swash.position.y) as number; P.swash.rotation.set(s.cf * 0.5, 0, s.cs * 0.5); P.swash.position.y = y + (s.lev * 0.045 + (air - 0.5) * 0.03); }
     if (P.stab) { const w = (-0.5 * (1 - smooth(0.12, 0.6, fr)) * air + s.cf * 0.25), d = w - P.stab.rotation.x; P.stab.rotation.x += clamp(d, -dt * 0.7, dt * 0.7); }
   }
-  /** Four nozzles: down to hover, swung aft to go, past straight down to brake; left against right to turn, front against rear to hold the nose. Flaps, tailplanes and rudders do the same work once there is air over them. */
-  private vector(s: Fly, P: Craft['parts'], turn: number, fr: number, air: number, slow: number, T: number, id: number, dt: number, on: boolean) {
-    const go = clamp(1.5 * smooth(0.04, 0.8, fr) + s.ax * 0.05, -0.38, 1.6) * air, yaw = clamp(turn * 0.24, -0.34, 0.34) * air * (1 - fr * 0.6), K = ['nozFL', 'nozFR', 'nozRL', 'nozRR'];
-    K.forEach((k, i) => { const w = clamp(go + (i % 2 ? yaw : -yaw) + (i < 2 ? 1 : -1) * s.cf * 0.18 * slow + Math.sin(T * 3.1 + id + i * 1.9) * 0.03 * slow * air, -0.4, 1.65); s.noz[i] += clamp(w - s.noz[i], -dt * 2.2, dt * 2.2); if (P[k]) P[k].rotation.x = s.noz[i]; });
+  /** Four nozzles, or two long nacelles: down to hover, swung aft to go, past straight down to brake; left against right to turn, front against rear to hold the nose. Flaps, tailplanes and rudders do the same work once there is air over them. */
+  private vector(j: Jets, s: Fly, P: Craft['parts'], turn: number, fr: number, air: number, slow: number, T: number, id: number, dt: number, on: boolean) {
+    const go = clamp(1.5 * smooth(0.04, 0.8, fr) + s.ax * 0.05, -0.38, 1.6) * air, yaw = clamp(turn * 0.24, -0.34, 0.34) * air * (1 - fr * 0.6), K = j.noz;
+    K.forEach((k, i) => { const w = clamp(go + (i % 2 ? yaw : -yaw) + (K.length < 4 ? 0 : i < 2 ? 1 : -1) * s.cf * 0.18 * slow + Math.sin(T * 3.1 + id + i * 1.9) * 0.03 * slow * air, -0.4, 1.65); s.noz[i] += clamp(w - s.noz[i], -dt * 2.2, dt * 2.2); if (P[k]) P[k].rotation.x = s.noz[i]; });
     const push = on ? 0.42 + 0.34 * slow * air + clamp(s.ax * 0.06, -0.2, 0.55) + 0.12 * fr + Math.abs(turn) * fr * 0.2 : 0; s.thr += (clamp(push, 0, 1.15) - s.thr) * Math.min(1, dt * 3.2); s.ab += ((on && s.ax > 2.2 && fr > 0.25 ? 1 : 0) - s.ab) * Math.min(1, dt * 3);
     const a = clamp(s.cs * 1.1, -0.5, 0.5), flap = 0.42 * slow * air, e = clamp(-s.cf * 1.2, -0.45, 0.45), set = (k: string, ax: 'x' | 'y', v: number) => { if (P[k]) P[k].rotation[ax] = v; }; set('ailL', 'x', -flap + a); set('ailR', 'x', -flap - a); set('elvL', 'x', e + a * 0.35); set('elvR', 'x', e - a * 0.35); const r = clamp(-s.ped * 0.5, -0.45, 0.45); set('rudL', 'y', r); set('rudR', 'y', r); const c = (s.ph * 31) % 6.2831853; if (P.cmpL) P.cmpL.rotation.z = c; if (P.cmpR) P.cmpR.rotation.z = -c;
   }
-  private blow(s: Fly, v: Craft, g: THREE.Group, far: number, dt: number, T: number) {
-    if (s.thr < 0.05) return; const id = v.u.id, K = ['nozFL', 'nozFR', 'nozRL', 'nozRR'], h = this.h; K.forEach((k, i) => {
-      const o = v.parts[k]; if (!o) return; M.makeTranslation(0, -JET.mouth, 0).premultiply(o.matrixWorld); const rear = i > 1, heat = clamp(s.thr * (rear ? 1 : 0.8), 0, 1), n = 1 + 0.07 * Math.sin(T * 33 + i * 2 + id); this.plumes.put(M, (0.9 + 2.7 * s.thr * (rear ? 1.15 : 0.85) + s.ab * (rear ? 3.4 : 0.8)) * n, JET.r * 0.92, clamp(heat + s.ab * 0.4, 0, 1), i * 0.21 + (id % 5) * 0.13);
+  private blow(j: Jets, s: Fly, v: Craft, g: THREE.Group, far: number, dt: number, T: number) {
+    if (s.thr < 0.05) return; const id = v.u.id, K = j.noz, h = this.h; K.forEach((k, i) => {
+      const o = v.parts[k]; if (!o) return; M.makeTranslation(0, -j.mouth, 0).premultiply(o.matrixWorld); const rear = i > 1 || K.length < 4, heat = clamp(s.thr * (rear ? 1 : 0.8), 0, 1), n = 1 + 0.07 * Math.sin(T * 33 + i * 2 + id); this.plumes.put(M, (0.9 + 2.7 * s.thr * (rear ? 1.15 : 0.85) + s.ab * (rear ? 3.4 : 0.8)) * n, j.r * 0.92, clamp(heat + s.ab * 0.4, 0, 1), i * 0.21 + (id % 5) * 0.13);
       if (far > 240 || (!rear && far > 120)) return; if (h.every('jh' + id + k, 0.07, dt)) { A.setFromMatrixPosition(M); B.set(0, -1, 0).transformDirection(M); h.fx('x_jet_haze', A.x + B.x * 1.6, A.y + B.y * 1.6, A.z + B.z * 1.6, 0.8 + s.thr * 0.5, [B.x, B.y, B.z]); if (s.ab > 0.5 && rear) h.fx('x_jet_burn', A.x, A.y, A.z, 1, [B.x, B.y, B.z]); }
     });
     // the fixed nozzle in the tail lights as the jet gathers way
-    const e = FRAMES.apache_e.pipes[0], push = smooth(0.35, 0.95, Math.min(1, (s.noz[2] + 0.1) / 1.6)) * s.thr + s.ab * 0.5; if (e && push > 0.08) { M.makeRotationX(Math.PI / 2).setPosition(e[0], e[1], e[2]).premultiply(g.matrixWorld); this.plumes.put(M, 1.6 + 5 * push, JET.r * 1.15, clamp(0.45 + push * 0.6, 0, 1), 0.9 + (id % 5) * 0.13); }
+    const e = j.pipe, push = smooth(0.35, 0.95, Math.min(1, (s.noz[K.length - 1] + 0.1) / 1.6)) * s.thr + s.ab * 0.5; if (push > 0.08) { M.makeRotationX(Math.PI / 2).setPosition(e[0], e[1], e[2]).premultiply(g.matrixWorld); this.plumes.put(M, 1.6 + 5 * push, j.r * 1.15, clamp(0.45 + push * 0.6, 0, 1), 0.9 + (id % 5) * 0.13); }
+    if (j.lift) { const k = s.thr * (1 - smooth(0.25, 1.1, s.noz[0])); if (k > 0.06) { M.makeTranslation(...j.lift).premultiply(g.matrixWorld); this.plumes.put(M, 0.5 + 1.9 * k, 0.17, clamp(0.3 + k, 0, 1), 1.3 + (id % 5) * 0.13); } }
     if (far < 300 && h.every('jl' + id, 0.09, dt)) { A.set(0, 1.2, -1.2).applyMatrix4(g.matrixWorld); const k = 0.5 + s.thr * 0.6 + s.ab * 0.8; h.light(A.x, A.y - 1.5, A.z, 15, [1.5 * k, 1.05 * k, 2.1 * k], 0.12); }
   }
   /** Hard turns wring the water out of the air at wingtips and blade tips. */
   private vapour(s: Fly, v: Craft, g: THREE.Group, turn: number, fr: number, dt: number) {
     if (Math.abs(turn) * fr < 0.42 && s.ax > -6) return; const id = v.u.id; if (!this.h.every('tv' + id, 0.035, dt)) return; const c = s.f.discs[0], o = c && c.R > 3 ? v.parts[c.part] : null, S = Math.sign(s.r) || 1;
-    if (o) { const a = Math.random() * 1.2 - 0.6; A.set(o.position.x + Math.cos(a) * c.R * S, o.position.y + 0.25, o.position.z + Math.sin(a) * c.R); } else if (v.parts.nozFL) A.set((Math.random() < 0.5 ? 1 : -1) * JET.tip[0], JET.tip[1], JET.tip[2]); else return; A.applyMatrix4(g.matrixWorld); this.h.fx('x_tip_vapour', A.x, A.y, A.z, 1);
+    if (o) { const a = Math.random() * 1.2 - 0.6; A.set(o.position.x + Math.cos(a) * c.R * S, o.position.y + 0.25, o.position.z + Math.sin(a) * c.R); } else if (JETS[v.key]) { const t = JETS[v.key].tip; A.set((Math.random() < 0.5 ? 1 : -1) * t[0], t[1], t[2]); } else return; A.applyMatrix4(g.matrixWorld); this.h.fx('x_tip_vapour', A.x, A.y, A.z, 1);
   }
   /** Fans swing with the push asked of them: forward to go, back to stop, one against the other to turn. */
   private fansTilt(s: Fly, P: Craft['parts'], turn: number, fr: number, air: number, slow: number, T: number, id: number, dt: number) {
@@ -156,7 +157,7 @@ export class Flight {
     }
     if (!s.f.discs.length) { if (P.rotor) P.rotor.rotation.y = (s.ph * 23) % 6.2831853; if (P.tailrotor) P.tailrotor.rotation.x = (s.ph * 47) % 6.2831853; for (const [k, d] of [['rotL', -1], ['rotR', 1]] as const) if (P[k]) P[k].rotation.y = (s.ph * 38 * d) % 6.2831853; }
   }
-  private hang(s: Fly, v: Craft, g: THREE.Group, T: number) { s.f.rails.forEach((q, i) => { if (T - s.gone[i] < REFILL) return; M.makeTranslation(...q.at).premultiply(g.matrixWorld); this.stores[q.kind].put(M, 0.4, v.obj.y, v.obj.z * 0.6); }); }
+  private hang(s: Fly, v: Craft, g: THREE.Group, T: number) { const off = g.userData.fired as number[] | undefined; /* tubes x-guided.ts has just fired from */ if (off?.length) { for (const i of off) s.gone[i] = T; off.length = 0; } s.f.rails.forEach((q, i) => { if (T - s.gone[i] < REFILL) return; M.makeTranslation(...q.at).premultiply(g.matrixWorld); this.stores[q.kind].put(M, 0.4, v.obj.y, v.obj.z * 0.6); }); }
   private wounded(w: Frame['wounds'][number]) { return w.up ? Q.setFromEuler(E.set(0, 0, Math.PI / 2)).multiply(Q2.setFromAxisAngle(A.set(1, 0, 0), w.yaw)) : Q.setFromAxisAngle(UP, w.yaw); }
   private scars(s: Fly, v: Craft, g: THREE.Group) { for (let i = 0; i < s.torn; i++) { const q = s.f.wounds[i]; M.compose(A.set(...q.at), this.wounded(q), B.setScalar(q.s)).premultiply(g.matrixWorld); this.torn.put(M, 0.5, 2, 0.5); } }
   /** Struck: it staggers, and if that was enough, a panel goes. */
@@ -201,7 +202,7 @@ export class Flight {
     const how = plan(u, h); g.userData.busy = true; if (P.tailrotor && how.way !== 'career') P.tailrotor.visible = false; if (P.stores) P.stores.visible = false; if (P.glass) P.glass.visible = false; v.obj.z = 1; g.updateMatrixWorld(true); A.set(...s.f.engine).applyMatrix4(g.matrixWorld); const e = C.copy(A);
     this.h.fx(h > 4 ? 'explosion_air' : 'explosion_vehicle', e.x, e.y, e.z, h > 4 ? 0.75 : 1); const n = h > 4 ? 3 : 2; for (let i = 0; i < n; i++) this.throw(e, v, i ? 0 : 2, 0.7 + Math.random() * 0.6, 8, i === 0); if (P.tailrotor && how.way !== 'career') { B.setFromMatrixPosition(P.tailrotor.matrixWorld); const at = B.clone(); this.throw(at, v, 1, 0.45, 9); this.h.fx('explosion_small', at.x, at.y, at.z, 0.6); }
     const hd0 = sp > 3 ? Math.atan2(s.vx, s.vz) : u.rot; let hd = hd0, far = 0; if (how.way === 'career' && h > 3) { const D = clamp(sp * how.T * 0.8, 26, 62); for (let i = 0; i < 12; i++) { const a = hd0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.42, x = u.x + Math.sin(a) * D, z = u.z + Math.cos(a) * D; if (x < 12 || z < 12 || x > w.map.n * 4 - 12 || z > w.map.n * 4 - 12 || w.nav.bld[cellAt(x, z)] >= 0 || w.nav.bld[cellAt(x + Math.sin(a) * 6, z + Math.cos(a) * 6)] >= 0) continue; hd = a; far = D; break; } }
-    const q: Fall = { way: how.way, hd, far, v, g, f: s.f, key: v.key, t: 0, T: how.T, x: g.position.x, y: g.position.y, z: g.position.z, dx: s.vx * k, dz: s.vz * k, h, yaw: u.rot + s.w, side: u.id % 2 ? 1 : -1, p0: s.p, r0: s.r, down: 0, seed: u.id * 2.17, fans: !!P.fanL || !!P.nozFL, x1: 0, z1: 0 }; if (far) { q.dx = Math.sin(hd) * far; q.dz = Math.cos(hd) * far; } q.x1 = q.x + q.dx; q.z1 = q.z + q.dz; this.falls.push(q);
+    const q: Fall = { way: how.way, hd, far, v, g, f: s.f, key: v.key, t: 0, T: how.T, x: g.position.x, y: g.position.y, z: g.position.z, dx: s.vx * k, dz: s.vz * k, h, yaw: u.rot + s.w, side: u.id % 2 ? 1 : -1, p0: s.p, r0: s.r, down: 0, seed: u.id * 2.17, fans: !!P.fanL || !!JETS[v.key], x1: 0, z1: 0 }; if (far) { q.dx = Math.sin(hd) * far; q.dz = Math.cos(hd) * far; } q.x1 = q.x + q.dx; q.z1 = q.z + q.dz; this.falls.push(q);
   }
   private drop(q: Fall, dt: number) {
     const w = this.h.world(), g = q.g, P = q.v.parts, f = q.f, H = this.h; q.t += dt; const k = clamp(q.t / q.T, 0, 1), side = q.side, y1 = w.ground(q.x1, q.z1), lay = q.fans ? -0.05 : 0.02;
@@ -209,6 +210,8 @@ export class Flight {
       const glide = off ? k * (1.25 - 0.25 * k) : 1 - (1 - k) ** 2, r = Math.sin(k * Math.PI) * (tail ? 3.4 : off ? 0.8 : 1.3), a = q.seed + q.t * (tail ? 2.6 : 5) * side, pit = off ? lerp(q.p0, -0.5, smooth(0, 0.28, k)) + 1.25 * smooth(0.3, 0.95, k) : tail ? lerp(q.p0, 0.16, k) + Math.sin(q.t * 3.1) * 0.13 : lerp(q.p0, q.fans ? 0.42 : 0.3, smooth(0, 0.8, k)), rol = off ? Math.sin(q.t * 4.3) * 0.75 * (1 - k * 0.4) + side * 0.3 * k : over ? lerp(q.r0, side * (6.283 + 0.4), smooth(0, 1, k)) : lerp(q.r0, side * (q.fans ? 0.7 : 0.36), smooth(0, 0.9, k)) + Math.sin(q.t * 9) * 0.07;
       g.position.set(lerp(q.x, q.x1, glide) + Math.cos(a) * r, lerp(q.y, y1 + 0.5, tail ? k * k * 0.72 + k * 0.28 : off ? k ** 2.6 : k * k * 0.9 + k * 0.1) + (off ? Math.sin(Math.min(1, k * 1.7) * Math.PI) * Math.min(9, 4 + q.h * 0.2) : 0), lerp(q.z, q.z1, glide) + Math.sin(a) * r); g.rotation.set(pit, spin, rol, 'YXZ'); q.v.obj.z = 1;
       for (const c of f.discs) { const o = P[c.part], b = P[c.blades]; if (!o) continue; if (b) b.layers.set(0); if (c.axis === 'y') o.rotation.y += dt * c.w * c.dir * (1 - k * 0.7) * (c.part === 'rotL' && side > 0 ? 0.1 : 1); } if (P.fanL) { P.fanL.rotation.x = lerp(P.fanL.rotation.x, side > 0 ? 1.4 : -0.3, dt * 3); P.fanR.rotation.x = lerp(P.fanR.rotation.x, side > 0 ? -0.3 : 1.4, dt * 3); }
+      // shot-down jets: one side's nozzles swing loose and go out, the other side's cough flame until it is down
+      const J = JETS[q.key]; if (J && lost) { g.updateMatrixWorld(true); J.noz.forEach((n, i) => { const o = P[n]; if (!o) return; const dead = (i % 2 === 0) === side > 0; o.rotation.x = lerp(o.rotation.x, dead ? -0.45 : 1.1, Math.min(1, dt * 3)); const c = (1 - k * 0.6) * Math.max(0, 0.45 + 0.55 * Math.sin(q.t * 23 + i) * Math.sin(q.t * 7.3)); if (dead || !g.visible || c < 0.1) return; M.makeTranslation(0, -J.mouth, 0).premultiply(o.matrixWorld); this.plumes.put(M, 0.6 + 2.2 * c, J.r * 0.92, c * 0.6, i * 0.21); }); }
       if (q.h > 3 && g.visible) { g.updateMatrixWorld(true); A.set(...f.engine).applyMatrix4(g.matrixWorld); const id = 'fd' + q.seed; if (H.every(id, 0.035, dt)) { H.fx('wreck_smoke', A.x, A.y, A.z, 0.95); H.fx('fire_ground', A.x, A.y, A.z, 0.6); } if (H.every(id + 'l', 0.08, dt)) H.light(A.x, A.y, A.z, 26, [6, 2.6, 0.6], 0.14); }
       if (k >= 1) this.crash(q, y1); return;
     }

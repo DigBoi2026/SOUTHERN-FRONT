@@ -3,14 +3,14 @@
 import { CELL, N, SIZE, cellOf, clamp, dist, idx, lerp, type Team } from './core';
 import { KINDS } from './maps';
 import { STRIKE_DMG, SUPPORT, type SupportId } from './units';
-import type { Shell, Strike, Unit, World } from './world'; import { drop } from './ghostbat';
+import type { Shell, Strike, Unit, World } from './world'; import { drop } from './ghostbat'; import { stagger } from './stagger';
 
 /** The rounds these supports use. The renderer draws them itself and must not treat them as ordinary shells. */
 export const OWN: ReadonlySet<string> = new Set(['fuel', 'deep', 'pin', 'cessna', 'sea', 'pass', 'napalm', 'guided']);
 /** Seconds the fuel hangs in the air before it lights; seconds from the sub-soil rods going in to the ground letting go; how long a pilotless plane is in sight; how a ship's guns fire: salvos, guns in each, seconds between salvos, metres between the shells of one, and what a shell does. */
 export const MIST = 2.4, HEAVE = 3, FLIGHT = 10, NAVAL = { salvos: 10, guns: 3, gap: 2.9, wide: 24, dmg: 980, blast: 18 };
-/** The low pass: seconds along the line, half its width, and how long a squad in the open is knocked silly. */
-export const PASS = { secs: 0.9, half: 24, stun: 6, inside: 2 };
+/** The low pass: seconds along the line, half its width, and how long a squad in the open shoots badly after it, and one indoors. */
+export const PASS = { secs: 0.9, half: 24, shaken: 8, inside: 3 };
 /** The pulse: how far it reaches, seconds enemy machines stay dead, seconds our own do, and seconds the enemy cannot call support. */
 export const PULSE = { r: 230, foe: 32, own: 6, mute: 45 };
 /** Burning napalm: how much faster it spreads, seconds it keeps that up, and what standing in it costs a second. */
@@ -60,9 +60,9 @@ export function land(w: World, s: Shell): boolean {
   if (s.kind === 'fuel') { // the pressure gets into buildings, trenches and folds of ground alike
     for (const u of [...w.list]) if (u.state === 'garrison') { const d = dist(u.x, u.z, s.x, s.z); if (d < s.r) w.strikeHurt(u, s.dmg * 0.5 * (1 - (d / s.r) * 0.6), s.owner, s.strike, 'fuel-air bomb'); }
     w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'fuel', s.strike);
-  } else if (s.kind === 'deep') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'deep', s.strike); w.crater(s.x, s.z, PIT.r, PIT.deep); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'underground blast'); }
+  } else if (s.kind === 'deep') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'deep', s.strike); w.crater(s.x, s.z, PIT.r, PIT.deep, { owner: s.owner, team: T, st, why: 'underground blast' }); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'underground blast'); }
   else if (s.kind === 'pin') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'rod', s.strike); for (const b of w.buildings) if (!b.dead && dist(b.x, b.z, s.x, s.z) < s.r * 0.9) w.hurtBuilding(b, b.max * 1.2, s.owner, T, st, 'orbital strike'); }
-  else if (s.kind === 'cessna') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'bomb', s.strike); w.crater(s.x, s.z, 13, 3.2); } // half a tonne of plastic, flat on the ground: the hole is wider than the plane was
+  else if (s.kind === 'cessna') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'bomb', s.strike); w.crater(s.x, s.z, 13, 3.2, { owner: s.owner, team: T, st, why: 'air strike' }); } // half a tonne of plastic, flat on the ground: the hole is wider than the plane was
   else if (s.kind === 'sea') { w.explode(s.x, s.z, s.r, s.dmg, s.owner, T, 'arty', s.strike); w.crater(s.x, s.z, 7.5, 2.1); }
   else if (s.kind === 'napalm') napalm(w, s);
   else if (s.kind === 'pass' && st) pass(w, st);
@@ -71,8 +71,8 @@ export function land(w: World, s: Shell): boolean {
 
 function pass(w: World, s: Strike) {
   const dx = s.x2 - s.x, dz = s.z2 - s.z, L = Math.hypot(dx, dz) || 1, off = (x: number, z: number) => { const k = clamp(((x - s.x) * dx + (z - s.z) * dz) / (L * L), 0, 1); return dist(x, z, s.x + dx * k, s.z + dz * k); };
-  let n = 0; for (const u of w.list) { if (!up(u) || off(u.x, u.z) > PASS.half) continue; const foe = u.team !== s.team; if (!foe && w.rules.friendlyFire <= 0) continue; if (u.def.cls === 'inf') { u.sup = 1; u.stun = w.time + (u.state === 'garrison' ? PASS.inside : PASS.stun) * (foe ? 1 : 0.5); if (foe) { n++; (s.hurtIds ??= []).push(u.id); s.hit++; } } else if (u.def.cls === 'air') u.sup = Math.min(1, u.sup + 0.6); }
-  for (const b of w.buildings) if (!b.dead && off(b.x, b.z) < PASS.half + 16) w.note({ t: 'bhit', b: b.id }); if (n) w.award(s.owner, n * 5, null, s.x, s.z, 'Squads stunned');
+  let n = 0; for (const u of w.list) { if (!up(u) || off(u.x, u.z) > PASS.half) continue; const foe = u.team !== s.team; if (!foe && w.rules.friendlyFire <= 0) continue; if (u.def.cls === 'inf') { const k = clamp(((u.x - s.x) * dx + (u.z - s.z) * dz) / (L * L), 0, 1); stagger(w, u, s.x + dx * k, s.z + dz * k); u.sup = 1; u.shaken = Math.max(u.shaken ?? 0, w.time + (u.state === 'garrison' ? PASS.inside : PASS.shaken) * (foe ? 1 : 0.5)); if (foe) { n++; (s.hurtIds ??= []).push(u.id); s.hit++; } } else if (u.def.cls === 'air') { u.sup = Math.min(1, u.sup + 0.6); stagger(w, u); } else if (u.def.cls === 'light') stagger(w, u); }
+  for (const b of w.buildings) if (!b.dead && off(b.x, b.z) < PASS.half + 16) w.note({ t: 'bhit', b: b.id }); if (n) w.award(s.owner, n * 5, null, s.x, s.z, 'Squads scattered');
 }
 
 function napalm(w: World, s: Shell) {
@@ -96,7 +96,7 @@ function spread(w: World, c: number, o: { until: number; owner: number; team: Te
 /** The Pact's last weapon. Nothing is blown up: engines stop, aircraft fall, drones drop, and the other side's radios go quiet. */
 export function pulse(w: World, s: Strike) {
   const T = s.team, R = s.r; w.zone('emp', s.x, s.z, R, 1.5, T, s.owner); let n = 0;
-  for (const u of [...w.list]) { if (u.state === 'dead' || u.def.cls === 'inf' && !u.def.beast && !u.def.pact || dist(u.x, u.z, s.x, s.z) > R) continue; const foe = u.team !== T; if (u.def.cls === 'inf') { if (foe) { u.sup = 1; u.stun = w.time + 5; } continue; } if (foe) n++; if (foe && u.def.cls === 'air' && u.lift < 0.5 && !w.mission) { w.strikeHurt(u, 99999, s.owner, s.id, 'electromagnetic pulse'); continue; } if (foe) (s.hurtIds ??= []).includes(u.id) || (s.hurtIds!.push(u.id), s.hit++); u.emp = Math.max(u.emp, w.mission ? (foe ? 16 : 8) : foe ? PULSE.foe : PULSE.own); }
+  for (const u of [...w.list]) { if (u.state === 'dead' || u.def.cls === 'inf' && !u.def.beast && !u.def.pact || dist(u.x, u.z, s.x, s.z) > R) continue; const foe = u.team !== T; if (u.def.cls === 'inf') { if (foe) { u.sup = 1; u.shaken = w.time + 5; stagger(w, u); } continue; } if (foe) n++; if (foe && u.def.cls === 'air' && u.lift < 0.5 && !w.mission) { w.strikeHurt(u, 99999, s.owner, s.id, 'electromagnetic pulse'); continue; } if (foe) (s.hurtIds ??= []).includes(u.id) || (s.hurtIds!.push(u.id), s.hit++); u.emp = Math.max(u.emp, w.mission ? (foe ? 16 : 8) : foe ? PULSE.foe : PULSE.own); }
   if (!w.mission) { for (const z of w.zones) if (z.kind === 'drone' && z.team !== T && dist(z.x, z.z, s.x, s.z) < R + z.r) z.t = Math.min(z.t, w.time + 0.2); for (const b of w.bees) if (b.team !== T && dist(b.x, b.z, s.x, s.z) < R) b.die = Math.min(b.die, w.time); drop(w, T, s.x, s.z, R); for (const c of w.cmds) if (c.team !== T) for (const id of Object.keys(SUPPORT) as SupportId[]) c.supCd[id] = Math.max(c.supCd[id] ?? 0, PULSE.mute); if (w.powered) { w.powered = false; w.note({ t: 'power', on: false }); } w.moment('A pulse goes off high over the front. Everything electric stops.', 6); }
   w.award(s.owner, n * 12, null, s.x, s.z, 'Pulse'); w.note({ t: 'boom', x: s.x, y: w.ground(s.x, s.z) + 40, z: s.z, size: 'air', r: 10 });
 }

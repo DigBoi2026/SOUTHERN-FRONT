@@ -1,4 +1,4 @@
-import { CELL, N, cellOf, idx, clamp } from './core';
+import { CELL, N, SIZE, cellOf, idx, clamp } from './core';
 import { KINDS, S, type BuildingKind, type MapData } from './maps';
 
 const dist2 = (a: number[], b: number[]) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
@@ -125,8 +125,10 @@ export function validateMap(m: MapData): string[] {
     if (!nav.passable(k, c.x, c.z)) err.push(`${p.name} circle ${c.x},${c.z} centre is blocked for ${k ? 'vehicles' : 'infantry'}`);
     for (const [i, b] of m.bases.entries()) if (!nav.path(k, b.x, b.z, c.x, c.z)) err.push(`base ${i} cannot reach ${p.name} (${k ? 'vehicles' : 'infantry'})`);
   }
-  if (m.owners) { const h = [0, 1].map(T => { const p = m.points[m.owners!.indexOf(T as 0 | 1)], b = m.bases[T]; return p ? len(nav.path(1, b.x, b.z, p.circles[0].x, p.circles[0].z), b) : 0; }); if (Math.abs(h[0] - h[1]) / Math.max(1, h[0], h[1]) > 0.12) err.push(`home points are ${h[0].toFixed(0)} m and ${h[1].toFixed(0)} m from their bases (limit 12% apart)`); }
-  for (const [i, p] of m.points.entries()) { const skip = (m.owners?.[i] ?? -1) >= 0, L = m.bases.map(b => p.circles.reduce((s, c) => s + len(nav.path(1, b.x, b.z, c.x, c.z), b), 0) / p.circles.length); if (!skip && Math.abs(L[0] - L[1]) / Math.max(L[0], L[1]) > 0.12) err.push(`${p.name} is ${L[0].toFixed(0)} m from base 0 but ${L[1].toFixed(0)} m from base 1 (limit 12% apart)`);
+  // each side's home point: the one it owns at the start, or where all start neutral the nearest on its own side of the middle, as World.dropZone has it
+  const mid = (p: MapData['points'][number]) => p.circles.reduce((s, c) => s + c.z, 0) / p.circles.length, home = m.owners ? m.bases.map((b, T) => { const own = m.owners!.indexOf(T as 0 | 1); if (own >= 0) return own; const S = b.z > SIZE / 2 ? 1 : -1; let best = -1; m.points.forEach((p, i) => { if ((mid(p) - SIZE / 2) * S > SIZE * 0.12 && (best < 0 || Math.abs(mid(p) - b.z) < Math.abs(mid(m.points[best]) - b.z))) best = i; }); return best; }) : [];
+  if (m.owners) { const h = [0, 1].map(T => { const p = m.points[home[T]], b = m.bases[T]; return p ? len(nav.path(1, b.x, b.z, p.circles[0].x, p.circles[0].z), b) : 0; }); if (Math.abs(h[0] - h[1]) / Math.max(1, h[0], h[1]) > 0.12) err.push(`home points are ${h[0].toFixed(0)} m and ${h[1].toFixed(0)} m from their bases (limit 12% apart)`); }
+  for (const [i, p] of m.points.entries()) { const skip = home.includes(i), L = m.bases.map(b => p.circles.reduce((s, c) => s + len(nav.path(1, b.x, b.z, c.x, c.z), b), 0) / p.circles.length); if (!skip && Math.abs(L[0] - L[1]) / Math.max(L[0], L[1]) > 0.12) err.push(`${p.name} is ${L[0].toFixed(0)} m from base 0 but ${L[1].toFixed(0)} m from base 1 (limit 12% apart)`);
     const near = m.buildings.filter(b => KINDS[b.kind].cap > 0 && p.circles.some(c => Math.hypot(b.x - c.x, b.z - c.z) < 48)).length; if (near < 2) err.push(`${p.name} has ${near} garrisonable buildings within 48 m, needs 2`); }
   for (const [i, b] of m.bases.entries()) { let bad = 0, n = 0; for (let z = -b.r; z <= b.r; z += 4) for (let x = -b.r; x <= b.r; x += 4) if (x * x + z * z < b.r * b.r) { n++; if (!nav.passable(1, b.x + x, b.z + z)) bad++; } if (bad / n > 0.3) err.push(`base ${i} drop zone is ${(bad / n * 100).toFixed(0)}% blocked (limit 30%)`); }
   for (const [i, v] of m.h.entries()) if (!Number.isFinite(v) || v < -20 || v > 70) { err.push(`height ${v} at vertex ${i} out of range -20..70`); break; }

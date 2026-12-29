@@ -1,8 +1,9 @@
-// ARH Tiger (ours) and Harrier (theirs).
+// ARH Tiger (ours) and Talon Interceptor (theirs).
 // The Tiger is an old airframe kept flying: chalked paint, rust round the fasteners, soot down the boom. Wheels at y = 0.
-// The Harrier is the Meridian Pact's interceptor: a thin arrowhead with its two tilting fans tucked behind the barbs and a long laser for a point. It is only seen flying, so its legs are shut away.
+// The Talon is the Meridian Pact's interceptor, the leaner of its two jump jets: a thin arrowhead with a long laser for a point and one long jet nacelle on each side behind the barbs.
+// They stand upright to hover and lie back to fly, with a small lift jet under the point to balance them. The Kestrel, the heavy one, has four short nozzles and pods. It is only seen flying, so its legs are shut away.
 import { Geo, MAT, type Model } from '../render/kit';
-import { airman, panel, stores, swashplate } from '../render/airframe';
+import { JETS, airman, panel, stores, swashplate } from '../render/airframe';
 export const budget = 8500;
 
 export type V = [number, number, number];
@@ -288,9 +289,9 @@ function tiger(r: R): Model {
   };
 }
 
-// ================================================================ HARRIER
+// ================================================================ TALON
 export const GREY = 0x6d6f70, GREY_D = 0x5b5d5f, GREY_L = 0x7b7d7c, IRON = 0x3b3d3f, BLACK = 0x1b1c1e, ORANGE = 0xe0672a, TEAR = 0x2b2d30, GLOW = 0xff8a3c, CORE = 0xffd9a0, LASER = 0xff3a24;
-const FAN: V = [3.5, 2.3, -3.35];
+const TWIN = JETS.tiger_e, SWIVEL: V = [2.66, 2.3, -3.35];
 
 /** The arrowhead, half of it: outline in plan with the height of the edge and the crown above and keel below each station. */
 function arrow(g: Geo): void {
@@ -309,12 +310,12 @@ function arrow(g: Geo): void {
   g.mat(MAT.METAL, IRON); for (const [s, d] of [[f, 1], [e, -1]] as const) face(g, [[-s[3], s[4], s[0]], [s[3], s[4], s[0]], [s[1], s[2], s[0]], [s[5], s[6], s[0]], [-s[5], s[6], s[0]], [-s[1], s[2], s[0]]], [c[0], c[1], s[0] - d]);
 }
 
-function harrierHull(r: R, glass: Geo): Geo {
+function talonHull(r: R, glass: Geo): Geo {
   const g = new Geo(); arrow(g);
-  // spine and engine: runs on aft between the fans to one flat nozzle
+  // spine and engine: runs on aft between the nacelles to one flat nozzle
   g.mat(MAT.PAINT, GREY); loft(g, [slab(-5.6, 1.88, 2.44, 0.6, 0.48, 0.14), slab(-4.2, 1.66, 2.64, 0.72, 0.5, 0.18), slab(-2.4, 1.46, 2.84, 0.78, 0.5, 0.2), slab(-0.7, 1.42, 2.86, 0.7, 0.48, 0.18)]);
   g.mat(MAT.PAINT, TEAR); loft(g, [slab(-5.3, 2.44, 2.54, 0.14, 0.05, 0.03), slab(-3.4, 2.66, 2.92, 0.2, 0.07, 0.04), slab(-0.6, 2.76, 3.06, 0.28, 0.1, 0.05), slab(0.36, 2.7, 3.03, 0.36, 0.16, 0.05)]);   // dorsal blade
-  // barbs: thin wings swept from the edge of the arrowhead, ending ahead of the fans
+  // barbs: thin wings swept from the edge of the arrowhead, ending ahead of the nacelles
   g.mirror(() => {
     const top: V[] = [[1.35, 2.28, 2.0], [4.35, 2.02, -1.15], [4.45, 2.02, -1.55], [3.3, 2.12, -1.28], [1.7, 2.3, -0.85]], w = (k: number): V[] => top.map(([x, y, z], i) => [x, y - (i === 1 || i === 2 ? 0.03 : k), z]);
     g.mat(MAT.PAINT, GREY); solid(g, top, w(0.09));
@@ -328,9 +329,9 @@ function harrierHull(r: R, glass: Geo): Geo {
     g.mat(MAT.METAL, BLACK).box(0.86, 2.6, 0.71, 0.48, 0.32, 0.02); g.mat(MAT.METAL, IRON); for (const x of [0.76, 0.96]) g.box(x, 2.6, 0.72, 0.025, 0.32, 0.02); g.mat(MAT.PAINT, GREY_L).box(0.86, 2.8, 0.78, 0.54, 0.035, 0.28);
     // pulse emitters in the wing roots
     g.mat(MAT.METAL, IRON).cyl(1.62, 2.17, 1.7, 0.1, 0.07, 1.1, 'z', 8).mat(MAT.METAL, BLACK).cyl(1.62, 2.16, 2.3, 0.05, 0.05, 0.4, 'z', 8).mat(MAT.LIGHT, LASER).cyl(1.62, 2.16, 2.51, 0.035, 0.035, 0.03, 'z', 6);
-    // arms out to the fans: short wings of their own, broad at the root
+    // arms out to the nacelles: short wings of their own, broad at the root
     g.mat(MAT.PAINT, GREY_D); solid(g, [[0.6, 2.44, -2.45], [0.6, 2.46, -4.3], [0.6, 2.16, -4.3], [0.6, 2.16, -2.45]], [[2.0, 2.37, -3.02], [2.0, 2.37, -3.72], [2.0, 2.24, -3.72], [2.0, 2.24, -3.02]]);
-    g.mat(MAT.METAL, IRON).cyl(1.98, FAN[1], FAN[2], 0.15, 0.14, 0.16, 'x', 10);
+    g.mat(MAT.METAL, IRON).cyl(1.98, SWIVEL[1], SWIVEL[2], 0.15, 0.14, 0.16, 'x', 10);
     // ventral blades: short, splayed, swept well back
     const A: V[] = [[0.58, 1.72, -3.5], [0.58, 1.84, -5.3], [0.98, 1.18, -5.85], [0.98, 1.18, -5.05]], on = (u: number, v: number): V => [0, 1, 2].map(i => (A[0][i] * (1 - u) + A[1][i] * u) * (1 - v) + (A[3][i] * (1 - u) + A[2][i] * u) * v + (i ? 0 : 0.012)) as V;
     g.mat(MAT.PAINT, GREY); solid(g, A, A.map(([x, y, z]): V => [x - 0.05, y, z])); g.mat(MAT.FLAT, ORANGE); face(g, [on(0.25, 0.3), on(0.45, 0.3), on(0.45, 0.85), on(0.25, 0.85)], [0, 2, -4.8]);
@@ -349,7 +350,7 @@ function harrierHull(r: R, glass: Geo): Geo {
   // nozzle
   g.mat(MAT.METAL, IRON).box(0, 2.16, -5.7, 1.05, 0.56, 0.3, { bevel: 0.08 }).mat(MAT.LIGHT, GLOW).box(0, 2.16, -5.86, 0.8, 0.3, 0.03).mat(MAT.LIGHT, CORE).box(0, 2.16, -5.88, 0.5, 0.12, 0.03);
   for (const y of [2.44, 1.88]) g.mat(MAT.METAL, 0x4b4844).box(0, y, -6.0, 1.0, 0.05, 0.55, { rx: y > 2.1 ? -0.14 : 0.14 });
-  // lift jets under the point balance the fans at the back
+  // lift jets under the point balance the nacelles at the back
   g.mat(MAT.METAL, IRON).cyl(0, 1.49, 3.1, 0.22, 0.27, 0.08, 'y', 10).mat(MAT.LIGHT, GLOW).cyl(0, 1.445, 3.1, 0.17, 0.17, 0.02, 'y', 10);
   // fork that holds the laser
   g.mirror(() => { g.mat(MAT.PAINT, GREY_D); solid(g, [[0.13, 1.98, 5.4], [0.3, 1.94, 5.2], [0.3, 1.68, 5.2], [0.13, 1.64, 5.4]], [[0.15, 1.92, 6.5], [0.23, 1.9, 6.45], [0.23, 1.74, 6.45], [0.15, 1.72, 6.5]]); });
@@ -369,38 +370,34 @@ function lance(): Geo {
   g.mat(MAT.METAL, BLACK).cyl(0, 0, 2.95, 0.12, 0.09, 0.24, 'z', 8).mat(MAT.LIGHT, LASER); disc(g, 0, 0, 3.075, 0.06, 8);
   return g;
 }
-/** Left tilt fan, origin on the tilt axis at the middle of the duct; -X is inboard. Lean and sharp, with a blade of a winglet. */
-function harrierFan(): Geo {
-  const g = new Geo();
-  turned(g, [[1.34, -0.3], [1.44, -0.07], [1.44, 0.07], [1.38, 0.2], [1.29, 0.19], [1.24, 0.08], [1.24, -0.2], [1.28, -0.3]], 24, (i, j) => { const tip = j < 4 || j > 20; if (i === 2) g.mat(tip ? MAT.FLAT : MAT.PAINT, tip ? ORANGE : GREY_L); else if (i === 3) g.mat(MAT.PAINT, GREY_L); else if (i === 6) g.mat(MAT.LIGHT, GLOW); else if (i > 3) g.mat(MAT.METAL, BLACK); else g.mat(MAT.PAINT, i ? GREY : GREY_D); });
-  g.mat(MAT.METAL, IRON).cyl(0, -0.13, 0, 0.17, 0.28, 0.26, 'y', 10).mat(MAT.LIGHT, CORE).cyl(0, -0.28, 0, 0.12, 0.15, 0.06, 'y', 10);
-  for (let i = 0; i < 3; i++) g.push(0, 0, 0, 0, Math.PI / 2 + (i * Math.PI * 2) / 3).mat(MAT.PAINT, GREY_D).box(0, -0.15, 0.76, 0.05, 0.13, 1.0).pop();
-  g.mat(MAT.PAINT, GREY_D).box(-1.44, 0, 0, 0.14, 0.2, 0.8, { bevel: 0.06 });
-  g.mat(MAT.PAINT, GREY); solid(g, [[1.36, 0.05, 0.5], [1.36, -0.05, 0.5], [1.36, -0.05, -0.55], [1.36, 0.05, -0.55]], [[1.93, 0.36, -1.0], [1.95, 0.345, -1.0], [1.95, 0.345, -1.45], [1.93, 0.36, -1.45]]);
-  g.mat(MAT.LIGHT, LASER).box(1.945, 0.36, -1.22, 0.035, 0.035, 0.3);
+/** Left jet nacelle, standing on its tail as in the hover: intake up, nozzle down. Origin on the swivel; -X is inboard. Turned about X it lies back along the flight. */
+function talonNacelle(): Geo {
+  const g = new Geo(), M = TWIN.mouth, R = TWIN.r, S = 18;
+  // one long skin, open at both ends: petals, hot collar, barrel, orange band, intake lip, and back down the dark inside
+  turned(g, [[R + 0.03, -M], [0.45, -M + 0.34], [0.48, -M + 0.4], [0.52, -0.5], [0.53, 0.55], [0.51, 0.72], [0.45, 1.16], [0.38, 1.24], [0.34, 1.14], [0.33, 0.6], [0.3, -M + 0.4], [R, -M]], S, (i, j) => {
+    if (i === 0) g.mat(MAT.METAL, j % 2 ? 0x5d4a38 : 0x3f444e); else if (i === 1) g.mat(MAT.METAL, BLACK); else if (i === 2) g.mat(MAT.METAL, j % 3 ? 0x66605a : 0x56504a); else if (i === 4) g.mat(MAT.FLAT, ORANGE); else if (i < 6) g.mat(MAT.PAINT, i === 5 ? GREY_L : j > 2 && j < 8 ? GREY_D : GREY); else if (i === 6) g.mat(MAT.METAL, 0x8b8e90); else if (i === 10) g.mat(MAT.METAL, 0x2a211c); else g.mat(MAT.METAL, BLACK);
+  });
+  g.mat(MAT.FLAT, 0x0c0d0f).cyl(0, 0.66, 0, 0.34, 0.34, 0.03, 'y', S).mat(MAT.METAL, IRON).cyl(0, 0.98, 0, 0.17, 0.02, 0.62, 'y', 10);   // a smooth shock cone stands in the intake: nothing in there turns
+  g.mat(MAT.LIGHT, GLOW).cyl(0, -M + 0.42, 0, 0.31, 0.31, 0.03, 'y', S).mat(MAT.LIGHT, CORE).cyl(0, -M + 0.4, 0, 0.17, 0.17, 0.03, 'y', 10);
+  // bearing on the arm, a rib down the outside and a small swept fin
+  g.mat(MAT.METAL, IRON).cyl(-0.54, 0, 0, 0.26, 0.24, 0.16, 'x', 12).mat(MAT.PAINT, GREY_D).box(0.52, -0.08, 0, 0.1, 1.0, 0.2, { bevel: 0.03 });
+  g.mat(MAT.PAINT, GREY); solid(g, [[0.5, 0.1, -0.03], [0.5, 0.1, 0.03], [0.5, -0.75, 0.03], [0.5, -0.75, -0.03]], [[0.98, -0.62, -0.012], [0.98, -0.62, 0.012], [0.98, -0.95, 0.012], [0.98, -0.95, -0.012]]);
+  g.mat(MAT.LIGHT, LASER).box(0.985, -0.78, 0, 0.03, 0.26, 0.03);
   return g;
 }
-function harrierBlades(b: Geo): Geo {
-  const g = new Geo().mat(MAT.METAL, IRON).cyl(0, 0, 0, 0.25, 0.23, 0.08, 'y', 10).mat(MAT.FLAT, ORANGE).cyl(0, 0.11, 0, 0.23, 0.03, 0.14, 'y', 10);
-  const s = (x: number, c: number, p: number, sw: number): V[] => { const C = Math.cos(p) * c, S = Math.sin(p) * c; return [[x, S, C + sw], [x, 0.02, sw], [x, -S, -C + sw], [x, -0.02, sw]]; };
-  for (let i = 0; i < 9; i++) { b.push(0, 0, 0, 0, (i / 9) * Math.PI * 2).mat(MAT.RUBBER, 0x242628); solid(b, s(0.2, 0.11, 0.6, 0), s(0.7, 0.16, 0.42, 0.05)); solid(b, s(0.7, 0.16, 0.42, 0.05), s(1.19, 0.13, 0.28, -0.12)); b.pop(); }
-  return g;
-}
-function harrier(r: R): Model {
-  const fan = harrierFan(), van = new Geo(), rot = harrierBlades(van), glass = new Geo();
+function talon(r: R): Model {
+  const nac = talonNacelle(), glass = new Geo();
   return {
     parts: [
-      { name: 'hull', geo: harrierHull(r, glass) },
+      { name: 'hull', geo: talonHull(r, glass) },
       { name: 'gun', geo: lance(), pivot: [0, 1.82, 6.2], parent: 'hull' },
-      { name: 'fanL', geo: fan, pivot: FAN, parent: 'hull' },
-      { name: 'fanR', geo: flip(fan), pivot: [-FAN[0], FAN[1], FAN[2]], parent: 'hull' },
-      { name: 'rotL', geo: rot, pivot: [0, 0.04, 0], parent: 'fanL' },
-      { name: 'rotR', geo: flip(rot), pivot: [0, 0.04, 0], parent: 'fanR' },
-      { name: 'vanL', geo: van, parent: 'rotL' }, { name: 'vanR', geo: flip(van), parent: 'rotR' }, { name: 'glass', geo: glass, parent: 'hull' },
+      { name: 'nacL', geo: nac, pivot: SWIVEL, parent: 'hull' },
+      { name: 'nacR', geo: flip(nac), pivot: [-SWIVEL[0], SWIVEL[1], SWIVEL[2]], parent: 'hull' },
+      { name: 'glass', geo: glass, parent: 'hull' },
     ],
     muzzles: [{ part: 'gun', at: [0, 0, 3.1] }, { part: 'hull', at: [1.62, 2.16, 2.55] }, { part: 'hull', at: [-1.62, 2.16, 2.55] }],
     exhaust: [0, 2.16, -6.2],
   };
 }
 
-export const models: Record<string, (r: () => number) => Model> = { tiger, tiger_e: harrier };
+export const models: Record<string, (r: () => number) => Model> = { tiger, tiger_e: talon };

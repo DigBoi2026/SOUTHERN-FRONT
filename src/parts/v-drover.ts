@@ -1,12 +1,13 @@
 // Drover APC: the Meridian Pact's hover carrier. Long shallow wedge and slab sides, carried like a catamaran on two long pontoons:
-// a turbine intake in the nose of each, repulsor slots along its flank, a vaned thrust nozzle at its tail.
+// two ducted lift fans outboard of each, an intake in its nose, lit slots along its flank, a vaned outlet at its tail.
 import { Geo, MAT, type Model } from '../render/kit';
+import { duct } from './v-m113';
 
 export const budget = 8500;
 
 type V = [number, number, number];
 const PAINT = 0x6d6f70, PANEL = 0x767879, SHADE = 0x5c5e60, DARK = 0x1b1c1d, STEEL = 0x3b3c3d, ORANGE = 0xe0672a, ARC = 0x7cc4ff, BURN = 0xff9a4a;
-const PONTOON = 1.42;
+const PONTOON = 1.42, FAN_X = 2.24, FANS = [1.95, -2.1];
 const ROOF = 2.22, BELT = 1.7, SILL = 1.22, REAR = -3.4;
 const GLACIS = Math.atan2(ROOF - 1.3, 3.45 - 1.15);          // slope of the bow plate
 const LEAN = Math.atan2(1.4 - 1.12, ROOF - BELT);            // lean of the upper side
@@ -42,7 +43,7 @@ function pontoon(g: Geo): void {
   g.mat(MAT.LIGHT, BURN).box(0, 0.67, -3.45, 0.5, 0.26, 0.03);
   g.mat(MAT.METAL, STEEL); for (const x of [-0.16, -0.055, 0.055, 0.16]) g.box(x, 0.67, -3.5, 0.022, 0.28, 0.09, { ry: 0.1 });
   // glowing repulsor slots: along the flank, and in the keel
-  for (let i = 0; i < 5; i++) {
+  for (let i = 1; i < 4; i++) {
     const z = 1.85 - i * 1.0;
     g.mat(MAT.FLAT, DARK).box(0.425, 0.58, z, 0.03, 0.13, 0.8).mat(MAT.LIGHT, ARC).box(0.436, 0.575, z, 0.02, 0.055, 0.7);
     g.mat(MAT.PAINT, PANEL).box(0.435, 0.76, z, 0.035, 0.15, 0.9, { bevel: 0.012 });
@@ -57,6 +58,8 @@ function pontoon(g: Geo): void {
   g.mat(MAT.METAL, 0x88898a).box(0.322, 0.996, -0.3, 0.02, 0.014, 5.0);
   g.mat(MAT.METAL, STEEL); for (const z of [2.36, -2.5]) g.box(0.2, 1.03, z, 0.05, 0.06, 0.16).box(0.2, 1.06, z, 0.06, 0.025, 0.24);
   g.mat(MAT.FLAT, ORANGE).box(0.448, 0.76, 2.42, 0.02, 0.13, 0.1).box(0.448, 0.76, -2.75, 0.02, 0.13, 0.1);
+  // the two lift fans it rides on
+  for (const z of FANS) { g.mat(MAT.PAINT, SHADE).box(0.42, 0.78, z, 0.3, 0.26, 0.62, { bevel: 0.04 }); g.push(FAN_X - PONTOON, 0.8, z); duct(g, 0.5, 0.42, { paint: PAINT, pale: PANEL, dark: SHADE, blades: 6, seg: 14, tick: Math.PI / 2 }); g.pop(); }
   // pylons up into the sill, with a bellows and a feed hose at each
   for (const z of [2.1, 0.65, -1.2, -2.7]) {
     g.mat(MAT.PAINT, SHADE).box(-0.2, 1.1, z, 0.34, 0.3, 0.46, { taper: [0.8, 1.2] });

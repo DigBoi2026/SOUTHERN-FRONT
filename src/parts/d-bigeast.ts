@@ -82,6 +82,15 @@ function kiosk(): Model {
   g.mat(MAT.PMETAL, 0x24304a).box(0, 2.78, 0, 5.8, 0.14, 3.8, { rx: 0.05 }).mat(MAT.PMETAL, 0xc8352b).box(0, 2.5, 2.1, 3.4, 0.07, 1.5, { rx: -0.15 }).mat(MAT.PMETAL, 0x24304a).box(0, 3.2, 1.6, 3.6, 0.8, 0.1); text(g, 'PIES', 0, 3.5, 1.67, 0.125, WHITE);
   g.mat(MAT.TIMBER, 0x9a8462).box(0, 1.28, 1.6, 3.4, 0.08, 0.5).mat(MAT.METAL, GALV).cyl(-0.9, 1.6, 1.5, 0.18, 0.18, 0.5, 'y', 8).mat(MAT.LIGHT, 0xffdca0).box(0, 2.6, 0.2, 2, 0.06, 0.2); return one(g);
 }
+/** Roundabout board facing the driver: white arrows on black, pointing left, on two posts. */
+function chevrons(): Model {
+  const g = new Geo(); g.mat(MAT.METAL, GALV); for (const x of [-1.2, 1.2]) g.box(x, 0.6, 0, 0.09, 1.9, 0.09); g.box(0, 1.15, 0.03, 3.4, 0.9, 0.05).mat(MAT.FLAT, BLACK).box(0, 1.15, 0.07, 3.3, 0.8, 0.03);
+  g.mat(MAT.FLAT, WHITE); for (let i = 0; i < 4; i++) { const x = -1.15 + i * 0.78; g.quad([x - 0.3, 1.15, 0.09], [x + 0.02, 1.15, 0.09], [x + 0.32, 1.5, 0.09], [x, 1.5, 0.09]).quad([x, 0.8, 0.09], [x + 0.32, 0.8, 0.09], [x + 0.02, 1.15, 0.09], [x - 0.3, 1.15, 0.09]); } return one(g);
+}
+/** Curved council flower bed for the roundabout: a brick edge, mulch, and clumps of red and gold. */
+function flowerbed(r: () => number): Model {
+  const g = new Geo(); for (const x of [-1, 0, 1]) { g.push(x * 2.1, 0, -Math.abs(x) * 0.5, 0, x * 0.42).mat(MAT.BRICK, BRICK).box(0, 0.15, 0, 2.3, 0.7, 1.6).mat(MAT.FLAT, 0x4a3a2a).box(0, 0.5, 0, 2.1, 0.06, 1.35); for (let i = 0; i < 10; i++) { const u = -0.9 + (i % 5) * 0.45, v = i > 4 ? 0.35 : -0.35, h = 0.3 + r() * 0.25; g.mat(MAT.LEAF, 0x56783a).box(u, 0.5 + h / 2, v, 0.38, h, 0.42, { taper: [0.6, 0.6] }).mat(MAT.FLAT, i % 2 ? 0xc8352b : 0xe8b52c).box(u, 0.56 + h, v, 0.28, 0.12, 0.3); } g.pop(); } return one(g);
+}
 /** Yard wall, 2.4 m to a panel, brick with a pier and a stone cap. */
 function yardwall(): Model {
   const g = new Geo(); g.mat(MAT.BRICK, 0x984532).box(0, 0.6, 0, 2.42, 2, 0.26).box(-1.02, 0.72, 0, 0.42, 2.24, 0.42).mat(MAT.RENDER, 0xd2c6a8).box(0, 1.65, 0, 2.42, 0.12, 0.36).box(-1.02, 1.89, 0, 0.52, 0.12, 0.52); return one(g);
@@ -104,4 +113,4 @@ function golfcart(): Model {
   g.mat(MAT.FABRIC, 0xc9b98e).box(0, 0.76, -0.45, 1.05, 0.14, 0.5, { bevel: 0.04 }).box(0, 1.08, -0.72, 1.05, 0.5, 0.12, { bevel: 0.04 }); g.mat(MAT.METAL, STEEL); for (const x of [-0.5, 0.5]) for (const [z, h] of [[0.62, 1.2], [-0.8, 1.2]]) g.box(x, 0.65 + h / 2, z, 0.04, h, 0.04); g.box(-0.25, 0.95, 0.42, 0.04, 0.5, 0.04, { rx: -0.5 }); g.mat(MAT.PMETAL, 0x1f5a3c).box(0, 1.88, -0.1, 1.25, 0.08, 1.75, { bevel: 0.03 });
   g.mat(MAT.GLASS, 0xb8ccd0).box(0, 1.3, 0.66, 1, 0.6, 0.02); for (const [x, c] of [[-0.25, 0x27405f], [0.25, 0x7a2528]]) { g.mat(MAT.FABRIC, c).cyl(x, 0.95, -1.12, 0.12, 0.14, 0.85, 'y', 7); g.mat(MAT.METAL, 0xc4c8c8); for (let i = 0; i < 3; i++) g.box(x - 0.05 + i * 0.05, 1.5, -1.12, 0.02, 0.3, 0.02); } g.mat(MAT.LIGHT, 0xfff2cc); for (const x of [-0.38, 0.38]) g.box(x, 0.55, 1.34, 0.16, 0.1, 0.03); return one(g);
 }
-export const models: Record<string, (r: () => number) => Model> = { bigeast_golfflag: golfflag, bigeast_golfcart: golfcart, bigeast_gantry: gantry, bigeast_chimney: chimney, bigeast_mast: mast, bigeast_scoreboard: scoreboard, bigeast_memorial: memorial, bigeast_bricks: bricks, bigeast_tunnel: tunnel, bigeast_footyposts: footyposts, bigeast_floodlight: floodlight, bigeast_coaches: coaches, bigeast_kiosk: kiosk, bigeast_kegs: kegs, bigeast_fishpole: fishpole, fence_brick: yardwall };
+export const models: Record<string, (r: () => number) => Model> = { bigeast_golfflag: golfflag, bigeast_golfcart: golfcart, bigeast_gantry: gantry, bigeast_chimney: chimney, bigeast_mast: mast, bigeast_scoreboard: scoreboard, bigeast_memorial: memorial, bigeast_bricks: bricks, bigeast_tunnel: tunnel, bigeast_footyposts: footyposts, bigeast_floodlight: floodlight, bigeast_coaches: coaches, bigeast_kiosk: kiosk, bigeast_chevrons: chevrons, bigeast_flowerbed: flowerbed, bigeast_kegs: kegs, bigeast_fishpole: fishpole, fence_brick: yardwall };

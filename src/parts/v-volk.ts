@@ -1,6 +1,9 @@
-// Volk hover tank and the older Volk-M (Meridian Pact, fictional). They ride on four ducted fans and a skirt, and carry a twin-rail railgun.
+// Volk hover tank and the older Volk-M (Meridian Pact, fictional). The Volk stands on four swivelling jets, the Volk-M rides on four ducted fans and a skirt;
+// both carry a twin-rail railgun.
 // The idea: a long, empty slab of hull with the crew buried in the bow, and a low faceted block of a turret pushed right to the back.
 import { Geo, MAT, type Model, type Rand } from '../render/kit';
+import { JETGEAR, bells, shoulder } from '../render/jetgear';
+import { duct } from './v-m113';
 
 export const budget = 7500;
 
@@ -55,19 +58,24 @@ function chevron(g: Geo, q: Quad, u: number, v: number, su: number, sv: number, 
 }
 
 const ARC = 0x7cc4ff;
-/** One side of the lift gear at +X: a flexible skirt under the sponson, a glowing slot along its foot, and two ducted fans standing clear of the hull. */
-function hoverGear(g: Geo, reserve: boolean) {
+/** One side of the Volk's belly and jet shoulders at +X: hard armour with air under it, no skirt. */
+function jetGear(g: Geo) {
+  const J = JETGEAR.abrams_e;
+  g.mat(MAT.PAINT, DARK).box(1.32, 0.8, -0.1, 0.72, 0.44, 7.0, { taper: [1.25, 1.02], bevel: 0.04 }).box(1.47, 0.98, -0.1, 0.66, 0.08, 7.3);
+  g.mat(MAT.METAL, STEEL).box(1.18, 0.565, -0.1, 0.34, 0.05, 6.4);
+  // cooling louvres low on the flank between the jets
+  g.mat(MAT.FLAT, 0x121315).box(1.66, 0.79, -0.2, 0.05, 0.24, 3.4); g.mat(MAT.PAINT, PAINT); for (let i = 0; i < 12; i++) g.box(1.69, 0.79, -1.76 + i * 0.284, 0.04, 0.25, 0.09, { ry: 0.5 });
+  for (const at of [J.front, J.rear]) shoulder(g, at, J, 1.72, { paint: PAINT, pale: PALE, dark: DARK });
+}
+/** One side of the Volk-M's lift gear at +X: a flexible skirt under the sponson, a glowing slot along its foot, and two ducted fans standing clear of the hull. */
+function hoverGear(g: Geo) {
   g.mat(MAT.RUBBER, 0x1f2022).box(1.46, 0.66, -0.1, 0.62, 0.62, 7.2, { taper: [0.8, 1.02], bevel: 0.05 }); g.mat(MAT.PAINT, DARK).box(1.47, 0.96, -0.1, 0.66, 0.08, 7.3);
   g.mat(MAT.FLAT, 0x2b2d30); for (let i = 0; i < 9; i++) g.box(1.78, 0.62, -3.3 + i * 0.8, 0.05, 0.5, 0.06);
   g.mat(MAT.LIGHT, ARC).box(1.46, 0.33, -0.1, 0.4, 0.03, 6.6);
   for (const z of [2.55, -2.95]) {
-    const R = reserve ? 0.62 : 0.72, x = 2.02 + R * 0.62, y = 0.98;
+    const R = 0.72, x = 2.02 + R * 0.62, y = 0.98;
     g.mat(MAT.PAINT, DARK).box(1.86, y, z, 0.5, 0.2, 0.7, { bevel: 0.04 });
-    // the duct is a ring of plates, open from above
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, w = (R * Math.PI * 2) / 16 + 0.03; g.mat(MAT.PAINT, i % 4 ? PAINT : PALE).box(x + Math.sin(a) * R, y, z + Math.cos(a) * R, w, 0.44, 0.12, { ry: a, bevel: 0.02 }); }
-    g.mat(MAT.FLAT, 0x101214).cyl(x, y - 0.12, z, R * 0.93, R * 0.93, 0.03, 'y', 16); g.mat(MAT.LIGHT, ARC).cyl(x, y - 0.25, z, R * 0.86, R * 0.7, 0.04, 'y', 16);
-    g.mat(MAT.METAL, 0x6d7175); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; g.box(x + Math.sin(a) * R * 0.48, y + 0.05, z + Math.cos(a) * R * 0.48, 0.17, 0.025, R * 0.8, { ry: a, rz: 0.35 }); }
-    g.mat(MAT.PAINT, DARK).cyl(x, y + 0.08, z, 0.17, 0.12, 0.2, 'y', 8); g.mat(MAT.FLAT, ORANGE).box(x + R * 0.98, y + 0.05, z, 0.05, 0.14, 0.34);
+    g.push(x, y, z); duct(g, R, 0.46, { paint: PAINT, pale: PALE, dark: DARK, blades: 7, seg: 16, tick: Math.PI / 2 }); g.pop();
   }
 }
 /** Slat screen standing off the +X side: horizontal bars on posts. */
@@ -90,7 +98,7 @@ function buildHull(reserve: boolean, r: Rand): Geo {
   // tub and sponsons: two slabs, one laid on the other
   g.mat(MAT.PAINT, DARK).profile([[-3.75, 0.62], [-3.2, 0.44], [2.95, 0.44], [3.92, 0.98], [-3.85, 1.04]], 0, 2.32);
   g.mat(MAT.PAINT, PAINT).profile([[3.98, 0.98], [3.86, 0.88], [3.6, 1.03], [-3.98, 1.03], [-4.0, 1.22], [-3.85, 1.52], [-0.1, 1.52], [2.0, 1.45]], 0, 3.52, { inset: (_z, y) => y > 1.4 ? 0.2 : 0 });
-  g.mirror(() => hoverGear(g, reserve));
+  g.mirror(() => (reserve ? hoverGear(g) : jetGear(g)));
 
   // glacis: a bare central spine between two fields of reactive bricks
   const L: Quad = [on(GLACIS, 0.56, 0.05, 0), on(GLACIS, 1.02, 0.05, 0), on(GLACIS, 1.0, 0.94, 0), on(GLACIS, 0.56, 0.94, 0)];
@@ -254,7 +262,7 @@ function buildGun(g: Geo, reserve: boolean): number {
 function volk(reserve: boolean, r: Rand): Model {
   const hull = buildHull(reserve, r), turret = buildTurret(reserve, r), gun = new Geo(), len = buildGun(gun, reserve);
   return {
-    parts: [{ name: 'hull', geo: hull }, { name: 'turret', geo: turret, pivot: [0, 1.56, -1.55], parent: 'hull' }, { name: 'gun', geo: gun, pivot: [0, 0.42, reserve ? 0.86 : 0.98], parent: 'turret' }],
+    parts: [{ name: 'hull', geo: hull }, { name: 'turret', geo: turret, pivot: [0, 1.56, -1.55], parent: 'hull' }, { name: 'gun', geo: gun, pivot: [0, 0.42, reserve ? 0.86 : 0.98], parent: 'turret' }, ...(reserve ? [] : bells('abrams_e'))],
     muzzles: [{ part: 'gun', at: [0, 0, len] }],
     exhaust: [1.0, 1.16, -4.2],
   };

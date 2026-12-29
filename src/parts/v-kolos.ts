@@ -1,7 +1,8 @@
 // Kolos IFV (Meridian Pact). A battered, buttressed block of armour with a low turret set off to its left,
 // a twin missile box on the inboard side and a full-width rear ramp over a real troop bay.
-// It rides a fat segmented air skirt like a landing hovercraft: one big lift fan sunk in the bow deck, two shrouded thrust fans flanking the ramp.
+// It stands on four swivelling jets at its corners, fed by an intake sunk in the bow deck, with a jet pipe either side of the ramp to push it along.
 import { Geo, MAT, type Model } from '../render/kit';
+import { JETGEAR, band, bells, shoulder } from '../render/jetgear';
 
 export const budget = 8500;
 
@@ -27,33 +28,16 @@ function lathe(g: Geo, loop: [number, number][], seg: number): void {
     }
   }
 }
-/** Fan rotor on the local XZ plane: blades, hub, a dark well behind and a glowing ring at its rim. */
-function rotor(g: Geo, R: number, n: number, deep: number): void {
-  g.mat(MAT.FLAT, 0x101214).cyl(0, -deep, 0, R, R, 0.02, 'y', 18);
-  g.mat(MAT.LIGHT, ARC); lathe(g, [[R * 0.88, -deep + 0.01], [R, -deep + 0.01], [R, -deep + 0.035], [R * 0.88, -deep + 0.035]], 18);
-  g.mat(MAT.METAL, 0x6d7175); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.box(Math.sin(a) * R * 0.54, 0, Math.cos(a) * R * 0.54, R * 0.3, 0.018, R * 0.8, { ry: a, rz: 0.38 }); }
-  g.mat(MAT.PAINT, DARK).cyl(0, 0.02, 0, R * 0.24, R * 0.15, 0.11, 'y', 10);
-}
-/** Air skirt all the way round: separate rubber fingers, each bulging outward, with light leaking from under the hem. */
-function skirt(g: Geo): void {
-  const finger = (x: number, z: number, yaw: number, w: number, top: number, tone: number) => {
-    const k = (top - 0.32) / 0.63, Y = (y: number) => 0.32 + (y - 0.32) * k;
-    g.push(x, 0, z, 0, yaw, 0).mat(MAT.RUBBER, tone).profile([[0, 0.32], [0.36, 0.32], [0.53, Y(0.46)], [0.58, Y(0.64)], [0.5, Y(0.84)], [0.3, top], [0, top]], 0, w, { inset: (_z, y) => y < 0.4 ? 0.055 : y > top - 0.03 ? 0.03 : 0 }).pop();
-  };
-  const tone = (i: number) => (i % 3 === 0 ? 0x2b2c2e : i % 3 === 1 ? 0x242527 : 0x303133), n = 12, L = 6.4 / n;
+/** Belly and jet shoulders: hard plate drawn in under the hull, no skirt. The bells themselves are parts of their own. */
+function jets(g: Geo): void {
+  const J = JETGEAR.redback_e;
+  g.mat(MAT.PAINT, DARK).box(0, 0.66, 0, 3.3, 0.5, 6.7, { taper: [1.06, 1.02], bevel: 0.05 }); g.mat(MAT.FLAT, SOOT).box(0, 0.405, 0, 2.4, 0.03, 6.0);
   g.mirror(() => {
-    for (let i = 0; i < n; i++) finger(1.4, -3.2 + (i + 0.5) * L, Math.PI / 2, L - 0.035, 0.95, tone(i));
-    for (const a of [Math.PI / 6, Math.PI / 3]) { finger(1.4, 3.18, a, 0.33, 0.95, tone(a > 1 ? 1 : 0)); finger(1.4, -3.12, Math.PI - a, 0.33, 0.93, tone(a > 1 ? 0 : 2)); }
-    // clamp rail and its bolts, hem light
-    g.mat(MAT.METAL, STEEL).box(1.93, 0.8, 0, 0.05, 0.05, 6.5); for (let i = 0; i < n; i++) g.box(1.985, 0.63, -3.2 + i * L, 0.02, 0.24, 0.03);
-    g.mat(MAT.LIGHT, ARC).box(1.77, 0.325, 0, 0.09, 0.05, 6.3);
-    finger(1.16, -3.12, Math.PI, 0.46, 0.68, tone(1));
+    // keel runners it settles on, and heat-stained shields inboard of each jet
+    g.mat(MAT.METAL, STEEL).box(1.15, 0.38, 0, 0.2, 0.12, 5.6, { taper: [1, 1.03] });
+    g.mat(MAT.FLAT, 0x121315).box(1.68, 0.68, -0.3, 0.05, 0.2, 3.6); g.mat(MAT.PAINT, SLAB); for (let i = 0; i < 12; i++) g.box(1.71, 0.68, -1.95 + i * 0.3, 0.04, 0.21, 0.1, { ry: 0.5 });
+    for (const at of [J.front, J.rear]) { g.mat(MAT.METAL, 0x6a5344).box(1.7, 0.66, at[2], 0.05, 0.4, 0.95); shoulder(g, at, J, 1.9, { paint: PACT, pale: SLAB, dark: DARK }); }
   });
-  for (let i = 0; i < 5; i++) finger(-1.12 + i * 0.56, 3.18, 0, 0.525, 0.95, tone(i));
-  for (let i = 0; i < 4; i++) finger(-0.7 + i * 0.467, -3.12, Math.PI, 0.435, 0.68, tone(i + 1));
-  g.mat(MAT.LIGHT, ARC).box(0, 0.325, 3.55, 2.7, 0.05, 0.09).box(0, 0.325, -3.49, 2.7, 0.05, 0.09);
-  // underside: closed plenum with a row of repulsor plates
-  g.mat(MAT.FLAT, SOOT).box(0, 0.42, 0, 2.9, 0.1, 6.4); for (const z of [-2, 0, 2]) g.mat(MAT.LIGHT, ARC).cyl(0, 0.36, z, 0.6, 0.6, 0.03, 'y', 14);
 }
 
 function kolosHull(r: () => number): Geo {
@@ -88,16 +72,13 @@ function kolosHull(r: () => number): Geo {
     g.pop();
     // tow eyes and shackles
     g.mat(MAT.METAL, STEEL).box(0.82, 0.92, 3.6, 0.1, 0.26, 0.24).cyl(0.82, 0.9, 3.74, 0.07, 0.07, 0.2, 'x', 8);
-    // shrouded thrust fans flanking the ramp, blowing aft, with rudder vanes
-    g.push(1.6, 1.62, -3.86, -Math.PI / 2, 0, 0);
-    g.mat(MAT.PAINT, SLAB); lathe(g, [[0.45, -0.2], [0.53, -0.2], [0.55, 0.0], [0.51, 0.2], [0.45, 0.2]], 18);
-    g.mat(MAT.PAINT, DARK); lathe(g, [[0.5, -0.06], [0.568, -0.06], [0.568, 0.02], [0.5, 0.02]], 18);
-    rotor(g, 0.45, 7, 0.12);
-    g.pop();
-    g.mat(MAT.PAINT, DARK); for (const x of [-0.24, 0, 0.24]) g.box(1.6 + x, 1.62, -4.03, 0.025, x ? 0.76 : 0.9, 0.12, { ry: 0.12 });
-    g.mat(MAT.METAL, STEEL).box(1.6, 1.62, -4.0, 0.92, 0.035, 0.03);
+    // jet pipe either side of the ramp, blowing aft: a cast collar, heat-stained petals, fire at the bottom of the throat
+    g.push(1.6, 1.62, -3.86, Math.PI / 2, 0, 0);
+    g.mat(MAT.PAINT, SLAB); lathe(g, [[0.3, 0.02], [0.5, 0.02], [0.52, 0.2], [0.3, 0.2]], 14);
+    band(g, [0.38, -0.26], [0.47, 0.04], 14, 1, i => g.mat(MAT.METAL, i % 2 ? 0x8a6a48 : 0x4c4a5c)); band(g, [0.34, -0.26], [0.3, 0.06], 14, -1, () => g.mat(MAT.METAL, 0x2a211c)); band(g, [0.34, -0.26], [0.38, -0.26], 14, -1, () => g.mat(MAT.METAL, 0xa88a62));
+    g.mat(MAT.LIGHT, 0xb9b4ff).cyl(0, 0.06, 0, 0.3, 0.3, 0.03, 'y', 14).mat(MAT.PAINT, DARK).cyl(0, 0.2, 0, 0.4, 0.4, 0.03, 'y', 14); g.pop();
     g.mat(MAT.PAINT, DARK).box(1.4, 1.62, -3.68, 0.6, 0.5, 0.12).box(1.4, 1.1, -3.72, 0.5, 0.16, 0.24, { bevel: 0.03 });
-    g.mat(MAT.FLAT, ORANGE).box(1.6, 2.175, -3.86, 0.3, 0.02, 0.16);
+    g.mat(MAT.FLAT, ORANGE).box(1.6, 2.15, -3.76, 0.3, 0.02, 0.16);
     // tail lamps
     g.mat(MAT.LIGHT, 0xc0281c).box(1.46, 2.36, -3.68, 0.18, 0.09, 0.05); g.mat(MAT.LIGHT, 0xffa84a).box(1.27, 2.36, -3.68, 0.1, 0.09, 0.05);
     // roof lifting eyes
@@ -110,7 +91,7 @@ function kolosHull(r: () => number): Geo {
     // bay benches
     g.mat(MAT.FABRIC, 0x4d4a3c).box(0.76, 1.16, -2.9, 0.38, 0.08, 1.3).box(0.92, 1.6, -2.9, 0.06, 0.5, 1.3);
   });
-  skirt(g);
+  jets(g);
   // --- troop bay shell, dark so the open ramp reads as a doorway ---
   g.mat(MAT.FLAT, 0x232526).box(0, 1.66, -2.215, 1.92, 1.8, 0.03).box(0, 0.765, -2.9, 1.9, 0.03, 1.38);
   g.mat(MAT.LIGHT, 0xb4462e).box(0, ROOF - 0.11, -2.6, 0.3, 0.04, 0.12);
@@ -131,15 +112,16 @@ function kolosHull(r: () => number): Geo {
   g.mat(MAT.FLAT, 0xd8d8d0).box(-0.72, 1.27, 3.868, 0.5, 0.13, 0.015);
   g.mat(MAT.FLAT, SOOT); for (let i = 0; i < 4; i++) g.box(-0.88 + i * 0.105, 1.27, 3.878, i === 1 ? 0.025 : 0.06, 0.08, 0.01);
 
-  // --- roof: driver left, lift fan right ---
+  // --- roof: driver left, jet intake right ---
   g.mat(MAT.PAINT, SLAB).box(0.85, ROOF + 0.04, 2.02, 0.74, 0.09, 0.62);
   g.mat(MAT.METAL, STEEL).box(0.85, ROOF + 0.1, 1.86, 0.28, 0.04, 0.05);
   for (const [x, a] of [[0.58, 0.5], [0.85, 0], [1.12, -0.5]]) { g.push(x, ROOF + 0.08, 2.4, 0, -a, 0); g.mat(MAT.PAINT, DARK).box(0, 0, 0, 0.22, 0.13, 0.13); g.mat(MAT.GLASS, 0x25343a).box(0, 0.01, 0.07, 0.17, 0.075, 0.01); g.pop(); }
   g.mat(MAT.PAINT, DARK).box(-0.72, ROOF + 0.015, 1.76, 1.3, 0.05, 1.3, { bevel: 0.02 });
-  g.push(-0.72, ROOF + 0.07, 1.76);
-  g.mat(MAT.PAINT, SLAB); lathe(g, [[0.53, -0.04], [0.63, -0.04], [0.61, 0.05], [0.55, 0.07]], 18);
-  rotor(g, 0.53, 9, 0.025);
-  g.mat(MAT.METAL, STEEL).box(0, 0.075, 0, 1.12, 0.018, 0.03).box(0, 0.075, 0, 0.03, 0.018, 1.12);   // guard
+  // jet intake: a raked scoop with splitter plates standing in a black mouth, open to the front
+  g.push(-0.72, ROOF + 0.04, 1.76);
+  g.mat(MAT.PAINT, SLAB).profile([[0.42, 0], [0.34, 0.3], [-0.5, 0.06], [-0.55, 0]], 0, 1.04, { inset: (_z, y) => (y > 0.1 ? 0.05 : 0) });
+  g.push(0, 0.15, 0.392, -0.26).mat(MAT.FLAT, 0x0c0d0f).box(0, 0, 0, 0.88, 0.22, 0.02).mat(MAT.METAL, 0x777b7f); for (const x of [-0.3, -0.1, 0.1, 0.3]) g.box(x, 0, 0.02, 0.025, 0.22, 0.05); g.pop();
+  g.mat(MAT.FLAT, SOOT); for (let i = 0; i < 4; i++) g.box(0, 0.2 - i * 0.055, 0.02 - i * 0.14, 0.7, 0.03, 0.05, { rx: -0.27 });
   g.pop();
   g.mat(MAT.METAL, STEEL); for (const x of [-1.3, -0.14]) for (const z of [1.18, 2.34]) g.box(x, ROOF + 0.05, z, 0.05, 0.03, 0.05);
   // exhaust: a cast box on the right flank
@@ -151,7 +133,7 @@ function kolosHull(r: () => number): Geo {
   // turret ring collar
   g.mat(MAT.PAINT, DARK).cyl(0.5, ROOF + 0.03, 0.3, 0.86, 0.82, 0.08, 'y', 20);
 
-  // --- flank stowage: rolled spare skirt right, tow cable and tools left ---
+  // --- flank stowage: rolled heat blanket right, tow cable and tools left ---
   g.mat(MAT.RUBBER, 0x2b2c2e).cyl(-1.7, 2.22, -2.5, 0.13, 0.12, 1.55, 'z', 9);
   g.mat(MAT.METAL, STEEL); for (const z of [-3.0, -2.0]) g.box(-1.7, 2.22, z, 0.3, 0.29, 0.05);
   const cable: [number, number][] = [[1.6, 2.27], [0.95, 2.19], [0.1, 2.27], [-0.8, 2.19], [-1.45, 2.27]];
@@ -236,7 +218,7 @@ export const models: Record<string, (r: () => number) => Model> = {
       { name: 'hull', geo: kolosHull(r) },
       { name: 'ramp', geo: kolosRamp(), pivot: [0, 0.72, -3.66], parent: 'hull' },
       { name: 'turret', geo: kolosTurret(), pivot: [0.5, ROOF, 0.3], parent: 'hull' },
-      { name: 'gun', geo: kolosGun(), pivot: [0, 0.36, 0.95], parent: 'turret' },
+      { name: 'gun', geo: kolosGun(), pivot: [0, 0.36, 0.95], parent: 'turret' }, ...bells('redback_e'),
     ],
     muzzles: [{ part: 'gun', at: [0, 0, 2.98] }, { part: 'turret', at: [-1.16, 0.62, 0.75] }, { part: 'turret', at: [-0.88, 0.62, 0.75] }],
     exhaust: [-1.9, 2.32, 1.32],

@@ -16,14 +16,14 @@ const LINES = {
   none: { calm: ['That was your last unit. Call in more when you are ready.', 'You have nobody left on the ground. Take a moment, then start again.', 'That is all of your units gone. Rebuild when you are ready.'], hard: ['That was the last of them.', 'Nobody left down there. Start again when you can.', 'All gone. We are still here when you are ready.'] },
 };
 
-/** Low wind over open ground, with a fence wire just sounding in the gusts. Twelve seconds, joined end to start. */
+/** Low wind over open ground. Twelve seconds, joined end to start. */
 export const loops = {
   x_lastunit_wind: (sr: number, rnd: () => number) => {
     const n = sr * 12, j = sr, d = new Float32Array(n + j), T = Math.PI * 2; let a = 0, b = 0, c = 0;
     for (let i = 0; i < n + j; i++) {
       const t = i / sr, g = 0.55 + 0.3 * Math.sin((T * t) / 12) + 0.15 * Math.sin((T * t) / 4 + 1), k = (T * (170 + 260 * g)) / sr;
       a += (rnd() * 2 - 1 - a) * k; b += (a - b) * k; c += (b - c) * 0.02;
-      d[i] = (b - c) * g * 2.4 + Math.sin(T * 311 * t + 0.8 * Math.sin((T * t) / 3)) * g * g * g * 0.022;
+      d[i] = (b - c) * g * 2.4;
     }
     const o = new Float32Array(n); let p = 0;
     for (let i = 0; i < n; i++) { const f = i / j; o[i] = f < 1 ? d[i] * Math.sqrt(f) + d[n + i] * Math.sqrt(1 - f) : d[i]; p = Math.max(p, Math.abs(o[i])); }

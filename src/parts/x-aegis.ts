@@ -7,6 +7,7 @@ import type { Unit, World } from '../sim/world';
 import type { Ext } from '../sim/ext';
 import type { ViewApi } from '../render/extview';
 import { Geo, MAT, type Model } from '../render/kit';
+import { duct } from './v-m113';
 import type { SoundApi } from '../ui/exttypes';
 import { SFX_KIT } from './a-sfx';
 import type { Emitter } from '../render/fxtypes';
@@ -16,8 +17,8 @@ const P = 0x5f6468, DK = 0x43474b, OCHRE = 0xb8862e, GLOW = 0x8f9cff;
 function aegis(): Model {
   const g = new Geo();
   g.mat(MAT.PAINT, P).profile([[4.3, 1.1], [3.5, 1.72], [1.3, 1.86], [-3.8, 1.86], [-4.3, 1.4], [-3.9, 0.78], [3.7, 0.72]], 0, 2.5, { inset: (z, y) => (z > 3 ? (z - 3) * 0.3 : 0) + (y < 0.85 ? 0.22 : 0) });
-  g.mirror(() => { // hover pods, and the skirt that hides their fans
-    g.mat(MAT.PAINT, DK).profile([[3.9, 0.7], [3.3, 1.22], [-3.5, 1.28], [-4.1, 0.8], [-3.6, 0.42], [3.4, 0.42]], 1.62, 0.9); g.mat(MAT.LIGHT, 0x7a8cff).box(1.62, 0.4, 0, 0.5, 0.05, 6.2); for (const z of [-2.7, -0.9, 0.9, 2.6]) g.mat(MAT.METAL, 0x2c2e30).cyl(1.62, 1.29, z, 0.32, 0.32, 0.08, 'y', 12).mat(MAT.PAINT, P).box(1.62, 1.33, z, 0.6, 0.03, 0.06);
+  g.mirror(() => { // hover sponsons, with two ducted fans standing out from each
+    g.mat(MAT.PAINT, DK).profile([[3.9, 0.7], [3.3, 1.22], [-3.5, 1.28], [-4.1, 0.8], [-3.6, 0.42], [3.4, 0.42]], 1.62, 0.9); g.mat(MAT.LIGHT, 0x7a8cff).box(1.62, 0.4, 0, 0.5, 0.05, 6.2); for (const z of [-2.5, 2.3]) { g.mat(MAT.PAINT, DK).box(2.1, 0.86, z, 0.3, 0.28, 0.7).push(2.56, 0.88, z); duct(g, 0.56, 0.44, { paint: P, pale: 0x74787a, dark: DK, blades: 6, seg: 12 }); g.pop(); }
     for (let i = 0; i < 5; i++) { const z = -3.3 + i * 0.62; g.mat(MAT.METAL, 0x74787a).cyl(1.06, 2.1, z, 0.22, 0.22, 0.5, 'y', 10).mat(MAT.FLAT, OCHRE).cyl(1.06, 2.2, z, 0.228, 0.228, 0.07, 'y', 10).mat(MAT.LIGHT, GLOW).cyl(1.06, 2.37, z, 0.09, 0.09, 0.05, 'y', 8); }
     g.mat(MAT.PAINT, DK).box(1.06, 1.94, -2.06, 0.62, 0.16, 3.2, { bevel: 0.04 }).mat(MAT.RUBBER, 0x1c1c1c).push(0.72, 2.06, -1.1, 0.3).cyl(0, 0, 0, 0.05, 0.05, 1.7, 'z', 6).pop();
     g.mat(MAT.LIGHT, 0xf2ecd0).box(0.8, 1.2, 4.0, 0.26, 0.09, 0.05).mat(MAT.LIGHT, 0xc02a18).box(0.95, 1.6, -4.12, 0.2, 0.08, 0.05).mat(MAT.METAL, 0x55585a).box(1.18, 1.95, 1.9, 0.05, 0.32, 1.1); });
@@ -35,16 +36,16 @@ export const fx: Record<string, Emitter[]> = {
   x_dome_hit: [{ sprite: 'spark', n: 12, life: [0.12, 0.4], size: [0.4, 0.14], speed: [12, 40], dir: 'fwd', spread: 0.7, drag: 1.6, grav: 8, color: [[0, 0xf4f2ff, 1], [0.5, 0x9ca8ff, 1], [1, 0x5a50e0, 0]], glow: 10 }, { sprite: 'flash', n: 1, life: [0.08, 0.13], size: [2, 4], speed: [0, 0], dir: 'up', spread: 0, color: [[0, 0xc4ccff, 0.9], [1, 0x8090ff, 0]], glow: 6 }],
   x_dome_out: [{ sprite: 'spark', n: 90, life: [0.4, 1.5], size: [0.7, 0.2], speed: [14, 44], dir: 'hemi', spread: 1, drag: 1, grav: 9.8, radius: 20, height: 6, color: [[0, 0xffffff, 1], [0.4, 0xa0acff, 1], [1, 0x4a40c0, 0]], glow: 10 }, { sprite: 'ring', n: 1, life: [0.5, 0.55], size: [18, 46], speed: [0, 0], dir: 'up', spread: 0, floor: true, color: [[0, 0xb0bcff, 0.8], [1, 0x8090ff, 0]] }, { sprite: 'flash', n: 1, life: [0.16, 0.2], size: [30, 44], speed: [0, 0], dir: 'up', spread: 0, height: 6, color: [[0, 0xd0d6ff, 1], [1, 0x8a94ff, 0]], glow: 9 }],
 };
-export const budget = 3000;
+export const budget = 4200;
 const { Take, glide, ad, dec, flat, smooth, LP, HP, BP } = SFX_KIT;
 const TAU = Math.PI * 2;
-/** The bounce: something heavy landing on a stretched skin. The note drops as the skin gives, and the whole of it throbs, quickly at first and then slower: vwomp-womp-womp.
+/** The bounce: something heavy landing on a stretched skin. The note drops as the skin gives, with one deep throb in it that is gone almost at once: a single vwomp. Left to go on throbbing it said wah-wah-wah.
  * f0 to f1 is the fall in pitch, p0 to p1 the throbs a second, len how long it rings. */
 const womp = (sr: number, r: () => number, f0: number, f1: number, p0: number, p1: number, len: number, hard: number) => {
-  const k = new Take(sr, r, len + 0.3), v = k.u(0.9, 1.12), q = k.u(0.88, 1.14), T = len * 0.42, end = (t: number) => 1 - smooth(len * 0.7, len + 0.25, t), f = (t: number) => (f1 + (f0 - f1) * Math.exp(-t / (len * 0.2))) * v;
-  const beat = (t: number) => Math.pow(0.5 + 0.5 * Math.cos(TAU * q * (p1 * t + (p0 - p1) * T * (1 - Math.exp(-t / T)))), 1.6), env = (t: number) => Math.min(1, t / 0.003) * Math.exp(-t / (len * 0.36)) * end(t), g = (t: number) => env(t) * (0.1 + 0.9 * beat(t));
-  k.osc(0, len + 0.25, f, t => 1.1 * g(t)).osc(0, len + 0.25, t => f(t) * 1.51 * (1 + 0.02 * beat(t)), t => 0.42 * g(t) * Math.exp(-t / (len * 0.3))).osc(0, len + 0.25, t => f(t) * 0.5, t => 0.5 * hard * env(t));
-  k.noise(0, len + 0.25, BP, 2.2, t => f(t) * (2 + 3.2 * beat(t)), t => 0.75 * g(t)); // the throb opens and shuts like a mouth, which is what makes it a womp and not a tremolo
+  const k = new Take(sr, r, len + 0.3), v = k.u(0.9, 1.12), q = k.u(0.88, 1.14), T = len * 0.42, end = (t: number) => 1 - smooth(len * 0.7, len + 0.25, t), f = (t: number) => (f1 + (f0 - f1) * Math.exp(-t / (len * 0.07))) * v;
+  const beat = (t: number) => Math.pow(0.5 + 0.5 * Math.cos(TAU * q * (p1 * t + (p0 - p1) * T * (1 - Math.exp(-t / T)))), 1.6), env = (t: number) => Math.min(1, t / 0.003) * Math.exp(-t / (len * 0.36)) * end(t), d = (t: number) => 0.9 * Math.exp(-t / (len * 0.12)), g = (t: number) => env(t) * (1 - d(t) + d(t) * beat(t));
+  k.osc(0, len + 0.25, f, t => 1.1 * g(t)).osc(0, len + 0.25, t => f(t) * 1.51, t => 0.42 * g(t) * Math.exp(-t / (len * 0.3))).osc(0, len + 0.25, t => f(t) * 0.5, t => 0.5 * hard * env(t));
+  k.noise(0, len + 0.25, LP, 0.7, flat(f1 * 5 + 160), t => 0.9 * g(t)); // the throb is in the loudness alone: a filter opening and shutting with it says "wah"
   return k.noise(0, 0.06, BP, 0.9, flat(1900 - 900 * hard), ad(0.0008, 0.012, 0.7 + 0.5 * hard)).noise(0, 0.25, LP, 0.8, flat(150), ad(0.002, 0.07, 1.3 * hard)).space(0.16, 0.5 + 0.7 * hard, 1900).out(1.15 + 0.4 * hard, 0.14, 26);
 };
 export const sounds: Record<string, (sr: number, r: () => number) => Float32Array> = {
@@ -53,8 +54,8 @@ export const sounds: Record<string, (sr: number, r: () => number) => Float32Arra
   ...Object.fromEntries([0, 1, 2].map(i => [`x_dome_hit${i}`, (sr: number, r: () => number) => womp(sr, r, 430 - i * 45, 96 - i * 7, 21, 9, 0.72, 0.5)])),
   ...Object.fromEntries([0, 1].map(i => [`x_dome_heavy${i}`, (sr: number, r: () => number) => womp(sr, r, 260 - i * 35, 47 - i * 4, 15, 5.5, 1.25, 1)])),
   /** The dome itself: a rising chord as it goes up, glass and thunder when it bursts. */
-  x_dome_up: (sr, r) => { const k = new Take(sr, r, 2.2), g = (t: number) => smooth(0, 0.5, t) * (1 - smooth(1.2, 2.2, t)); for (const [f, a] of [[98, 0.8], [147, 0.5], [294.6, 0.3], [441, 0.14]]) k.osc(0, 2.2, t => f * (0.5 + 0.5 * smooth(0, 0.6, t)), t => a * g(t)); return k.noise(0, 1.6, BP, 6, t => 500 + 2600 * smooth(0, 0.7, t), t => 1.3 * g(t)).space(0.24, 1.4, 2400).out(1.3, 0.3); },
-  x_dome_out: (sr, r) => { const k = new Take(sr, r, 3); k.blast(0, 0.004, 1.6).osc(0, 1.6, glide(320, 34, 0.18), ad(0.003, 0.35, 1.6)).noise(0, 0.7, HP, 0.7, flat(3400), ad(0.002, 0.13, 1.3)).crackle(0.02, 1.6, t => 520 * Math.exp(-t / 0.35), dec(0.45, 0.9)); for (let i = 0; i < 7; i++) k.osc(k.u(0.02, 0.5), 0.5, flat(k.u(1400, 4200)), ad(0.001, 0.09, 0.14)); return k.space(0.34, 2, 2400).out(1.8, 0.5); },
+  x_dome_up: (sr, r) => { const k = new Take(sr, r, 2.2), g = (t: number) => smooth(0, 0.5, t) * (1 - smooth(1.2, 2.2, t)); for (const [f, a] of [[98, 0.8], [147, 0.5], [294.6, 0.3], [441, 0.14]]) k.osc(0, 2.2, flat(f * 0.5), t => a * g(t)); return k.noise(0, 1.6, BP, 0.7, t => 500 + 900 * smooth(0, 0.7, t), t => 1.6 * g(t)).noise(0, 1.6, LP, 0.8, flat(180), t => 1.2 * g(t)).space(0.24, 1.4, 2400).out(1.3, 0.3); },
+  x_dome_out: (sr, r) => { const k = new Take(sr, r, 3); k.blast(0, 0.004, 1.6).osc(0, 1.6, glide(320, 34, 0.18), ad(0.003, 0.35, 1.6)).noise(0, 0.7, HP, 0.7, flat(3400), ad(0.002, 0.13, 1.3)).crackle(0.02, 1.6, t => 520 * Math.exp(-t / 0.35), dec(0.45, 0.9)); for (let i = 0; i < 7; i++) k.noise(k.u(0.02, 0.5), 0.2, BP, 1.5, flat(k.u(1400, 4200)), ad(0.001, 0.03, 0.4)); return k.space(0.34, 2, 2400).out(1.8, 0.5); },
 };
 
 const VS = `varying vec3 vN, vP, vL; void main() { vL = position; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalize(mat3(modelMatrix) * position); gl_Position = projectionMatrix * viewMatrix * p; }`;

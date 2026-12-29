@@ -140,16 +140,17 @@ function known(v: ViewApi, w: World, s: St, m: Mob, i: number): 'true' | 'grazin
 }
 
 // ---------------------------------------------------------------- the noises they make
-/** A buzzy voice through three throat resonances. */
-function voice(sr: number, rnd: () => number, len: number, pitch: (q: number) => number, env: (q: number) => number, form: [number, number, number][], breath: number): Float32Array {
-  const n = Math.floor(sr * len), o = new Float32Array(n); let ph = 0; const st = form.map(() => [0, 0]); let pk = 0;
-  for (let i = 0; i < n; i++) { const q = i / n; ph = (ph + pitch(q) / sr) % 1; const src = Math.pow(1 - ph, 3) - 0.25 + (rnd() - 0.5) * breath; let y = 0; form.forEach(([f, bw, g], j) => { const R = Math.exp((-Math.PI * bw) / sr), a = 2 * R * Math.cos((6.283 * f) / sr), t = src * (1 - R) + a * st[j][0] - R * R * st[j][1]; st[j][1] = st[j][0]; st[j][0] = t; y += t * g; }); o[i] = y * env(q); pk = Math.max(pk, Math.abs(o[i])); }
-  for (let i = 0; i < n; i++) o[i] *= 0.6 / Math.max(1e-6, pk); return o;
+/** A breath let go (a soft band of air round f for `blow` seconds), then two or three tugs at the grass. */
+function graze(sr: number, rnd: () => number, len: number, f: number, blow: number): Float32Array {
+  const n = Math.floor(sr * len), o = new Float32Array(n), kl = 1 - Math.exp(-6.283 * f * 1.8 / sr), kh = 1 - Math.exp(-6.283 * f * 0.5 / sr), tugs = [0.52, 0.68, 0.83].map(q => (q + (rnd() - 0.5) * 0.06) * len); let a = 0, b = 0, c = 0, pk = 0;
+  for (let i = 0; i < n; i++) { const t = i / sr, w = rnd() * 2 - 1; a += (w - a) * kl; b += (a - b) * kh; c += (w - c) * 0.35; let y = (a - b) * smooth(0, 0.05, t) * Math.exp(-t / blow); for (const k of tugs) if (t > k) y += (w - c) * 0.22 * Math.min(1, (t - k) / 0.02) * Math.exp(-(t - k) / 0.04); o[i] = y * (1 - smooth(len - 0.08, len, t)); pk = Math.max(pk, Math.abs(o[i])); }
+  for (let i = 0; i < n; i++) o[i] *= 0.5 / Math.max(1e-6, pk); return o;
 }
 const swell = (a: number, b: number) => (q: number) => smooth(0, a, q) * (1 - smooth(b, 0.98, q));
 export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Array> = {
-  x_stock_bleat: (sr, r) => voice(sr, r, 0.85, q => 305 + 40 * Math.sin(q * 2.6) + 16 * Math.sin(q * 46), q => swell(0.08, 0.6)(q) * (0.72 + 0.28 * Math.sin(q * 46)), [[720, 110, 1], [1500, 160, 0.6], [2700, 260, 0.25]], 0.25),
-  x_stock_low: (sr, r) => voice(sr, r, 1.7, q => 92 + 62 * smooth(0.05, 0.4, q) - 34 * smooth(0.65, 1, q), swell(0.18, 0.55), [[260, 70, 1], [620, 110, 0.55], [1150, 200, 0.12]], 0.12),
+  /** A sheep blowing through its nose and tearing grass; a cow's long breath and a chew. No bleating or lowing: a voice that rises and falls over and over is a siren. */
+  x_stock_bleat: (sr, r) => graze(sr, r, 0.9, 900, 0.16),
+  x_stock_low: (sr, r) => graze(sr, r, 1.7, 420, 0.5),
   x_stock_hooves: (sr, r) => { const n = Math.floor(sr * 2.6), o = new Float32Array(n); for (let k = 0; k < 90; k++) { const at = Math.floor(r() * n * 0.88), g = 0.3 + r() * 0.7, f = 55 + r() * 50, len = Math.floor(sr * 0.09); let lp = 0; for (let i = 0; i < len && at + i < n; i++) { const t = i / sr; lp += ((r() - 0.5) - lp) * 0.12; o[at + i] += g * (Math.sin(6.283 * f * t) * 0.7 + lp * 2.2) * Math.min(1, t * 400) * Math.exp(-t * 42); } } let pk = 0; for (let i = 0; i < n; i++) { o[i] *= swell(0.15, 0.4)(i / n); pk = Math.max(pk, Math.abs(o[i])); } for (let i = 0; i < n; i++) o[i] *= 0.6 / Math.max(1e-6, pk); return o; },
 };
 

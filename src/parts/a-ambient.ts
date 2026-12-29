@@ -2,7 +2,9 @@
 // Everything is written into a ring: events that run past the end carry on at the start, and filters are warmed up on
 // the tail of the buffer before their first output sample. The loop therefore has no seam at all, not even the level dip
 // that a crossfade leaves in noise. `finish` then turns the ring so that it starts on a quiet, flat sample.
-export type LoopId = 'birds_day' | 'night_crickets' | 'wind' | 'rain' | 'thunder_roll' | 'fire' | 'engine_diesel' | 'engine_turbine' | 'engine_hover' | 'tracks' | 'rotor' | 'distant_battle' | 'dust_wind' | 'siren_far' | 'generator' | 'geiger';
+// Nothing in here may sing. A loop comes round for the whole match, so any note in it that slides, sways or answers another
+// becomes a siren by the third time. No bird song, no owl, no far-off ambulance: the player asked for all of that to go.
+export type LoopId = 'birds_day' | 'night_crickets' | 'wind' | 'rain' | 'thunder_roll' | 'fire' | 'engine_diesel' | 'engine_turbine' | 'engine_hover' | 'engine_jet' | 'beam_heavy' | 'tracks' | 'rotor' | 'distant_battle' | 'dust_wind' | 'generator' | 'geiger';
 type R = () => number;
 type Buf = Float32Array;
 type Curve = Float32Array;
@@ -98,117 +100,33 @@ function finish(x: Buf, sr: number, tame = 0, floor = 28): Buf {
   return o;
 }
 
-// ---------------------------------------------------------------- birds
-
-/** One syllable: length, gap after, then three pitches for each side of the syrinx (0 = that side is silent), and a throaty tremble. */
-type Syl = [dur: number, gap: number, a0: number, a1: number, a2: number, b0: number, b1: number, b2: number, trem?: number];
-const CAROL_A: Syl[] = [
-  [0.10, 0.030, 1180, 1420, 1390, 0, 0, 0],
-  [0.36, 0.018, 1560, 1240, 980, 905, 790, 735],
-  [0.17, 0.012, 930, 1330, 1160, 660, 720, 700],
-  [0.25, 0.016, 1790, 1540, 1080, 1040, 900, 800],
-  [0.13, 0.010, 860, 1190, 960, 0, 0, 0],
-  [0.13, 0.010, 1010, 1380, 1090, 690, 760, 700],
-  [0.14, 0.012, 880, 1230, 930, 640, 690, 650],
-  [0.30, 0.020, 1260, 1610, 1340, 820, 1010, 880, 0.35],
-  [0.62, 0.000, 1380, 1130, 840, 1010, 790, 630, 0.5],
-];
-const CAROL_B: Syl[] = [
-  [0.22, 0.020, 1120, 1360, 1290, 840, 860, 790],
-  [0.15, 0.012, 1640, 1290, 1020, 0, 0, 0],
-  [0.15, 0.012, 980, 1310, 1050, 720, 780, 730],
-  [0.15, 0.012, 1590, 1240, 990, 760, 720, 690],
-  [0.44, 0.016, 1210, 1480, 1170, 900, 1080, 830, 0.4],
-  [0.52, 0.000, 1050, 1290, 890, 700, 840, 610, 0.3],
-];
-function magpie(out: Buf, sr: number, t: number, song: Syl[], pitch: number, amp: number, r: R) {
-  const bend = (u: number, a: number, b: number, c: number) => u < 0.45 ? a * Math.pow(b / a, smooth(u / 0.45)) : b * Math.pow(c / b, smooth((u - 0.45) / 0.55));
-  for (const [dur, gap, a0, a1, a2, b0, b1, b2, trem = 0.12] of song) {
-    let pa = 0, pb = r() * TAU; const k = pitch * span(r, 0.985, 1.015), rate = span(r, 24, 31), breath = span(r, 0.010, 0.022);
-    voice(out, sr, t, dur, (s, u) => {
-      const shake = Math.sin(TAU * rate * s), e = smooth(u * dur / 0.022) * smooth((1 - u) * dur / 0.05) * (0.72 + 0.28 * Math.sin(Math.PI * Math.min(1, u * 1.25)));
-      pa += TAU * k * bend(u, a0, a1, a2) * (1 + 0.006 * shake) / sr;
-      let y = Math.sin(pa) + 0.13 * Math.sin(2 * pa + 0.4) + 0.045 * Math.sin(3 * pa);
-      if (b0) { pb += TAU * k * bend(u, b0, b1, b2) * (1 - 0.007 * shake) / sr; const b = Math.sin(pb) + 0.2 * Math.sin(2 * pb) + 0.05 * Math.sin(3 * pb); y = 0.62 * y + 0.58 * b + 0.16 * y * b; }
-      return amp * e * (y * (1 - trem * (0.5 + 0.5 * shake)) + breath * (r() * 2 - 1));
-    });
-    t += dur + gap;
-  }
-}
-/** Laughing kookaburra: a low chuckle that climbs into the full laugh and runs down again. */
-function kookaburra(out: Buf, sr: number, t: number, amp: number, r: R) {
-  const N = 23;
-  for (let i = 0; i < N; i++) {
-    const p = i / (N - 1), swell = Math.pow(Math.sin(Math.PI * Math.min(1, 0.09 + p * 0.95)), 0.8), haa = p > 0.34 && p < 0.8, f = 430 + 430 * swell + (haa && i % 2 ? 110 : 0), dur = haa ? 0.115 : 0.078;
-    let ph = 0; const j = span(r, 0.97, 1.03);
-    voice(out, sr, t, dur, (s, u) => {
-      ph += TAU * f * j * (haa ? 0.82 + 0.36 * Math.sin(Math.PI * Math.min(1, u * 1.15)) : 1.12 - 0.3 * u) / sr;
-      const y = Math.sin(ph) + 0.62 * Math.sin(2 * ph + 0.5) + 0.42 * Math.sin(3 * ph + 1.1) + 0.2 * Math.sin(4 * ph) + 0.1 * Math.sin(5 * ph);
-      return amp * swell * smooth(u * 7) * smooth((1 - u) * 3) * y * (1 + 0.35 * Math.sin(TAU * 62 * s)) * 0.5;
-    });
-    t += (haa ? 0.158 : 0.118) * span(r, 0.96, 1.04);
-  }
-}
-/** Red wattlebird: a hoarse, coughing "yac-a-yac". */
-function wattlebird(out: Buf, sr: number, t: number, amp: number, r: R) {
-  for (const [at, dur, f] of [[0, 0.105, 1500], [0.15, 0.05, 1180], [0.225, 0.125, 1620]]) {
-    let ph = 0, h = 0;
-    voice(out, sr, t + at, dur, (s, u) => {
-      ph += TAU * f * (0.86 + 0.24 * Math.sin(Math.PI * Math.pow(u, 0.7))) / sr; h += 0.5 * ((r() * 2 - 1) - h);
-      return amp * smooth(u * 9) * Math.pow(1 - u, 0.7) * (0.55 + 0.45 * Math.sin(TAU * 118 * s)) * (Math.sin(ph + 1.5 * h) + 0.55 * Math.sin(2 * ph) + 0.25 * Math.sin(3 * ph) + 0.7 * h);
-    });
-  }
-}
-
 // ---------------------------------------------------------------- loops
 
 export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array> = {
-  // Morning in the paddock: one magpie close by, another answering across the fence, a kookaburra well off.
+  // Daylight in the paddock: dry grass moving, leaves turning over, and now and then a bird leaving a tree. You hear wings, never a call.
   birds_day(sr, r) {
-    const near = ring(sr, 10), far = ring(sr, 10), n = near.length;
-    magpie(near, sr, 0.3, CAROL_A, 1, 0.5, r);
-    magpie(near, sr, 8.05, CAROL_B.slice(3), 0.97, 0.3, r);
-    magpie(far, sr, 2.15, CAROL_B, 1.1, 0.42, r);
-    kookaburra(far, sr, 4.35, 0.36, r);
-    wattlebird(near, sr, 3.95, 0.085, r); wattlebird(near, sr, 4.5, 0.07, r); wattlebird(far, sr, 7.6, 0.17, r);
-    const out = air(near, sr, r, 1, 0.24, 0.5, 2600, 22);
-    mix(out, air(filt(far, sr, 'lp', 2600), sr, r, 0.5, 0.34, 1.0, 1700, 26), 1);
-    mix(out, filt(white(n, r), sr, 'bp', 420, 0.5), 0.012, drift(n, r, 4, 0.4, 1));
-    mix(out, filt(white(n, r), sr, 'bp', 5200, 1.2), 0.006, drift(n, r, 6, 0.3, 1));
-    return finish(out, sr, 0.8, 90);
+    const out = ring(sr, 12), n = out.length, T = n / sr, sway = drift(n, r, 7, 0.3, 1), fine = drift(n, r, 48, 0.35, 1), leaf = new Float32Array(n), dry = ring(sr, 12), wing = ring(sr, 12);
+    for (let i = 0; i < n; i++) leaf[i] = sway[i] * fine[i];
+    mix(out, filt(white(n, r), sr, 'bp', 380, 0.4), 0.05, sway); mix(out, filt(filt(white(n, r), sr, 'hp', 1500), sr, 'lp', 5200), 0.075, leaf);
+    for (let i = 0; i < 520; i++) { const t = r() * T; if (r() < sway[(t * sr) | 0]) puff(dry, sr, r, t, 0.002, span(r, 0.003, 0.012), 0.08 + 0.3 * Math.pow(r(), 3)); } // stalks and seed heads knocking
+    for (const at of [span(r, 1, 3), span(r, 6.5, 9)]) { const m = 7 + (r() * 5 | 0); let t = at; for (let k = 0; k < m; k++) { puff(wing, sr, r, t, 0.012, 0.02, 0.5 * (1 - k / m) + 0.08); t += span(r, 0.07, 0.1); } }
+    mix(out, filt(dry, sr, 'bp', 2600, 0.5), 0.32); mix(out, filt(wing, sr, 'bp', 620, 0.5), 0.22);
+    return finish(out, sr, 0.9, 90);
   },
-  // Three kinds of cricket at their own steady rates, and a boobook that calls a few times and then listens.
+  // Night grass: insects heard as one dry, even hiss with no pitch to it, a little stir in the leaves, and the dark under it.
   night_crickets(sr, r) {
-    const out = ring(sr, 10), n = out.length, T = n / sr, owl = ring(sr, 10);
-    const chirper = (f: number, chirps: number, pulses: number, gap: number, len: number, amp: number) => {
-      const ph = r(), swell = drift(n, r, 3, 0.55, 1);
-      for (let c = 0; c < chirps; c++) {
-        const t = (c + ph) * T / chirps + span(r, -0.012, 0.012), a = amp * swell[Math.min(n - 1, (c / chirps * n) | 0)];
-        for (let p = 0; p < pulses; p++) { const fp = f * (1 - 0.006 * p), g = a * (0.6 + 0.4 * (p + 1) / pulses); voice(out, sr, t + p * gap, len, (s, u) => g * Math.sin(Math.PI * u) ** 2 * (Math.sin(TAU * fp * s) + 0.07 * Math.sin(TAU * 2 * fp * s))); }
-      }
-    };
-    chirper(3920, 19, 4, 0.030, 0.021, 0.20); chirper(4310, 23, 3, 0.027, 0.019, 0.12); chirper(3610, 14, 5, 0.034, 0.023, 0.09); chirper(4680, 27, 3, 0.024, 0.017, 0.05);
-    // Continuous trill of tree crickets behind them.
-    const am = new Float32Array(n), w1 = TAU * 410 / n, slow = drift(n, r, 3, 0.4, 1);
-    for (let i = 0; i < n; i++) am[i] = slow[i] * Math.pow(0.5 + 0.5 * Math.sin(w1 * i), 1.5);
-    tone(out, sr, 2870, 0.020, drift(n, r, 5, 0, 1), 9, am); tone(out, sr, 2935, 0.012, drift(n, r, 5, 0, 1), 9, slow);
-    mix(out, filt(white(n, r), sr, 'bp', 6400, 2), 0.02, slow);
-    for (const [t, a] of [[1.1, 0.85], [3.45, 1], [5.85, 0.92]]) {
-      // "boo-book": the second note is lower and clipped short.
-      for (const [at, dur, f0, f1, g] of [[0, 0.30, 730, 765, 1], [0.43, 0.23, 640, 575, 0.85]]) {
-        let ph = 0; voice(owl, sr, t + at, dur, (s, u) => { ph += TAU * (f0 + (f1 - f0) * smooth(u) + 5 * Math.sin(TAU * 11 * s)) / sr; return a * g * smooth(u * dur / 0.045) * smooth((1 - u) * dur / 0.07) * (Math.sin(ph) + 0.1 * Math.sin(2 * ph) + 0.03 * Math.sin(3 * ph) + 0.012 * (r() * 2 - 1)); });
-      }
-    }
-    mix(out, air(owl, sr, r, 0.7, 0.42, 1.2, 1300), 0.19);
-    mix(out, filt(white(n, r), sr, 'bp', 260, 0.5), 0.02, drift(n, r, 3, 0.3, 1));
-    return finish(out, sr, 0.7, 60);
+    const out = ring(sr, 12), n = out.length, T = n / sr, slow = drift(n, r, 4, 0.7, 1), stir = drift(n, r, 8, 0.2, 1), rasp = ring(sr, 12);
+    for (let i = 0; i < 2600; i++) puff(rasp, sr, r, r() * T, 0.003, span(r, 0.004, 0.012), span(r, 0.1, 0.4));
+    mix(out, filt(filt(rasp, sr, 'hp', 3000), sr, 'lp', 7500), 0.3, slow); mix(out, filt(filt(white(n, r), sr, 'hp', 3400), sr, 'lp', 7000), 0.05, slow);
+    mix(out, filt(white(n, r), sr, 'bp', 1700, 0.5), 0.022, stir); mix(out, filt(white(n, r), sr, 'bp', 240, 0.5), 0.05, drift(n, r, 3, 0.5, 1));
+    return finish(out, sr, 0.8, 60);
   },
   // Open-country wind with leaves turning over in the gusts.
   wind(sr, r) {
     const out = ring(sr, 10), n = out.length, gust = drift(n, r, 6, 0.22, 1, 1.4), src = white(n, r), cut = new Float32Array(n), howl = new Float32Array(n);
     for (let i = 0; i < n; i++) { cut[i] = 170 + 520 * gust[i]; howl[i] = 430 + 330 * gust[i]; }
     mix(out, filt(filt(src, sr, 'lp', cut, 0.6), sr, 'lp', 900), 1, gust);
-    mix(out, filt(white(n, r), sr, 'bp', howl, 7), 0.55, gust);
+    mix(out, filt(white(n, r), sr, 'bp', howl, 0.8), 0.3, gust);
     const leaf = new Float32Array(n), fl = drift(n, r, 40, 0.35, 1); for (let i = 0; i < n; i++) leaf[i] = gust[i] * gust[i] * fl[i];
     mix(out, filt(white(n, r), sr, 'bp', 3400, 0.6), 0.16, leaf);
     return finish(out, sr, 1.1, 45);
@@ -268,14 +186,29 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
     for (let k = 0; k < 147; k++) { const t = k * T / 147 + span(r, -0.007, 0.007), a = span(r, 0.35, 1) * breathe[Math.min(n - 1, (k / 147 * n) | 0)]; ping(out, sr, t, span(r, 84, 128), 0.012, a * 0.16); puff(dirt, sr, r, t, 0.004, 0.012, a); } // gear teeth taking the load, never evenly
     mix(out, filt(dirt, sr, 'bp', 390, 0.7), 0.3); return finish(out, sr, 1.5, 34);
   },
-  // Riding on air: fans buried deep in ducts, a pressurised roar that surges against the skirt, and the air tearing out along the ground.
+  // Riding on air: fans buried deep in ducts, an airy rush that surges against the skirt, and the air tearing out along the ground.
   engine_hover(sr, r) {
     const out = ring(sr, 8), n = out.length, surge = drift(n, r, 14, 0.5, 1), rush = drift(n, r, 26, 0.45, 1, 1.3), flap = new Float32Array(n), slow = drift(n, r, 10, -1, 1), w = TAU * 104 / n;
     for (let i = 0; i < n; i++) flap[i] = surge[i] * (0.62 + 0.38 * Math.pow(0.5 + 0.5 * Math.sin(w * i + 3 * slow[i]), 1.5));
-    mix(out, filt(white(n, r), sr, 'lp', 120, 0.9), 1.05, surge); mix(out, filt(white(n, r), sr, 'bp', 210, 0.6), 0.75, flap); mix(out, filt(white(n, r), sr, 'bp', 480, 0.5), 0.26, surge);
-    mix(out, filt(filt(white(n, r), sr, 'bp', 1300, 0.4), sr, 'lp', 2600), 0.1, rush); return finish(out, sr, 1.4, 32);
+    mix(out, filt(white(n, r), sr, 'lp', 120, 0.9), 0.8, surge); mix(out, filt(white(n, r), sr, 'bp', 210, 0.6), 0.75, flap); mix(out, filt(white(n, r), sr, 'bp', 480, 0.5), 0.26, surge);
+    mix(out, filt(filt(white(n, r), sr, 'bp', 1300, 0.4), sr, 'lp', 2600), 0.2, rush); return finish(out, sr, 1.4, 32);
   },
-  // Steel track over sprocket and road wheels, loaded with dirt, with a dry groan from a dry pin now and then.
+  // Lifted on jets: low and heavy, the exhaust tearing at the air and crackling where it hits the ground. All of it is noise. There is no turbine note, because that is a whine.
+  engine_jet(sr, r) {
+    const out = ring(sr, 9), n = out.length, T = n / sr, push = drift(n, r, 12, 0.7, 1), tear = drift(n, r, 90, 0.4, 1, 1.3), crack = ring(sr, 9);
+    mix(out, filt(white(n, r), sr, 'lp', 95, 0.7), 1.3, push); mix(out, filt(white(n, r), sr, 'bp', 170, 0.5), 0.85, tear); mix(out, filt(filt(white(n, r), sr, 'bp', 420, 0.4), sr, 'lp', 1100), 0.3, tear);
+    for (let i = 0; i < 1500; i++) { const t = r() * T; puff(crack, sr, r, t, 0.0006, span(r, 0.002, 0.007), (0.15 + 0.85 * Math.pow(r(), 3)) * push[(t * sr) | 0]); }
+    mix(out, filt(filt(crack, sr, 'bp', 480, 0.5), sr, 'lp', 1400), 0.5); return finish(filt(out, sr, 'lp', 1600), sr, 1.3, 30);
+  },
+  // The Kestrel's heavy laser held on its target: a deep steady hum under a wall of burning air. Dead level from end to end: nothing in it pulses, slides or sings.
+  beam_heavy(sr, r) {
+    const out = ring(sr, 6), n = out.length, T = n / sr, spit = ring(sr, 6);
+    tone(out, sr, 42, 0.3); tone(out, sr, 84, 0.2); tone(out, sr, 126, 0.1);
+    mix(out, filt(white(n, r), sr, 'lp', 210, 0.7), 1); mix(out, filt(white(n, r), sr, 'bp', 460, 0.5), 0.42); mix(out, filt(filt(white(n, r), sr, 'hp', 1100), sr, 'lp', 3000), 0.09);
+    for (let k = 0; k < 1500; k++) puff(spit, sr, r, r() * T, 0.0004, span(r, 0.001, 0.004), span(r, 0.1, 0.6));
+    mix(out, filt(spit, sr, 'bp', 900, 0.5), 0.35); return finish(out, sr, 1.4, 30);
+  },
+  // Steel track over sprocket and road wheels, loaded with dirt.
   tracks(sr, r) {
     const out = ring(sr, 6), n = out.length, T = n / sr, links = 96, dirt = ring(sr, 6), slack = drift(n, r, 7, 0.45, 1);
     const plate = Array.from({ length: 8 }, () => span(r, 0.86, 1.16));
@@ -286,9 +219,6 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
       if (r() < 0.3) ping(out, sr, t + span(r, 0.018, 0.035), 1480 * f, 0.010, a * 0.14);
     }
     mix(out, filt(dirt, sr, 'bp', 720, 0.6), 0.26); mix(out, filt(white(n, r), sr, 'lp', 150), 0.55, slack); mix(out, filt(white(n, r), sr, 'bp', 1500, 0.5), 0.035, slack);
-    for (const [at, dur, f, a] of [[1.1, 0.4, 410, 0.034], [4.2, 0.5, 365, 0.03]]) {
-      let ph = 0; const jit = span(r, 0, 1); voice(out, sr, at + jit * 0.3, dur, (s, u) => { ph += TAU * f * (0.95 + 0.09 * Math.sin(Math.PI * u) + 0.012 * Math.sin(TAU * 16 * s)) / sr; return a * Math.sin(Math.PI * u) * (0.55 + 0.45 * Math.sin(TAU * 32 * s)) * (Math.sin(ph) + 0.5 * Math.sin(2 * ph + 1) + 0.28 * Math.sin(3 * ph)); });
-    }
     return finish(out, sr, 1.3, 38);
   },
   // Four-bladed military helicopter, about 260 rpm: the slap you feel in the window glass, and the wash under it. No tail buzz and no turbine note.
@@ -321,29 +251,15 @@ export const LOOPS: Record<LoopId, (sr: number, r: () => number) => Float32Array
     mix(w, filt(white(n, r), sr, 'lp', 95), 0.10, drift(n, r, 5, 0.4, 1));
     return finish(w, sr, 1.5, 30);
   },
-  // Dust storm: a dry roar, grit ticking past, and a hollow note where the wind finds a gap.
+  // Dust storm: a dry roar, and grit ticking past. No hollow note in it: a narrow one that follows the gusts wails.
   dust_wind(sr, r) {
     const out = ring(sr, 9), n = out.length, T = n / sr, gust = drift(n, r, 9, 0.4, 1, 1.2), cut = new Float32Array(n), moan = new Float32Array(n), grit = new Float32Array(n), fl = drift(n, r, 60, 0.3, 1), ticks = ring(sr, 9);
     for (let i = 0; i < n; i++) { cut[i] = 420 + 1100 * gust[i]; moan[i] = 300 + 260 * gust[i]; grit[i] = gust[i] * gust[i] * fl[i]; }
     mix(out, filt(filt(white(n, r), sr, 'hp', 90), sr, 'lp', cut, 0.6), 0.5, gust);
-    mix(out, filt(white(n, r), sr, 'bp', moan, 11), 0.75, gust); mix(out, filt(white(n, r), sr, 'bp', 5200, 0.7), 0.26, grit);
+    mix(out, filt(white(n, r), sr, 'bp', moan, 0.8), 0.4, gust); mix(out, filt(white(n, r), sr, 'bp', 5200, 0.7), 0.26, grit);
     for (let i = 0; i < 1500; i++) { const t = r() * T; if (r() < grit[(t * sr) | 0]) ping(ticks, sr, t, span(r, 3000, 8500), span(r, 0.0006, 0.0016), 0.05 + 0.3 * Math.pow(r(), 3)); }
     mix(out, ticks, 1);
     return finish(out, sr, 1.2, 55);
-  },
-  // An ambulance several suburbs away, and a second one further still. Streets smear it; the wind takes bits of it.
-  siren_far(sr, r) {
-    const src = ring(sr, 10), n = src.length;
-    const wail = (sweeps: number, lo: number, hi: number, amp: number, off: number) => {
-      const f = new Float32Array(n), env = drift(n, r, 5, 0.3, 1); let sum = 0;
-      for (let i = 0; i < n; i++) { const p = (i / n * sweeps + off) % 1, u = p < 0.42 ? smooth(p / 0.42) : 1 - smooth((p - 0.42) / 0.58); f[i] = lo * Math.pow(hi / lo, u); sum += f[i] / sr; }
-      const k = Math.round(sum) / sum; let ph = 0;
-      for (let i = 0; i < n; i++) { ph += TAU * f[i] * k / sr; src[i] += amp * env[i] * (Math.sin(ph) + 0.4 * Math.sin(2 * ph) + 0.32 * Math.sin(3 * ph) + 0.12 * Math.sin(5 * ph)); }
-    };
-    wail(2, 560, 1290, 0.5, r()); wail(3, 610, 1380, 0.15, r());
-    const out = air(filt(src, sr, 'lp', 700, 0.6), sr, r, 0.3, 0.7, 1.5, 600, 44);
-    mix(out, filt(white(n, r), sr, 'bp', 240, 0.5), 0.05, drift(n, r, 4, 0.4, 1));
-    return finish(out, sr, 0.6, 80);
   },
   // Small petrol generator holding 3000 rpm for 50 Hz mains: 25 bangs a second through a cheap muffler.
   generator(sr, r) {

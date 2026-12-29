@@ -4,7 +4,7 @@
 // Signs are scenery: they never block, hide or slow anything, they only collect bullet holes and lean.
 import { Geo, MAT, type Model } from '../render/kit';
 import { SIZE, cellAt, clamp, dist } from '../sim/core';
-import { S, brief, segDist } from '../sim/maps';
+import { S, brief, segDist } from '../sim/maps'; import { BIG, REACH } from '../sim/pit';
 import type { Ext } from '../sim/ext';
 import type { World } from '../sim/world';
 
@@ -163,7 +163,9 @@ export const ext: Ext<St> = {
   view: {
     init(v, w, s) {
       v.mem.b = s.signs.map((q, i) => { const g = new v.THREE.Group(), m = v.mesh(board(q.rows), 2, 0.3), h = v.mesh(holes(q, i), 2, 0.3); h.geometry.setDrawRange(0, 0); h.visible = false; m.castShadow = true; g.add(m, h); g.position.set(q.x, v.ground(q.x, q.z), q.z); g.rotation.set(0, q.ry, 0, 'YXZ'); v.root.add(g); return { g, h, n: 0 }; });
+      v.mem.sink = (x: number, z: number, r: number) => s.signs.forEach((q, i) => { const d = dist(q.x, q.z, x, z), g = v.mem.b[i].g; if (d > r * REACH) return; g.position.y = v.ground(q.x, q.z); if (d < r) g.visible = false; /* under the soil */ }); for (const p of w.pits) v.mem.sink(p.x, p.z, p.r);
     },
+    event(v, _w, e) { if (e.t === 'crater' && e.r >= BIG) v.mem.sink(e.x, e.z, e.r); },
     frame(v, w, s, dt) { // damage shows only once the player's side can see the place
       for (let i = 0; i < s.signs.length; i++) { const q = s.signs[i], b = v.mem.b[i], e = b.g.rotation; if (q.holes === b.n && Math.abs(e.x - q.pitch) + Math.abs(e.z - q.roll) < 0.002) continue; if (!v.seeGround(q.x, q.z)) continue; if (q.holes !== b.n) { b.n = q.holes; b.h.visible = true; b.h.geometry.setDrawRange(0, b.n * HOLE_TRIS * 3); } const k = Math.min(1, dt * 7); e.x += (q.pitch - e.x) * k; e.z += (q.roll - e.z) * k; }
     },

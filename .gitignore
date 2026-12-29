@@ -6,6 +6,7 @@ out/
 notes/
 # the built game goes out as a release, not as a file in the history
 /Southern Front.html
+/Southern Front round * clip.mp4
 # rebuilt by voices/nco.py, holds paths on one machine
 voices/src/nco-cuts.json
 .claude/*

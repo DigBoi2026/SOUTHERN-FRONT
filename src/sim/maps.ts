@@ -2,7 +2,7 @@ import { CELL, N, SIZE, setGrid, Rng, clamp, fbm, idx, smooth, cellOf, dist } fr
 
 export const S = { GRASS: 0, DIRT: 1, ASPHALT: 2, CONCRETE: 3, WATER: 4, CROP: 5, SAND: 6, BALLAST: 7, LAWN: 8 } as const;
 
-export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank' | 'brewery' | 'chippy' | 'stadium' | 'gym' | 'club' | 'copse';
+export type BuildingKind = 'house' | 'house2' | 'shop' | 'pub' | 'shed' | 'servo' | 'school' | 'station' | 'pavilion' | 'church' | 'flats' | 'office' | 'hall' | 'silo' | 'barn' | 'substation' | 'tank' | 'brewery' | 'chippy' | 'stadium' | 'gym' | 'club' | 'copse' | 'bendingo' | 'commonwelf' | 'bigsnag';
 /** Things infantry can hold that are not buildings: a thick stand of trees. No bricks, glass, people or power in it, and it burns. */
 export const wood = (k: BuildingKind) => k === 'copse';
 interface KindInfo { name: string; w: number; d: number; h: number; hp: number; cap: number; fuel: number; }
@@ -28,8 +28,11 @@ export const KINDS: Record<BuildingKind, KindInfo> = {
   brewery:    { name: 'Brewery', w: 44, d: 22, h: 12, hp: 3000, cap: 4, fuel: 0.6 },
   chippy:     { name: 'The Golden Batter', w: 30, d: 18, h: 6, hp: 1100, cap: 2, fuel: 1.6 },
   stadium:    { name: 'Tigersnakes grandstand', w: 44, d: 20, h: 10, hp: 2400, cap: 4, fuel: 0.6 },
-  gym:        { name: 'Ironbark Fitness', w: 32, d: 18, h: 8, hp: 1900, cap: 3, fuel: 0.5 },
+  gym:        { name: 'Tigersnakes gym', w: 32, d: 18, h: 8, hp: 1900, cap: 3, fuel: 0.5 },
   club:       { name: 'Tarrin Park Country Club', w: 37, d: 18, h: 8, hp: 1700, cap: 3, fuel: 0.9 },
+  bendingo:   { name: 'Ben-Dingo Bank', w: 20, d: 18, h: 23, hp: 2600, cap: 4, fuel: 0.4 },
+  commonwelf: { name: 'Common Welf Bank', w: 20, d: 18, h: 23, hp: 2600, cap: 4, fuel: 0.4 },
+  bigsnag:    { name: 'The Big Snag', w: 8, d: 8, h: 12, hp: 900, cap: 0, fuel: 0.3 },
 };
 /** A point's name cut down for running text and tight places, where the full one will not fit or will not read. */
 const BRIEF: Record<string, string> = {};

@@ -1,7 +1,7 @@
 // Gun-line logistics: AS10 armoured ammunition resupply vehicle, the Pact's Molot Howitzer and the ammunition carrier that feeds it.
-// The two Pact vehicles share a hull but not their lift gear: the howitzer rides on twin pontoons, the carrier on six repulsor pods.
+// The two Pact vehicles share a hull but not their lift gear: the howitzer rides on twin pontoons with two big fans each, the carrier on six smaller ones.
 import { Geo, MAT, type Model } from '../render/kit';
-import { ARC, bolts } from './v-m113';
+import { ARC, bolts, duct } from './v-m113';
 
 export const budget = 8500;
 
@@ -210,6 +210,8 @@ function pontoon(g: Geo) {
   // louvred intakes along the top of the pontoon, piping, end nozzle
   for (const z of [-2.85, -1.35, 0.15, 1.65]) { g.push(1.98, 1.1, z); grille(g, 0.3, 0.95, 5, PACT); g.pop(); }
   nozzle(g, 1.66, 0.82, -4.32, 0.26);
+  // two lift fans standing clear of each pontoon
+  for (const z of [2.1, -2.35]) { g.mat(MAT.PAINT, PACT_DK).box(2.24, 0.82, z, 0.34, 0.28, 0.74, { bevel: 0.04 }); g.push(2.76, 0.84, z); duct(g, 0.6, 0.44, { paint: PACT, pale: 0x767879, dark: PACT_DK, blades: 7, seg: 14, tick: Math.PI / 2 }); g.pop(); }
   // folded stabiliser legs: hinge block, box leg, ram, round foot
   for (const [z, y1, lean] of [[3.2, 2.12, -0.28], [-3.5, 1.84, -0.3]] as const) {
     g.mat(MAT.PAINT, PACT_DK).box(1.86, 1.26, z, 0.26, 0.34, 0.46, { bevel: 0.04 }).mat(MAT.METAL, 0x77797b).cyl(1.98, 1.26, z, 0.1, 0.1, 0.12, 'x', 8);
@@ -218,15 +220,12 @@ function pontoon(g: Geo) {
     g.push(top[0], top[1] + 0.03, top[2], Math.atan2(lean, y1 - 1.26)).mat(MAT.METAL, STEEL).cyl(0, 0, 0, 0.22, 0.27, 0.07, 'y', 8).pop();
   }
 }
-/** Carrier lift gear, one side at +X: three gimballed repulsor pods with armour between them. */
+/** Carrier lift gear, one side at +X: three ducted fans with armour between them. */
 function pods(g: Geo) {
   g.mat(MAT.RUBBER, 0x202224).box(1.42, 0.84, -0.25, 0.6, 0.56, 6.5);
   for (const z of [2.95, -0.15, -3.2]) {
-    g.push(1.7, 0, z); g.mat(MAT.PAINT, PACT_DK).cyl(0, 0.98, 0, 0.66, 0.66, 0.24, 'y', 12).mat(MAT.PAINT, PACT).cyl(0, 1.13, 0, 0.66, 0.56, 0.06, 'y', 12);
-    g.mat(MAT.LIGHT, ARC).cyl(0, 0.81, 0, 0.6, 0.6, 0.1, 'y', 12, false); g.mat(MAT.METAL, 0x34363a).cyl(0, 0.63, 0, 0.46, 0.64, 0.27, 'y', 12); g.mat(MAT.PAINT, 0x656768).cyl(0, 0.45, 0, 0.4, 0.5, 0.12, 'y', 12); g.mat(MAT.LIGHT, ARC).cyl(0, 0.36, 0, 0.3, 0.36, 0.08, 'y', 12);
-    // cooling fins on the exposed rim, gimbal yoke, ident tab
-    g.mat(MAT.METAL, 0x55585b); for (let i = 0; i < 7; i++) { const a = Math.PI / 2 + (i - 3) * 0.4; g.box(Math.sin(a) * 0.59, 0.7, Math.cos(a) * 0.59, 0.04, 0.32, 0.12, { ry: a, rx: 0.42 }); }
-    g.mat(MAT.FLAT, ORANGE).box(0.655, 0.98, 0, 0.04, 0.12, 0.26).mat(MAT.METAL, STEEL).box(0.3, 1.18, 0, 0.36, 0.07, 0.12).cyl(0.44, 1.19, 0, 0.09, 0.07, 0.09, 'y', 8); g.pop();
+    g.mat(MAT.PAINT, PACT_DK).box(1.62, 0.94, z, 0.5, 0.3, 0.8, { bevel: 0.04 }).mat(MAT.METAL, STEEL).box(1.6, 1.14, z, 0.36, 0.07, 0.12);
+    g.push(2.2, 0.82, z); duct(g, 0.6, 0.46, { paint: PACT, pale: 0x767879, dark: PACT_DK, blades: 6, seg: 14, tick: Math.PI / 2 }); g.pop();
   }
   // sawtooth armour between the pods
   for (const z of [1.4, -1.68]) for (const d of [0.44, -0.44]) { const a = z + d + 0.42, b = z + d - 0.42; g.mat(MAT.PAINT, d > 0 ? PACT : 0x656768).profile([[a, 1.42], [a, d > 0 ? 0.8 : 0.62], [a - 0.16, 0.62], [b + 0.16, 0.62], [b, d > 0 ? 0.62 : 0.8], [b, 1.42]], 1.82, 0.08); bolts(g, [1.87, 1.32, a - 0.1], [1.87, 1.32, b + 0.1], 3); }

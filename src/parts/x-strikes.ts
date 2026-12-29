@@ -215,6 +215,5 @@ export const ext: Ext<St> = {
         const g = soon('g', 6.4), f = soon('f', 2.4), h = soon('h', 0.25), o = { x: q.x, z: q.z, steady: true } as object; if (g >= 0) a.play('x_sea_guns', 1, { x: s.x, z: s.team ? -260 : SIZE + 260, y: 20, ref: 900, delay: g }); if (f >= 0) a.play('x_sea_roar', 1, { ...o, y: 25, ref: 170, delay: f }); if (h >= 0) a.play('explosion_bomb', 0.7, { ...o, rate: 0.72, ref: 170, delay: h + 0.25 }); });
     },
   },
-  hud: { tag: (w, u) => (u.stun && u.stun > w.time ? `Stunned, ${Math.ceil(u.stun - w.time)} s` : '') },
   probe: (_w, s) => ({ ...Object.fromEntries([...MINE].filter(k => k in SUPPORT).map(k => [k, s.n[k] ?? 0])), shotDown: s.downed }),
 };

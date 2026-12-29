@@ -11,7 +11,7 @@ export const NEAR = 38, OUT = 85;
 const SHARP = new Set(['rifle', 'rifle_3030', 'mg', 'pistol', 'autocannon', 'tank_gun', 'arty_fire', 'missile', 'rail_whip', 'rail_needle', 'rail_burst', 'rail_tank', 'railgun', 'explosion_small', 'explosion_shell', 'explosion_arty', 'explosion_bomb', 'collapse', 'x_fuel_boom', 'x_pit_boom', 'x_rod_hit']);
 export const sharp = (id: string) => SHARP.has(id);
 /** The noise of the place. Wind and rain stay: they are what silence sounds like out here. */
-const BED = new Set(['birds_day', 'night_crickets', 'distant_battle', 'siren_far', 'generator', 'fire']), MOTORS = new Set(['engine_diesel', 'engine_turbine', 'engine_hover', 'rotor', 'tracks']);
+const BED = new Set(['birds_day', 'night_crickets', 'distant_battle', 'generator', 'fire']), MOTORS = new Set(['engine_diesel', 'engine_turbine', 'engine_hover', 'engine_jet', 'rotor', 'tracks']);
 
 export class Still {
   /** how close the camera is, 0..1, and how still it has become, 0..1 */ close = 0; k = 0; private last = -99; private cut = -99;

@@ -153,9 +153,8 @@ const vargr: Detail[] = [
 
 // ------------------------------------------------------------------ Volk main battle tank
 const volk: Detail[] = [
-  hull('skirt patches', k => { side(k, 1, 0.53, 1.35, g => patch(g, 0.34, 0.17)); side(k, -1, 0.55, -0.7, g => patch(g, 0.24, 0.2)); side(k, -1, 0.52, 2.0, g => patch(g, 0.42, 0.14)); }),
-  hull('skirt lacing', k => both(s => lacing(k, s, 0.46, 0.6, 2.38, 3.0, 8))),
-  hull('rippling skirt hem', k => both(s => hems(k, s, 0.42, -1.55, 0.85, 4, 0.17))),
+  hull('heat stains inboard of the jets', k => both(s => { for (const z of [1.55, -1.95]) side(k, s, 0.98, z, g => scorch(g, 0.3, 0.2)); })),
+  hull('jet warning stencils', k => both(s => { for (const z of [2.5, -2.9]) flat(k, s * 2.1, z, g => text(g, 'H0T', 0.09, CHALK), s * Math.PI / 2); })),
   hull('engine deck coolant line', k => pipe(k, [[1.36, -0.32], [1.46, -0.9], [1.46, -1.7], [1.44, -2.6], [1.38, -2.95]], 0.02)),
   hull('crew bay cooling fan', k => blower(k, 0, 1.0, 0.15, 9)),
   hull('stowage vent flaps', k => both(s => { const x = s * 1.33, y = k.top(x, 0.1) + 0.014; k.g.mat(MAT.FLAT, DARK).box(x, y - 0.012, 0.2, 0.24, 0.01, 0.22); k.move('puff', [x, y, 0.1], { amp: 0.32, phase: s }, g => { g.mat(MAT.METAL, 0x565a5b); for (const q of [0, 0.075, 0.15]) g.box(x, y + 0.004, 0.13 + q, 0.22, 0.008, 0.06); }); })),

@@ -15,7 +15,7 @@ export const ROOST: Record<string, Emitter[]> = {
   ],
 };
 interface Body { u: Unit; key: string; grp?: THREE.Group; parts: Record<string, THREE.Object3D>; sway: Sway; obj: THREE.Vector4; recoil: number; pop: number }
-interface Rec { x: number; z: number; rot: number; t: number; hp: number; dirt: number; fan: number; man: Man }
+interface Rec { x: number; z: number; rot: number; t: number; hp: number; dirt: number; fan: number; man: Man; /** the last stagger it was rocked for */ stag?: number }
 /** One gunner: how far he is ducked, when he may come up again, and the kick still in his shoulders. */
 interface Man { duck: number; until: number; hit: number; kick: number; shot: number; scan: number }
 interface Host extends ScrapHost { world(): World; time(): number }
@@ -40,8 +40,13 @@ export class Rolling {
       if (see && !G.fans && far < 135 && Math.abs(sp) + Math.abs(turn / dt) * X > 2.2 && (r.dirt -= dt) < 0) { r.dirt = far < 70 ? 0.07 : 0.13; const b = sp < -0.5 ? -1 : 1, k = Math.min(1.5, 0.35 + Math.abs(sp) / 9) * (G.tracked ? 1.25 : 0.8), up = 0.42, l = Math.hypot(1, up); for (const s of [1, -1]) { const lx = X * s, lz = (G.back[1] - 0.35) * b; const px = x + lx * cr + lz * sr, pz = z - lx * sr + lz * cr, py = this.h.ground(px, pz) + 0.16; this.h.fx('v_roost', px, py, pz, 1, k, [(-sr * b) / l, up / l, (-cr * b) / l]);
         for (let q = Math.random() * 0.8 + k * (G.tracked ? 1.5 : 0.8); q > 1; q--) { const e = (1.2 + Math.random() * 0.42 * Math.abs(sp)) * b, d = (Math.random() - 0.5) * 1.6; this.scrap.clods.add(px + (Math.random() - 0.5) * 0.5 * cr, py + 0.05, pz - (Math.random() - 0.5) * 0.5 * sr, -sr * e + cr * d, 1.6 + Math.random() * 2.6, -cr * e - sr * d, 0.035 + Math.random() * Math.random() * 0.1); } } }
     }
-    r.x = x; r.z = z; r.rot = rot;
+    r.x = x; r.z = z; r.rot = rot; const g = u.stag; if (g && g.t !== r.stag) { r.stag = g.t; if (fresh && now > 0.5) this.reel(v, g); }
     const lost = r.hp - u.hp; if (lost !== 0) { r.hp = u.hp; if (lost > 0 && u.def.cls !== 'air' && u.def.cls !== 'struct') this.hit(v, r, lost / u.def.hp, see && fresh && far < 260); else if (R && u.hp > u.def.hp * 0.97) R.lost = 0; }
+  }
+  /** A stagger: the whole hull is shoved away from the blow and rolls back on its springs. A hover craft has nothing under it and goes further. */
+  private reel(v: Body, g: NonNullable<Unit['stag']>) {
+    const u = v.u; if (u.def.cls === 'air') return; const s = Math.sin(u.rot), c = Math.cos(u.rot), dx = (g.x ?? u.x + Math.sin(u.rot + g.side)) - u.x, dz = (g.z ?? u.z + Math.cos(u.rot + g.side)) - u.z, l = Math.hypot(dx, dz) || 1, lx = (dx * c - dz * s) / l, lz = (dx * s + dz * c) / l, k = g.k === 'slew' ? 0.75 : u.def.cls === 'heavy' ? 0.6 : 1.05;
+    v.sway.vp -= lz * k; v.sway.vr += lx * k * 1.25; this.rec(v).man.hit = this.h.time();
   }
   /** Which way the last shot came from, level, in the world. Pointing from the vehicle to the shooter. */
   private from(u: Unit): THREE.Vector3 { const a = this.h.world().units.get(u.lastAttacker); return a ? D.set(a.x - u.x, 0, a.z - u.z).normalize() : D.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); }

@@ -52,8 +52,8 @@ export const ext: Ext<{ bad: number[] }> = {
       const mat = v.mem.mat as THREE.ShaderMaterial | undefined; if (!mat) return; const c = v.cam.position, near = c.z < 620 && c.y < 520; v.mem.water.visible = near; if (!near) return; const U = mat.uniforms; U.uT.value = v.time;
       const land = c.y < 150 && v.every('land', 0.07, dt);
       for (let i = 0; i < H; i++) {
-        const [x, z, r] = HEADS[i], bad = s.bad.includes(i) ? 1 : 0, y = v.ground(x, z), h = heading(i, v.time); U.uBad.value[i] = bad; U.uOn.value[i] = v.seeGround(x, z) ? 0.62 : 0.26; v.mem.heads.set(i, x, y, z, h, bad ? 0.7 : 1, bad ? 0.5 : 0, 0, 2, bad);
-        if (land && (i + v.time * 14 | 0) % 3 === 0) { const T = 2 * speed(r) * Math.sin(UP) / G, q = heading(i, v.time - T), R = bad ? 1.5 : r * (0.88 + 0.16 * Math.random()), X = x + Math.sin(q) * R, Z = z + Math.cos(q) * R; if (v.far(X, y, Z) < 170) v.fx('x_sprink_land', X, v.ground(X, Z) + 0.1, Z); }
+        const [x, z, r] = HEADS[i], bad = s.bad.includes(i) ? 1 : 0, y = v.ground(x, z), h = heading(i, v.time), sunk = w.pits.some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.2); U.uBad.value[i] = bad; U.uOn.value[i] = sunk ? 0 : v.seeGround(x, z) ? 0.62 : 0.26; v.mem.heads.set(i, x, y, z, h, sunk ? 0 : bad ? 0.7 : 1, bad ? 0.5 : 0, 0, 2, bad);
+        if (land && !sunk && (i + v.time * 14 | 0) % 3 === 0) { const T = 2 * speed(r) * Math.sin(UP) / G, q = heading(i, v.time - T), R = bad ? 1.5 : r * (0.88 + 0.16 * Math.random()), X = x + Math.sin(q) * R, Z = z + Math.cos(q) * R; if (v.far(X, y, Z) < 170) v.fx('x_sprink_land', X, v.ground(X, Z) + 0.1, Z); }
       }
       v.mem.heads.commit(H);
     },

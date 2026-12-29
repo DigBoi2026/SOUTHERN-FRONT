@@ -1,7 +1,7 @@
 // What a squad does with itself, read from the state of its unit: who carries what, moving in bounds, opening out on bare ground, getting low
 // under fire, kneeling to shoot, loading, looking about. It only decides where each man is drawn and how he holds himself; infantry.ts moves the
 // body. Everyone stays within a few metres of the unit's true position, so a click on a man is a click on his squad.
-import { clamp, dist, wrap } from '../sim/core';
+import { clamp, dist, smooth, wrap } from '../sim/core';
 import type { Unit, World } from '../sim/world';
 import type { Pose } from './extview';
 import { Infantry, type Ask, type Body, type Fallen, type Hurt, type Stance } from './infantry';
@@ -40,7 +40,7 @@ export class Drill {
     const far = this.far(m.x, m.y, m.z); if (far < 110 && a.stance !== 'hang') { const flat = 1 - clamp((m.body.p[0] - 0.15) / 0.6, 0, 1); this.blob(m.x, m.y, m.z, m.body.yaw, 1 + flat * 0.15, 1 + flat * 0.8, 0.42 * (1 - clamp((far - 75) / 35, 0, 1))); }
     R.man(m.body, m.x, m.y, m.z, a, dt, far);
   }
-  private reset(): Ask { const a = this.ask; a.stance = 'stand'; a.aim = 0; a.calm = true; a.low = a.ready = false; a.shot = a.burst = 99; a.load = 0; a.look = a.up = 0; a.gun = 0; return a; }
+  private reset(): Ask { const a = this.ask; a.stance = 'stand'; a.aim = 0; a.calm = true; a.low = a.ready = false; a.shot = a.burst = 99; a.load = 0; a.look = a.up = 0; a.gun = 0; a.dive = false; a.spin = 0; return a; }
   private shots(w: World, u: Unit, q: Squad, m: Man, a: Ask) { const id = u.def.id, big = id === 'at' || id === 'manpad' || id === 'recon' || id === 'militia', L = u.def.weapons[0]; a.shot = m.shot === undefined ? 99 : w.time - m.shot; if (a.shot < 0) a.shot = 99; a.load = big && L ? Math.min(L.reload * 0.92, 6.4) : 0; a.burst = id === 'recon' ? 99 : big && w.time - q.main < 1.2 ? 99 : w.time - q.any; if (u.team && !u.def.beast) a.load = Math.min(a.load, 3.5); }
 
   /** On the end of a parachute. */
@@ -49,7 +49,7 @@ export class Drill {
   dash(u: Unit, m: Man, i: number, run: boolean, dt: number) { const a = this.reset(); a.yaw = m.rot; a.calm = false; a.low = run && i % 2 === 0; a.stance = run ? 'stand' : 'crouch'; this.draw(u, m, i, a, dt); }
   /** At a window. */
   window(w: World, u: Unit, men: Man[], i: number, t: Unit | undefined, dt: number, roof = false) {
-    const m = men[i], q = this.squadOf(u, u.x, u.z, w.time), a = this.reset(); if (i === 0) { q.roof = roof; this.notice(w, u, q, men); } a.yaw = m.rot; a.calm = !t; a.stance = roof ? (t || w.time - q.main < 2 ? 'aim' : 'stand') : t || i % 2 ? 'lean' : 'stand'; if (u.sup > 0.5 && (i + Math.floor(w.time * 0.7)) % 3) a.stance = 'crouch'; if (t) a.aim = elevation(m, t); this.shots(w, u, q, m, a); if (u.sup > 0.5) a.calm = false; this.draw(u, m, i, a, dt);
+    const m = men[i], q = this.squadOf(u, u.x, u.z, w.time), a = this.reset(); if (i === 0) { q.roof = roof; this.notice(w, u, q, men); } a.yaw = m.rot; a.calm = !t; a.stance = roof ? (t || w.time - q.main < 2 ? 'aim' : 'stand') : t || i % 2 ? 'lean' : 'stand'; if (u.sup > 0.5 && (i + Math.floor(w.time * 0.7)) % 3) a.stance = 'crouch'; if (t) a.aim = elevation(m, t); this.shots(w, u, q, m, a); if (u.sup > 0.5) a.calm = false; if (u.stag && u.stag.until > w.time) { a.stance = 'crouch'; a.calm = false; } this.draw(u, m, i, a, dt);
   }
 
   /** A squad in the open: x, z, rot are the unit's smoothed place. */
@@ -62,12 +62,15 @@ export class Drill {
     // moving in bounds: one half runs ahead while the other is down on a knee watching, then they change over
     const bound = !beast && going && trouble && n > 1 && us < 9; q.bk += clamp((bound ? 1 : 0) - q.bk, -dt * 1.4, dt * 0.9); const vr = Math.max(8, us * 1.4), h = clamp(1 - us / vr, 0.12, 0.7), T = (2 * R0) / Math.max(0.6, us * h); if (going) q.ph = (q.ph + dt / T) % 1;
     const c = Math.cos(rot), s = Math.sin(rot), hx = us > 0.5 ? q.vx / us : s, hz = us > 0.5 ? q.vz / us : c, top = Math.max(u.def.speed * 1.5, 7, q.bk > 0.1 ? vr * 1.08 : 0);
+    // a blow: every man runs outward and away from it, throws himself flat, some of them rolling, and they close up again once they are on their feet
+    const g = u.stag, age = g?.k === 'dive' && w.time < g.until + 2.6 ? w.time - g.t : -1, ax0 = age >= 0 && g!.x !== undefined ? x - g!.x : 0, az0 = age >= 0 && g!.z !== undefined ? z - g!.z : 0, al0 = Math.hypot(ax0, az0) || 1;
     for (let i = 0; i < n; i++) {
-      const m = men[i]; if (out(m)) continue; let lead = 0, hold = false; if (q.bk > 0.01) { const p = (q.ph + (i % 2) * 0.5 + (i >> 1) * 0.035) % 1; hold = p < h; lead = (hold ? R0 - (2 * R0 * p) / h : -R0 + (2 * R0 * (p - h)) / (1 - h)) * q.bk; hold &&= q.bk > 0.75; }
-      const ox = m.ox * q.fx, oz = m.oz * q.fz, tx = x + ox * c + oz * s + hx * lead, tz = z - ox * s + oz * c + hz * lead, ex = tx - m.x, ez = tz - m.z, d = Math.hypot(ex, ez);
+      const m = men[i]; if (out(m)) continue; let fx = 0, fz = 0, flat = -1;
+      if (age >= 0) { const wx = m.ox * c + m.oz * s + (ax0 / al0) * 1.3 + 0.01, wz = -m.ox * s + m.oz * c + (az0 / al0) * 1.3, wl = Math.hypot(wx, wz), k = (2.1 + ((i * 37) % 5) * 0.35) * smooth(0, 0.6, age) * (1 - smooth(g!.until - g!.t + 0.3, g!.until - g!.t + 2.5, age)); fx = (wx / wl) * k; fz = (wz / wl) * k; const at = 0.5 + ((i * 3) % 4) * 0.13; if (age > at && age < g!.until - g!.t + (i % 4) * 0.17) flat = age - at; } let lead = 0, hold = false; if (q.bk > 0.01) { const p = (q.ph + (i % 2) * 0.5 + (i >> 1) * 0.035) % 1; hold = p < h; lead = (hold ? R0 - (2 * R0 * p) / h : -R0 + (2 * R0 * (p - h)) / (1 - h)) * q.bk; hold &&= q.bk > 0.75; }
+      const ox = m.ox * q.fx, oz = m.oz * q.fz, tx = x + ox * c + oz * s + hx * lead + fx, tz = z - ox * s + oz * c + hz * lead + fz, ex = tx - m.x, ez = tz - m.z, d = Math.hypot(ex, ez);
       if (d > 30) { m.x = tx; m.z = tz; m.vx = m.vz = 0; m.tx = tx; m.tz = tz; } else if (dt > 0) {
         // follow the place in line at its own speed, and close the gap; nobody shuffles over a few centimetres
-        const px = m.tx === undefined ? 0 : (tx - m.tx) / dt, pz = m.tz === undefined ? 0 : (tz - m.tz) / dt, ps = Math.hypot(px, pz), slow = ps < 0.7 && d < (Math.hypot(m.vx ?? 0, m.vz ?? 0) < 0.3 ? 0.5 : 0.12); let wx = slow ? 0 : (ps > 30 ? 0 : px) + ex * 2.6, wz = slow ? 0 : (ps > 30 ? 0 : pz) + ez * 2.6; const l = Math.hypot(wx, wz), mx = hold ? Math.min(top, 5) : top; if (l > mx) { wx *= mx / l; wz *= mx / l; } if (hold && d < 1.1 && ps < 1.6) wx = wz = 0;
+        const px = m.tx === undefined ? 0 : (tx - m.tx) / dt, pz = m.tz === undefined ? 0 : (tz - m.tz) / dt, ps = Math.hypot(px, pz), slow = ps < 0.7 && d < (Math.hypot(m.vx ?? 0, m.vz ?? 0) < 0.3 ? 0.5 : 0.12); let wx = slow ? 0 : (ps > 30 ? 0 : px) + ex * 2.6, wz = slow ? 0 : (ps > 30 ? 0 : pz) + ez * 2.6; const l = Math.hypot(wx, wz), mx = age >= 0 && age < 1.2 ? Math.max(top, 8.5) : hold ? Math.min(top, 5) : top; if (l > mx) { wx *= mx / l; wz *= mx / l; } if (hold && d < 1.1 && ps < 1.6) wx = wz = 0;
         const ax = wx - (m.vx ?? 0), az = wz - (m.vz ?? 0), al = Math.hypot(ax, az), lim = (beast ? 38 : 17) * dt, k = al > lim ? lim / al : 1; m.vx = (m.vx ?? 0) + ax * k; m.vz = (m.vz ?? 0) + az * k; m.x += m.vx * dt; m.z += m.vz * dt; m.tx = tx; m.tz = tz;
       }
       const sp = Math.hypot(m.vx ?? 0, m.vz ?? 0); m.v += (sp - m.v) * Math.min(1, dt * 10); m.y = w.ground(m.x, m.z);
@@ -77,6 +80,7 @@ export class Drill {
       if (!beast && t && firing && m.v > 2.5) { face = Math.atan2(m.vx!, m.vz!); a.look = clamp(wrap(at - m.rot), -1, 1); }
       m.rot += clamp(wrap(face - m.rot), -7 * dt, 7 * dt); a.yaw = m.rot; this.shots(w, u, q, m, a); if (run) m.pose = '';
       if (t) a.aim = elevation(m, t); a.calm = since > 6 && !t; a.ready = trouble; a.low = run && !beast && (u.sup > 0.18 || w.time - u.hitT < 3); if (!beast) a.stance = run ? 'stand' : this.stance(u, i, n, m, { t, air, firing, trouble, cover, since, hit: w.time - u.hitT, still, hold }, a, id);
+      if (flat >= 0 && !beast) { a.stance = 'prone'; a.dive = true; a.calm = false; if (i % 2 && flat > 0.22 && flat < 0.8) a.spin = smooth(0.22, 0.8, flat) * 6.283 * (m.ox > 0 ? 1 : -1); }
       m.kneel = a.stance === 'kneel' || a.stance === 'crouch' ? 1 : a.stance === 'prone' ? 2.4 : 0; if (see) this.draw(u, m, i, a, dt);
     }
   }

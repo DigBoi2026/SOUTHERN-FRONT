@@ -2,7 +2,7 @@
 // What decides a fight (roads, ridges, cuttings, the creek and the easement gully) turns onto itself through 180 degrees,
 // so both sides get the same ground. What sits on it does not: a freeway in the north answers a railway in the south,
 // a golf course answers a market garden, a new estate answers an old dairy town.
-// Each side starts with a home point that suits it: a walled brewery for Australians on foot, an open car park on a rise for Pact hover guns.
+// All four points start neutral. Each side has one near it that suits it: a walled brewery for Australians on foot, an open car park on a rise for Pact hover guns.
 import { CELL, N, SIZE, clamp, dist, fbm, noise2, smooth } from '../sim/core';
 import { MB, S, segDist, symNoise, type BuildingKind, type MapData, type Prop, type Road } from '../sim/maps';
 
@@ -82,6 +82,11 @@ const OVAL = { x: 482, z: 1020, rx: 56, rz: 43 };
 /** Middles of the two circles at each point that moved off its road crossing. */
 const BREW: P[] = [[1003, 1560], [1073, 1555]], CHIPS: P[] = [[982, 520], [1052, 523]], FOOTY: P[] = [[OVAL.x - 37, OVAL.z], [OVAL.x + 37, OVAL.z]];
 
+/** Middle of Tarrin: a two-lane roundabout, and a cross street through the shops either side of it. Each circle sits where a cross street meets Main Street, so it can be come at four ways.
+ *  What a squad can hold here is laid out in pairs, one turned 180 degrees from the other: bank for bank, flats for flats, offices for offices. */
+const RING = 20, RINGW = 12, SIDE = 53, SHOPS: P[] = [[C - SIDE, C], [C + SIDE, C]];
+const inTown = (x: number, z: number) => (Math.abs(x - C) < 122 && Math.abs(z - C) < 34) || (Math.abs(x - C) < 28 && Math.abs(z - C) < 56);
+
 export function make(): MapData {
   const m = new MB(3137, 512), { rng } = m;
   m.fill(S.GRASS); m.terrain(ground);
@@ -113,7 +118,7 @@ export function make(): MapData {
   field(S.CONCRETE, 628, 1012, 66, 66); field(S.LAWN, 676, 1004, 26, 60);                                                 // school yard and its patch of grass
   field(S.CONCRETE, 1470, 1024, 120, 92); blob(S.DIRT, PIT[0], PIT[1], 72, 62); field(S.DIRT, 1540, 1000, 30, 60);        // brickworks, pit
   field(S.CONCRETE, 1380, 1138, 74, 70); field(S.CONCRETE, 390, 1020, 26, 44); field(S.DIRT, 390, 1072, 7, 62); field(S.CONCRETE, 996, 1552, 72, 56); field(S.CONCRETE, 1078, 1552, 60, 44);    // light industry, brewery yard, keg yard over the road
-  field(S.CONCRETE, 1010, 976, 60, 24); field(S.CONCRETE, 964, 1064, 84, 20); field(S.CONCRETE, 1070, 1064, 60, 20);      // car parks behind the shops
+  for (const s of [-1, 1]) { field(S.CONCRETE, C + s * 78, C + s * 36, 40, 20); field(S.CONCRETE, C - s * 78, C + s * 36, 40, 20); field(S.CONCRETE, C + s * 36, C + s * 33, 26, 10); } field(S.CONCRETE, C, C, 220, 20); field(S.CONCRETE, C, C, 20, 110); local(C - 40, C - 40, C + 40, C + 40, S.CONCRETE, (x, z) => dist(x, z, C, C) < 34);      // car parks behind the shops, then paving along the fronts and round the roundabout
   field(S.CONCRETE, 962, 800, 62, 40); field(S.CONCRETE, 1082, 798, 62, 40);                                             // roadhouses either side of the interchange
   field(S.LAWN, 1100, 916, 48, 44); field(S.LAWN, 936, 1140, 34, 44); blob(S.LAWN, 918, 502, 42, 30); field(S.DIRT, 1452, 642, 84, 60, 0.1);
   field(S.CONCRETE, 1030, 514, 172, 58);                                                                                 // the fish shop's car park, wide open to the south
@@ -134,10 +139,15 @@ export function make(): MapData {
   road2([[288, 1566], [276, 1700], [268, 1880], [270, W]], 6, 'dirt'); road2([[262, 1452], [120, 1446], [0, 1450]], 6, 'dirt'); road2([[1786, 1520], [1900, 1510], [W, 1530]], 6, 'dirt'); road2([[640, 1752], [628, 1600], [606, 1408]], 6, 'dirt'); road2([[1410, 1660], [1396, 1560], [1382, 1486]], 6, 'dirt'); road2([[520, 1758], [530, 1900], [524, W]], 6, 'dirt'); road2([[1384, 1730], [1410, 1900], [1420, W]], 6, 'dirt');
   road2(Array.from({ length: 16 }, (_, i): P => { const z = 1478 - i * 60.5; return [creekX(z) + 27, z]; }), 5, 'dirt');   // creek trail and its twin, the easement track
   road2([[276, 1108], [320, 1010], [400, 940], [500, 880], [586, 858]], 6, 'dirt');
-  road2(RIDGE_RD, 8); road2(WEST_RD, 9); road2(EAST_RD, 9); m.road(boundary, 11); m.road(spine, 12);
+  road2(RIDGE_RD, 8); road2(WEST_RD, 9); road2(EAST_RD, 9); 
+  // the two main roads stop at the roundabout and start again on the far side of it
+  const arms = (p: P[], w: number) => { const i = p.findIndex(([x, z]) => dist(x, z, C, C) < 0.5), stop = (q: P[]): P[] => { const o = q.filter(([x, z]) => dist(x, z, C, C) > RING + 4), e = o[o.length - 1], L = dist(e[0], e[1], C, C); return [...o, [C + (e[0] - C) / L * (RING - 1), C + (e[1] - C) / L * (RING - 1)]]; }; m.road(stop(p.slice(0, i + 1)), w); m.road(stop(p.slice(i).reverse()), w); };
+  arms(boundary, 11); arms(spine, 12);
 
   // ---- town streets
   m.road([[882, 950], [1138, 950]], 8); m.road([[886, 1098], [1138, 1098]], 8); road(TOWN_W, 8); m.road([[1138, 868], [1138, 1180]], 8);
+  for (const x of [C - SIDE, C + SIDE]) m.road([[x, 949], [x, C], [x, 1099]], 6);                                         // Bank Lane and Butchers Lane
+  m.road(Array.from({ length: 25 }, (_, i): P => [C + Math.sin(i / 24 * TAU) * RING, C + Math.cos(i / 24 * TAU) * RING]), RINGW); local(C - 16, C - 16, C + 16, C + 16, S.LAWN, (x, z) => dist(x, z, C, C) < RING - RINGW / 2);
   road([[910, 1180], [908, 1236], [940, 1254], [1012, 1252], [1100, 1252], [1136, 1238], [1138, 1180]], 8); road([[1138, 868], [1130, 812], [1100, 796], [1036, 798], [948, 800]], 8); road([[948, 800], [890, 786], [800, 766], [720, 750], [656, 735]], 8); road([[1130, 814], [1200, 816], [1290, 804], [1372, 792]], 8);
   // ---- Dairy: the old town, a square grid
   road([[HOME0[0] - 26, 1448], [890, 1446]], 8); road([[1000, 1452], [1160, 1450]], 8); road([[890, 1446], [884, 1500], [880, 1592]], 8); road([[1160, 1450], [1172, 1512], [1180, 1592]], 8); road([[880, 1592], [1030, 1598], [1180, 1592]], 8); road([[884, 1540], [850, 1560], [842, 1620]], 7);
@@ -172,12 +182,16 @@ export function make(): MapData {
   const put = (k: BuildingKind, x: number, z: number, r = 0) => { r &= 3; for (let i = 0; i < 60; i++) { const a = i * 2.4, d = 2.6 * Math.sqrt(i); if (m.b(k, x + Math.cos(a) * d, z + Math.sin(a) * d, r)) return; } };
   for (const q of m.roads) if (q.kind === 'dirt') for (let i = 1; i < q.pts.length; i++) { const a = q.pts[i - 1], b = q.pts[i], n = Math.ceil(dist(a[0], a[1], b[0], b[1]) / 2); for (let k = 0; k <= n; k++) for (const o of [-2, 2]) m.taken[clamp(Math.floor((a[1] + (b[1] - a[1]) * k / n + o) / CELL), 0, N - 1) * N + clamp(Math.floor((a[0] + (b[0] - a[0]) * k / n + o) / CELL), 0, N - 1)] = 1; }   // nothing gets built on a track
   for (const [x, z, w, d] of [[1100, 916, 46, 42], [936, 1140, 32, 42], [918, 502, 64, 44], [1024, 588, 184, 88]]) for (let c = -d / 2; c < d / 2; c += CELL) for (let a = -w / 2; a < w / 2; a += CELL) m.taken[Math.floor((z + c) / CELL) * N + Math.floor((x + a) / CELL)] = 1;   // parks stay parks, and the view south from the fish shop stays a view
-  // ---- main street: shops shoulder to shoulder, a block each way from the crossing
-  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) for (const t of [-1, 1]) { const x = C + s * (21 + i * 11.8); if ((s === 1 && t === -1 && i > 2) || (s === -1 && t === 1 && i > 3)) continue; m.b('shop', x, C + t * 16.5, t < 0 ? 0 : 2, true); }
-  m.b('hall', 1093, C - 20, 0, true); m.b('pub', 952, C + 17.5, 2, true); put('flats', 929, C + 19, 2); put('office', 1118, C - 22, 0); put('shed', 990, 978, 0); put('church', 1060, 976, 0); put('office', 1100, 1066, 2); put('flats', 990, 1068, 2); put('flats', 1052, 975, 0);
-  row([[916, 950], [1132, 950]], 0, 216, 23.5, { k: OLD, p: 0.86 }); row([[916, 1098], [1132, 1098]], 0, 216, 23.5, { k: [...FW, 'flats'], p: 0.86 });
-  row([[918, 868], [1132, 868]], 0, 214, 23.5, { k: OLD, p: 0.88 }); row([[918, 1180], [1132, 1180]], 0, 214, 23.5, { k: OLD, p: 0.88 });
-  row(curve(TOWN_W), 10, 310, 24, { p: 0.9 }); row([[1138, 878], [1138, 1172]], 0, 294, 24, { p: 0.88 });
+  // ---- main street: a bank or a block of flats on each corner of the roundabout, a lane, then shops shoulder to shoulder; more shops up the two side arms
+  // The dice are put back to where they stood before the town was rebuilt, here and below, so the rest of the map has not moved.
+  const twin = (k: BuildingKind, u: number, v: number, r: number, k2 = k) => { m.b(k, C + u, C + v, r, true); m.b(k2, C - u, C - v, (r + 2) % 4, true); };
+  m.b('bigsnag', C, C, 0, true); twin('bendingo', -38, -19.5, 0, 'commonwelf'); twin('flats', 38, -18, 0); twin('office', 98, -19, 0); twin('hall', 72.5, -20, 0, 'pub');
+  for (const u of [-64.6, -76.4, -88.2]) twin('shop', u, -16.5, 0); for (const v of [-37, -48.8]) { twin('shop', -16.8, v, 1); twin('shop', 16.8, v, 3); }
+  twin('flats', 37, -45, 0); m.b('shed', C - 37, C - 45, 1, true); m.b('church', C + 37, C + 47, 2, true); m.rng.s = 2929476396;
+  row([[916, 950], [1132, 950]], 0, 216, 23.5, { k: OLD, p: 0.86 }); row([[916, 1098], [1132, 1098]], 0, 216, 23.5, { k: [...FW, 'house2'], p: 0.86 });
+  m.rng.s = 3971018945; row([[918, 868], [1132, 868]], 0, 214, 23.5, { k: OLD, p: 0.88 }); row([[918, 1180], [1132, 1180]], 0, 214, 23.5, { k: OLD, p: 0.88 });
+  m.rng.s = 206064622; row(curve(TOWN_W), 10, 310, 24, { p: 0.9 }); row([[1138, 878], [1138, 1172]], 0, 294, 24, { p: 0.88 });
+  m.rng.s = 4143444433;
   // ---- station precinct (south), roadhouses and motel (north)
   m.b('station', 970, 1266, 2, true); m.b('station', 1046, 1271, 2, true); put('pub', 978, 1236, 0); put('shop', 1036, 1234, 0); m.b('shop', 1048, 1234, 0, true); put('shop', 1062, 1234, 0); put('house', 1090, 1234, 0); put('flats', 938, 1232, 0); put('shed', 1112, 1274, 2); put('hall', 1030, 1213, 1);
   put('servo', 962, 780, 0); put('servo', 1082, 780, 0); put('flats', 1066, 818, 2); put('flats', 1090, 818, 2); put('shop', 976, 818, 2); m.b('shop', 988, 818, 2, true); put('shop', 1002, 818, 2); put('shed', 942, 822, 2); put('house', 1114, 822, 2); put('substation', 1014, 776, 0);
@@ -218,15 +232,15 @@ export function make(): MapData {
   dress(m, spine, boundary);
   links(m);
 
-  return m.done({ id: 'bigeast', name: 'The Outer East', place: 'Outer Melbourne, Victoria', blurb: 'The last estates before the hills. Street fighting along the shops, folds and cuttings on either flank, and a creek that leads all the way through.', owners: [1, -1, -1, 0], oval: OVAL,
+  return m.done({ id: 'bigeast', name: 'The Outer East', place: 'Outer Melbourne, Victoria', blurb: 'The last estates before the hills. Street fighting along the shops, folds and cuttings on either flank, and a creek that leads all the way through.', owners: [-1, -1, -1, -1], oval: OVAL,
     points: [
       { name: 'Fish and Chip Shop', short: 'CHIPS', circles: CHIPS.map(([x, z]) => ({ x, z, r: 16 })) },
       { name: 'Footy Field', short: 'FOOTY', circles: FOOTY.map(([x, z]) => ({ x, z, r: 16 })) },
-      { name: 'Main Street', short: 'SHOPS', circles: [{ x: C - 42, z: C, r: 15 }, { x: C + 42, z: C, r: 15 }] },
+      { name: 'Main Street', short: 'SHOPS', circles: SHOPS.map(([x, z]) => ({ x, z, r: 15 })) },
       { name: 'Brewery', short: 'BREW', circles: BREW.map(([x, z]) => ({ x, z, r: 15 })) },
     ],
     bases: [{ x: BASE0[0], z: BASE0[1], r: 80 }, { x: W - BASE0[0], z: W - BASE0[1], r: 80 }],
-    places: ([['Tarrin Road', 1060, 1680, 'street'], ['Tarrin Road', 990, 350, 'street'], ['Boundary Road', 250, 1108, 'street'], ['Boundary Road', 1800, 944, 'street'], ['Main Street', 1160, 1018, 'street'], ['School Road', 584, 1160, 'street'], ['Kiln Road', 1464, 880, 'street'], ['Railway Parade', 1220, cutZ(1220), 'street'], ['Foothills Freeway', 1220, W - cutZ(W - 1220), 'street'], ['Quarter Mile Road', 860, 1188, 'street'], ['Collins Lane', 1190, 860, 'street'],
+    places: ([['Tarrin Road', 1060, 1680, 'street'], ['Tarrin Road', 990, 350, 'street'], ['Boundary Road', 250, 1108, 'street'], ['Boundary Road', 1800, 944, 'street'], ['Main Street', 1160, 1018, 'street'], ['School Road', 584, 1160, 'street'], ['Kiln Road', 1464, 880, 'street'], ['Railway Parade', 1220, cutZ(1220), 'street'], ['Foothills Freeway', 1220, W - cutZ(W - 1220), 'street'], ['Quarter Mile Road', 860, 1188, 'street'], ['Collins Lane', 1190, 860, 'street'], ['Bank Lane', C - SIDE, 976, 'street'], ['Butchers Lane', C + SIDE, 1072, 'street'],
       ['Larkrise', 1090, 440, 'place'], ['Dairy', 1180, 1622, 'place'], ['Brickworks', 1474, 1030, 'place'], ['Tarrin Oval', 482, 1075, 'place'], ['Tarrin Station', 1008, 1268, 'place'], ['Foundry Court', 1390, 1145, 'place'], ['Paperbark Court', 640, 1410, 'place'], ['Banksia Rise', 1470, 640, 'place'], ['Tarrin Golf Club', 640, 660, 'place'], ['Vella Market Garden', 1370, 1350, 'place'], ['The Roadhouse', 1020, 800, 'place'], ['Old Clay Pit', PIT[0], PIT[1], 'place'], ['Pipeline Easement', 1248, 1130, 'place'], ['Hallorans', 166, 1260, 'place'], ['Glenbray', 376, 650, 'place'], ['Millers', 1860, 630, 'place'], ['Stony Rise Farm', 1808, 1626, 'place'], ['Wirrabee Orchard', 1840, 1250, 'place'],
       ['Tank Hill', 1562, 890, 'hill'], ['Reservoir Hill', 486, 1158, 'hill'], ['Gallows Spur', 1570, 1420, 'hill'], ['The Foothills', 1950, 1000, 'hill'], ['Kettle Creek', creekX(1280), 1330, 'water'], ['Kettle Creek Reserve', creekX(960), 930, 'water'], ['Dairy Ford', creekX(1354), 1354, 'water'], ['Top Dam', 1676, 868, 'water']] as [string, number, number, 'street' | 'place' | 'hill' | 'water'][]).map(([name, x, z, k]) => ({ name, x, z, k })),
     env: { time: 'day', sunAz: 2.3, sunEl: 0.62, wind: [0.8, 0.3], dry: 0.5, weather: 'clear', rainAt: 700 } });
@@ -256,7 +270,7 @@ function shape(m: MB, cutS: P[], cutN: P[]) {
   const strip = mean(C, C, 70); pad(C, C, 236, 58, strip, 22, 5);
   pad(OVAL.x, OVAL.z, 104, 74, mean(OVAL.x, OVAL.z, 40), 24, 4);
   for (const p of [BASE0, [W - BASE0[0], W - BASE0[1]]]) pad(p[0], p[1], 50, 50, mean(p[0], p[1], 40), 60, 0.02);
-  for (const b of m.buildings) { const w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d; let t = 0; for (const [i, j] of [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]]) t += at(b.x + i * w / 2, b.z + j * d / 2) / 5; const main = Math.abs(b.x - C) < 122 && Math.abs(b.z - C) < 32; pad(b.x, b.z, w + 4, d + 4, main ? strip : t, 9, main ? 9 : 5); }
+  for (const b of m.buildings) { const w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d; let t = 0; for (const [i, j] of [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]]) t += at(b.x + i * w / 2, b.z + j * d / 2) / 5; const main = Math.abs(b.x - C) < 122 && Math.abs(b.z - C) < 34; pad(b.x, b.z, w + 4, d + 4, main ? strip : t, 9, main ? 9 : 5); }
   for (let i = 0; i < V * V; i++) if (wt[i] > 0) m.h[i] = raw[i] * (1 - top[i]) + sum[i] / wt[i] * top[i];
   // spectators' mounds round the oval: hull-down banks, cut through at the wings, the ends and on the slants. The same from the north as from the south.
   for (let z = 0; z <= N; z++) for (let x = 0; x <= N; x++) { const u = x * CELL - OVAL.x, v = Math.abs(z * CELL - OVAL.z), e = Math.hypot(u / OVAL.rx, v / OVAL.rz); if (e > 1.6 || e < 1) continue; const a = Math.atan2(v / OVAL.rz, u / OVAL.rx), gap = Math.min(Math.abs(a), Math.abs(a - Math.PI / 4), Math.abs(a - Math.PI / 2), Math.abs(a - Math.PI * 0.75), Math.abs(a - Math.PI)), i = z * V + x; if (m.buildings.some(b => Math.abs(b.x - x * CELL) < (b.rot % 2 ? b.d : b.w) / 2 + 8 && Math.abs(b.z - z * CELL) < (b.rot % 2 ? b.w : b.d) / 2 + 7)) continue; if (m.roads.some(r => r.kind === 'asphalt' && Math.abs(r.pts[0][0] - x * CELL) < 900 && along(x * CELL, z * CELL, r.pts) < r.w / 2 + 7)) continue; m.h[i] += 2.6 * smooth(1.06, 1.24, e) * smooth(1.56, 1.36, e) * smooth(0.12, 0.26, gap); }
@@ -321,7 +335,8 @@ function plant(m: MB, fields: Field[], corner: (x: number, z: number, w: number,
   for (let i = 0; i < 28; i++) { const a = (i + 0.5) / 28 * TAU; if (Math.abs(Math.cos(a)) < 0.8) tree(OVAL.x + Math.cos(a) * (OVAL.rx + 7), OVAL.z + Math.sin(a) * (OVAL.rz + 7), i % 3, 1.05); }
   grove(918, 502, 44, 26); grove(1100, 916, 34, 14); grove(936, 1140, 26, 10); grove(1588, 1034, 96, 40, 4); grove(1562, 900, 40, 22); grove(462, 1150, 34, 16);
   // back yards and nature strips
-  for (const [x0, z0, x1, z1, n] of [[850, 780, 1190, 1268, 290], [840, 420, 1200, 640, 110], [850, 1430, 1210, 1620, 110], [1390, 540, 1560, 740, 40], [580, 1330, 780, 1470, 40], [580, 850, 720, 980, 30], [590, 1180, 790, 1230, 30]]) for (let i = 0; i < n; i++) { const x = rng.range(x0, x1), z = rng.range(z0, z1); if (Math.abs(z - C) > 34 || Math.abs(x - C) > 125) tree(x, z, rng.int(3), 0.85); }
+  for (const [x0, z0, x1, z1, n] of [[850, 780, 1190, 1268, 290], [840, 420, 1200, 640, 110], [850, 1430, 1210, 1620, 110], [1390, 540, 1560, 740, 40], [580, 1330, 780, 1470, 40], [580, 850, 720, 980, 30], [590, 1180, 790, 1230, 30]]) for (let i = 0; i < n; i++) { const x = rng.range(x0, x1), z = rng.range(z0, z1); if (!inTown(x, z)) tree(x, z, rng.int(3), 0.85); }
+  rng.s = 4049488367;
   const old = (b: { x: number; z: number }) => WOODS.slice(0, 4).some(([x, z]) => dist(x, z, b.x, b.z) < 9 || dist(W - x, W - z, b.x, b.z) < 9);
   // the stands: a ring of big gums, a few inside, wattle between them. The same trees for both sides
   for (const b of m.buildings) if (b.kind === 'copse' && b.z > C && old(b)) for (let i = 0; i < 13; i++) { const wat = i % 4 === 3, a = i * 2.4, q = i < 4 ? 0.34 : 0.86, w = b.rot % 2 ? b.d : b.w, d = b.rot % 2 ? b.w : b.d, x = Math.cos(a) * w * 0.5 * q, z = Math.sin(a) * d * 0.5 * q, s = wat ? 0.8 : rng.range(0.85, 1.15), r = rng.range(0, 6.28); for (const k of [1, -1]) m.trees.push({ x: k > 0 ? b.x + x : W - b.x - x, z: k > 0 ? b.z + z : W - b.z - z, k: wat ? 4 : i % 3, s, r }); }
@@ -337,7 +352,12 @@ function plant(m: MB, fields: Field[], corner: (x: number, z: number, w: number,
 function dress(m: MB, spine: P[], boundary: P[]) {
   const { rng } = m, prop = (k: Prop['k'], x: number, z: number, r = 0) => m.prop(k, x, z, r);
   const beside = (p: P[], from: number, to: number, step: number, o: number, k: 'pole' | 'light') => { let s = 0, next = from; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], L = dist(a[0], a[1], b[0], b[1]); while (next <= s + L && next <= to) { const t = (next - s) / L, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, x = a[0] + (b[0] - a[0]) * t - uz * o, z = a[1] + (b[1] - a[1]) * t + ux * o; if (m.surf[Math.floor(z / CELL) * N + Math.floor(x / CELL)] !== S.ASPHALT) prop(k, x, z, Math.atan2(ux, uz)); next += step; } s += L; } };
-  beside(spine, 30, 720, 42, 9.5, 'pole'); beside(spine, 1330, 2020, 42, -9.5, 'pole'); beside(boundary, 10, 830, 44, 9, 'pole'); beside(boundary, 1230, 2040, 44, -9, 'pole'); beside(boundary, 900, 1160, 32, 9.5, 'light'); beside(spine, 760, 1290, 40, 9, 'light');
+  beside(spine, 30, 720, 42, 9.5, 'pole'); beside(spine, 1330, 2020, 42, -9.5, 'pole'); beside(boundary, 10, 830, 44, 9, 'pole'); beside(boundary, 1230, 2040, 44, -9, 'pole'); beside(spine, 760, 960, 40, 9, 'light'); beside(spine, 1090, 1290, 40, 9, 'light');
+  // street lights: eight round the roundabout, pairs down Main Street, the side arms and the lanes. Each hangs over the road.
+  for (let i = 0; i < 4; i++) for (const o of [30, 60]) { const a = (i * 90 + o) / 180 * Math.PI; prop('light', C + Math.cos(a) * 28.4, C + Math.sin(a) * 28.4, Math.PI - a); }
+  for (const s of [-1, 1]) { for (const u of [41, 70, 88, 108, 126]) for (const t of [-1, 1]) prop('light', C + s * u, C + t * 8.3, t * Math.PI / 2); for (const v of [44, 62]) for (const t of [-1, 1]) prop('light', C + t * 8.6, C + s * v, t > 0 ? Math.PI : 0); for (const t of [-1, 1]) prop('light', C + s * (SIDE - 4.4), C + t * 32, s > 0 ? 0 : Math.PI); }
+  for (let i = 0; i < 4; i++) prop('bigeast_chevrons', C + Math.sin(i * Math.PI / 2) * 11.6, C + Math.cos(i * Math.PI / 2) * 11.6, i * Math.PI / 2); for (let i = 0; i < 4; i++) prop('bigeast_flowerbed', C + Math.sin((i + 0.5) * Math.PI / 2) * 9.6, C + Math.cos((i + 0.5) * Math.PI / 2) * 9.6, (i + 0.5) * Math.PI / 2);
+  rng.s = 697571720;
   for (const p of [WEST_RD, EAST_RD, turn(WEST_RD), turn(EAST_RD)]) beside(curve(p), 60, 640, 44, 7.5, 'pole');
   // road bridges over the cuttings: guard rails either side, a gantry on the freeway
   for (const q of CROSS) for (const s of [-1, 1]) for (const n of [0, 1]) { const x = q + s * 11, z = cutZ(q), f = (X: number, Z: number): P => n ? [W - X, W - Z] : [X, Z], a = f(x, z - 24), b = f(x, z + 24); m.fence('picket', a[0], a[1], b[0], b[1]); }
@@ -347,8 +367,10 @@ function dress(m: MB, spine: P[], boundary: P[]) {
   for (const [x, z, r] of [[1046, 1340, 0.2], [1002, 1376, 2.8], [1004, 1140, 0.1], [1018, 1230, 3.1], [1066, 1600, 0.3], [1080, 1690, 0.1], [704, 1412, 1.9], [634, 1310, 0.5], [588, 1160, 0.2], [860, 1484, 1.7], [1220, 1512, 1.4], [1440, 1360, 0.2], [1456, 1216, 0.2], [740, 1040, 1.6], [860, 1026, 1.5], [960, 1196, 1.6], [1210, 1186, 1.5], [350, 1108, 1.5], [200, 1110, 1.7]] as const) for (const t of [0, 1]) prop(rng.pick(['car', 'car', 'ute', 'car', 'caravan', 'truck']), t ? W - x : x, t ? W - z : z, r + t * Math.PI + rng.range(-0.3, 0.3));
   for (let i = 0; i < 14; i++) { const x = 380 + i * 98 + rng.range(-30, 30), n = i % 2; prop(rng.pick(['car', 'car', 'ute', 'truck']), x, (n ? W - cutZ(W - x) : cutZ(x)) + (n ? rng.pick([-11, 8]) : 6), Math.PI / 2 + rng.range(-0.3, 0.3)); }
   // main street parking and car parks
-  for (let i = 0; i < 14; i++) prop(rng.pick(['car', 'car', 'ute']), 934 + i * 14, C + (i % 2 ? 7 : -7), Math.PI / 2 + rng.range(-0.05, 0.05)); for (const x of [932, 984, 1066, 1108]) prop('bin', x, C + 8.6, 0);
-  for (const [x, z, w, d, n] of [[1010, 980, 26, 12, 4], [956, 1064, 50, 12, 6], [1064, 1064, 40, 12, 5], [962, 802, 46, 10, 5], [1084, 802, 46, 10, 5], [1014, 1262, 30, 4, 3], [614, 1010, 20, 4, 3]]) for (let i = 0; i < n; i++) prop(rng.pick(['car', 'car', 'ute', 'car', 'truck']), x + rng.range(-w / 2, w / 2), z + rng.pick([-1, 1]) * d / 2, rng.range(-0.08, 0.08));
+  for (const u of [74, 82, 95, 103]) for (const t of [-1, 1]) prop(rng.pick(['car', 'car', 'ute']), C + t * u, C + 7 * (u % 2 ? -t : t), Math.PI / 2 + rng.range(-0.05, 0.05)); for (const u of [-92, -66, 66, 92]) prop('bin', C + u, C + (u < 0 ? -8.4 : 8.4), 0);
+  for (const s of [-1, 1]) for (const [u, v] of [[66, 33], [70, 33], [86, 41], [-68, 34], [-84, 40]]) prop(rng.pick(['car', 'car', 'ute']), C + s * u, C + s * v, rng.range(-0.08, 0.08)); rng.s = 2938844412;
+  for (const [x, z, w, d, n] of [[962, 802, 46, 10, 5], [1084, 802, 46, 10, 5], [1014, 1262, 30, 4, 3], [614, 1010, 20, 4, 3]]) for (let i = 0; i < n; i++) prop(rng.pick(['car', 'car', 'ute', 'car', 'truck']), x + rng.range(-w / 2, w / 2), z + rng.pick([-1, 1]) * d / 2, rng.range(-0.08, 0.08));
+  rng.s = 3363703891;
   for (const x of [956, 966, 1076, 1086]) prop('pump', x, 790, 0);
   // oval, golf flags stay out; the scoreboard, goals and a playground's worth of clutter
   for (const n of [-1, 1]) prop('bigeast_footyposts', OVAL.x + n * 53, OVAL.z, -n * Math.PI / 2); for (const a of [-1, 1]) for (const b of [-1, 1]) prop('bigeast_floodlight', OVAL.x + a * 37, OVAL.z + b * 46, Math.atan2(-a * 37, -b * 46)); for (const x of [-18, 18]) prop('bigeast_coaches', OVAL.x + x, OVAL.z + 47.5, Math.PI); prop('bigeast_scoreboard', 478, 972, 0); for (const [x, z, r] of [[455, 964, 0], [512, 1077, Math.PI]]) prop('bigeast_kiosk', x, z, r); for (const [x, z, r] of [[386, 1004, 1.6], [386, 1009, 1.5], [387, 1021, 1.6], [386, 1032, 1.55], [390, 1052, 0.1]]) prop(rng.pick(['car', 'car', 'ute']), x, z, r); for (const z of [998, 1042]) prop('light', 393, z, 0); for (const z of [994, 1046]) prop('bin', 546, z, 0); prop('bigeast_memorial', 1100, 916, 0); prop('bigeast_mast', 486, 1158, 0.4); prop('bigeast_chimney', 1530, 1050, 0); prop('bigeast_chimney', 1528, 1000, 0);

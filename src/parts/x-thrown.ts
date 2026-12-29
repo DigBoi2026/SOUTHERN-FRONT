@@ -2,7 +2,7 @@
 // buildings and the vehicles it killed turning over in the air and coming down again. The flying bomb leaves a hole with a raised lip, rays of spoil and bits of aeroplane.
 // Drawing only: nothing here touches a fight. Squads leave kit behind and nothing else, and civilians and animals are never shown.
 import * as THREE from 'three';
-import { SIZE, clamp, dist } from '../sim/core';
+import { SIZE, clamp, dist } from '../sim/core'; import { BIG, REACH } from '../sim/pit';
 import { HEAVE } from '../sim/strikes';
 import type { Ext } from '../sim/ext';
 import type { Strike, World } from '../sim/world';
@@ -106,6 +106,11 @@ function stepRides(v: ViewApi, m: Mem, dt: number) {
     r.g.position.copy(r.p); r.g.quaternion.copy(r.q);
   }
 }
+/** A big hole opened under pieces that already lay about: they go down with the ground, and the heaped rim of an older crater goes altogether. */
+function sink(v: ViewApi, m: Mem, x: number, z: number, r: number) {
+  for (const k in m.b) { const B = m.b[k as K], e = M.elements; for (let i = 0; i < B.n; i++) { B.b.mesh.getMatrixAt(i, M); if (dist(e[12], e[14], x, z) > r * REACH || m.air.some(b => b.k === k && b.i === i)) continue; const s = Math.hypot(e[0], e[1], e[2]); e[13] = v.ground(e[12], e[14]) + KIND[k as K][2] * s * 0.7; B.b.mesh.setMatrixAt(i, M); B.dirty = true; } if (B.n) B.b.commit(B.n); }
+  m.lips = m.lips.filter(o => { if (dist(o.position.x, o.position.z, x, z) > r * REACH + BOWL) return true; v.root.remove(o); o.geometry.dispose(); return false; });
+}
 /** Is this unit's end the work of a sub-soil strike letting go right now? */
 const pit = (w: World, x: number, z: number): Strike | undefined => w.strikes.find(s => s.kind === 'subsoil' && Math.abs(w.time - s.t - HEAVE) < 0.7 && dist(s.x, s.z, x, z) < s.r + 4);
 
@@ -148,7 +153,7 @@ export const ext: Ext<{ pits: number; bowls: number; thrown: number }> = {
   view: {
     init(v) { const b = {} as Mem['b']; for (const k of Object.keys(KIND) as K[]) { const q = v.batch(KIND[k][0](), KIND[k][1], true); q.mesh.castShadow = k !== 'lump' && k !== 'kit'; v.root.add(q.mesh); b[k] = { b: q, next: 0, n: 0, dirty: false }; } v.mem.m = { b, air: [], rides: [], jobs: [], lips: [], bowls: [], fires: [] } as Mem; },
     event(v, w, e) {
-      const m = v.mem.m as Mem;
+      const m = v.mem.m as Mem; if (e.t === 'crater') { if (e.r >= BIG) sink(v, m, e.x, e.z, e.r); return; }
       if (e.t === 'died') { const u = w.units.get(e.u), s = u && pit(w, u.x, u.z); if (!u || !s || u.def.cls === 'air' || u.def.cls === 'struct' || !v.seeGround(u.x, u.z)) return;
         if (u.def.cls === 'inf') { if (!u.def.beast) for (let i = 0; i < 4; i++) fling(v, 'kit', s.x, s.z, u.x + rnd(-2, 2), u.z + rnd(-2, 2), rnd(9, 19), rnd(3, 11), rnd(0.9, 1.3)); return; }
         const g = v.visual(e.u)?.group; if (e.how !== 'boom' || !g || !g.children.length || m.rides.length > 11) return; const heavy = u.def.cls === 'heavy', a = Math.atan2(u.x - s.x, u.z - s.z) + rnd(-0.4, 0.4), out = rnd(3, 9), near = 1 - dist(u.x, u.z, s.x, s.z) / (s.r + 4);

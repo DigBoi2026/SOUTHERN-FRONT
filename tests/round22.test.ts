@@ -1,4 +1,4 @@
-/* round twenty-two */ import { describe, expect, it } from 'vitest'; import '../src/exts'; import { World, type Unit } from '../src/sim/world'; import { MAPS } from '../src/sim/allmaps'; import { ABILITY_AIM, ABILITY_KEY, FIRE_MISSIONS, HARDER, SLOWER, SUPPORT, UNITS, WEIGHT, weighty, type SupportId } from '../src/sim/units'; import { hovers, teamDef, WALKER } from '../src/sim/sides'; import { CAPTURE, DIG } from '../src/sim/pace'; import { NAVAL } from '../src/sim/strikes'; import { BATS } from '../src/sim/ghostbat'; import { bees } from '../src/sim/swarm'; import { SIZE, dist, type Team } from '../src/sim/core'; import { specs } from '../scripts/run'; import { rules } from '../scripts/rules';
+/* round twenty-two */ import { describe, expect, it } from 'vitest'; import '../src/exts'; import { LAND_BACK, World, type Unit } from '../src/sim/world'; import { MAPS } from '../src/sim/allmaps'; import { ABILITY_AIM, ABILITY_KEY, FIRE_MISSIONS, HARDER, SLOWER, SUPPORT, UNITS, WEIGHT, weighty, type SupportId } from '../src/sim/units'; import { hovers, teamDef, WALKER } from '../src/sim/sides'; import { CAPTURE, DIG } from '../src/sim/pace'; import { NAVAL } from '../src/sim/strikes'; import { BATS } from '../src/sim/ghostbat'; import { bees } from '../src/sim/swarm'; import { SIZE, dist, type Team } from '../src/sim/core'; import { specs } from '../scripts/run'; import { rules } from '../scripts/rules';
 const X = 1304, Z = 664, mk = (seed = 5, ai = false) => { const w = new World(MAPS.bigeast.make(), seed, specs(1, 1, 1), rules, null); w.tier = 3; w.fund = [999, 999]; for (const c of w.cmds) { c.cp = 999; c.human = !ai; } if (!ai) w.ais.length = 0; return w; };
 const run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < Math.round(s * 20); i++) { w.events.length = 0; w.step(); f?.(); } if (w.xerr.length) throw new Error(w.xerr[0]); };
 const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { const u = w.spawn(id, t, t, x, z); u.holdFire = u.post = true; return u; };
@@ -7,16 +7,13 @@ const strike = (w: World, id: SupportId, t: Team, x = X, z = Z) => w.issue(t, { 
 const HOME = [3, 0], FAR = [0, 3], MID = 2;
 
 describe('round twenty-two: ground', { timeout: 120000 }, () => {
-  it('gives each side one landing rectangle, from its home point back to its own edge', () => {
+  it('gives each side one landing rectangle, from behind its nearest point back to its own edge', () => {
     const w = mk(); for (const T of [0, 1] as const) {
-      const [z0, z1] = w.dropZone(T), S = T ? 1 : -1, home = w.points[HOME[T]], front = T ? z1 : z0, back = T ? z0 : z1; expect(home.owner).toBe(T); expect(T ? z0 : SIZE - z1).toBeLessThan(10); expect(front).toBe(T ? Math.max(...home.circles.map(c => c.z + c.r)) : Math.min(...home.circles.map(c => c.z - c.r)));
+      const [z0, z1] = w.dropZone(T), S = T ? 1 : -1, home = w.points[HOME[T]], front = T ? z1 : z0, back = T ? z0 : z1; expect(T ? z0 : SIZE - z1).toBeLessThan(10); expect(front).toBe(T ? Math.min(...home.circles.map(c => c.z - c.r)) - LAND_BACK : Math.max(...home.circles.map(c => c.z + c.r)) + LAND_BACK);
       for (const x of [10, SIZE / 4, SIZE / 2, SIZE - 10]) { for (const z of [back, (z0 + z1) / 2, front]) expect(w.canDrop(T, x, z), `${T} ${x} ${z}`).toBe(true); expect(w.canDrop(T, x, front + S * 2)).toBe(false); expect(w.canDrop(1 - T, x, front)).toBe(false); }
       expect(w.canDrop(T, 5, back)).toBe(false); const c = w.points[MID].circles[0]; w.points[MID].owner = T; expect(w.canDrop(T, c.x, c.z)).toBe(false); /* a point further up opens nothing */ expect(w.dropZone(T)).toEqual([z0, z1]);
       const m = w.cmds[T]; m.rp = 5000; expect(w.issue(T, { k: 'buy', units: ['at'], x: 60, z: (z0 + z1) / 2 })).toBe(true); expect(w.issue(T, { k: 'buy', units: ['at'], x: 60, z: SIZE / 2 })).toBe(false);
     }
-  });
-  it('closes the ground within 60 m of a circle the enemy holds, and nothing else', () => {
-    const w = mk(); for (const T of [0, 1] as const) { const p = w.points[HOME[T]], c = p.circles[0], S = T ? -1 : 1; p.owner = (1 - T) as Team; expect(w.canDrop(T, c.x, c.z)).toBe(false); expect(w.canDrop(T, c.x, c.z + S * 59)).toBe(false); expect(w.canDrop(T, c.x, c.z + S * 61)).toBe(true); expect(w.canDrop(T, 40, c.z)).toBe(true); p.owner = -1; expect(w.canDrop(T, c.x, c.z)).toBe(true); p.owner = T; expect(w.canDrop(T, c.x, c.z)).toBe(true); }
   });
   it('leaves the story missions with the old landing circles', () => {
     const w = mk(), b = w.map.bases[0], [, z1] = w.dropZone(0); expect(w.canDrop(0, 40, z1)).toBe(true); (w as { mission: unknown }).mission = {}; expect(w.canDrop(0, 40, z1)).toBe(false); expect(w.canDrop(0, b.x, b.z)).toBe(true); const c = w.points[MID].circles[0]; w.points[MID].owner = 0; expect(w.canDrop(0, c.x, c.z)).toBe(true);
@@ -26,10 +23,10 @@ describe('round twenty-two: ground', { timeout: 120000 }, () => {
     let cap = 0, paid = 0; foe.x = X; foe.z = Z; run(w, 0.3, () => { for (const e of w.events) { if (e.t === 'cap') cap++; if (e.t === 'points' && e.c === 0) paid = Math.max(paid, e.n); } }); expect(p.owner).toBe(0); expect(cap).toBe(1); expect(paid).toBe(CAPTURE); expect(w.cmds[0].s.captures).toBe(1); expect(w.cmds[0].s.score).toBeGreaterThanOrEqual(CAPTURE);
   });
   it('takes a point straight from the enemy, works and all', () => {
-    const w = mk(), i = FAR[0], p = w.points[i], sq = hold(w, 1, i, 0); run(w, DIG.at[0] + 2); expect(p.forts.length).toBe(1); const gun = w.units.get(p.forts[0])!; sq.x = X; sq.z = Z; hold(w, 0, i, 0); hold(w, 0, i, 1); const own = new Set<number>(); run(w, 0.3, () => own.add(p.owner)); expect(p.owner).toBe(0); expect(own.has(-1)).toBe(false); expect(gun.state).toBe('dead'); expect(p.forts.length).toBe(0); expect(p.circles.every(c => c.works.length === 0)).toBe(true);
+    const w = mk(), i = FAR[0], p = w.points[i], sq = hold(w, 1, i, 0); p.owner = 1; run(w, DIG.at[0] + 2); expect(p.forts.length).toBe(1); const gun = w.units.get(p.forts[0])!; sq.x = X; sq.z = Z; hold(w, 0, i, 0); hold(w, 0, i, 1); const own = new Set<number>(); run(w, 0.3, () => own.add(p.owner)); expect(p.owner).toBe(0); expect(own.has(-1)).toBe(false); expect(gun.state).toBe('dead'); expect(p.forts.length).toBe(0); expect(p.circles.every(c => c.works.length === 0)).toBe(true);
   });
   it('builds up to five works in a circle the longer somebody stays, and none where nobody does', () => {
-    const w = mk(), p = w.points[HOME[0]], [a, b] = p.circles; expect(DIG.at.length).toBe(5); expect(DIG.order.length).toBe(5); hold(w, 0, HOME[0], 0); run(w, DIG.at[0] - 2); expect(a.works.length).toBe(0); run(w, 4); expect(a.works.length).toBe(1); run(w, DIG.at[4] - DIG.at[0] - 4); expect(a.works.length).toBe(4); run(w, 4); expect(a.works.length).toBe(5); run(w, 30); expect(a.works.length).toBe(5);
+    const w = mk(), p = w.points[HOME[0]], [a, b] = p.circles; p.owner = 0; expect(DIG.at.length).toBe(5); expect(DIG.order.length).toBe(5); hold(w, 0, HOME[0], 0); run(w, DIG.at[0] - 2); expect(a.works.length).toBe(0); run(w, 4); expect(a.works.length).toBe(1); run(w, DIG.at[4] - DIG.at[0] - 4); expect(a.works.length).toBe(4); run(w, 4); expect(a.works.length).toBe(5); run(w, 30); expect(a.works.length).toBe(5);
     expect(a.works.map(k => w.units.get(k)!.def.id)).toEqual(DIG.order); expect(b.works.length).toBe(0); expect(p.fort).toBe(5);
   });
   it.each([0, 1] as const)('finds room for all five in every circle on the map, side %i', T => {

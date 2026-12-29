@@ -2,7 +2,7 @@
 // Drawing only: which wrecks give cover and which can be shoved is decided in x-wreckcover, and this only follows it.
 // The nearest ones are drawn in detail from shared shapes. Every other one lives in a single buffer of plain burnt panels: one draw call for the lot.
 import * as THREE from 'three';
-import { SIZE, clamp, dist } from '../sim/core';
+import { SIZE, clamp, dist } from '../sim/core'; import { BIG, REACH } from '../sim/pit';
 import type { Ext } from '../sim/ext';
 import type { World } from '../sim/world';
 import type { ViewApi } from '../render/extview';
@@ -108,7 +108,7 @@ export const ext: Ext<St> = {
   },
   view: {
     init(v, w) { const m = build(v); m.old = w.time; v.mem.m = m; },
-    event(v, _w, e) { if (e.t !== 'died' || e.how !== 'boom') return; const q = v.visual(e.u); if (q?.group && q.group.children.length) (v.mem.m as Mem).live.set(e.u, { g: q.group, t: q.parts.turret ?? null }); },
+    event(v, _w, e) { if (e.t === 'crater' && e.r >= BIG) { /* old wrecks go down with the ground they lay on */ const m = v.mem.m as Mem; for (const q of m.shown) { if (dist(q.k.x, q.k.z, e.x, e.z) > e.r * REACH || q.g?.userData.busy) continue; lay(v, q, m.baked.get(q.k.key)!); if (q.slot) pose(q.slot, q); else sheet(m, m.sheet.indexOf(q), q); } return; } if (e.t !== 'died' || e.how !== 'boom') return; const q = v.visual(e.u); if (q?.group && q.group.children.length) (v.mem.m as Mem).live.set(e.u, { g: q.group, t: q.parts.turret ?? null }); },
     frame(v, w, s) { frame(v, w, s); },
   },
   probe: (_w, s) => ({ wrecksMade: s.n, stillThere: s.list.length, drawnAtHigh: Math.min(s.list.length, CAP.high), dropped: s.gone }),

@@ -179,7 +179,7 @@ export class AiCommander {
   /** Turn the thick armour to the threat without driving anywhere. */
   private face(u: Unit) { if (u.path) return; const a = this.toward(u); if (Math.abs(wrap(a - u.rot)) > 0.35) (u as any).face = a; }
   /** True when a place is close and behind us, so it is better to back into it than to turn round. */
-  private behind(u: Unit, x: number, z: number) { return u.def.cls !== 'inf' && dist(u.x, u.z, x, z) < 75 && Math.abs(wrap(Math.atan2(x - u.x, z - u.z) - u.rot)) > 1.75; }
+  private behind(u: Unit, x: number, z: number) { return u.def.cls !== 'inf' && dist(u.x, u.z, x, z) < 95 && Math.abs(wrap(Math.atan2(x - u.x, z - u.z) - u.rot)) > 1.75; }
   /** The best of a few places behind (x, z), between lo and hi metres from it. want 1: a firing place that shows only the turret and can see the nearest enemy, or the objective. want 2: out of sight altogether. Null if none could be reached, or none beats where we are. */
   private lie(u: Unit, x: number, z: number, lo: number, hi: number, want: 1 | 2, n: number, spread: number): [number, number] | null {
     const w = this.w, T = u.team, k = u.def.cls === 'inf' ? 0 : 1, a0 = Math.atan2(this.bk[0], this.bk[1]); let best: [number, number] | null = null, bs = -1e9, mx = x, mz = z; if (want === 1) { let md = 170; if (lo < 10) [mx, mz] = this.front(); for (const e of w.list) if (e.team !== T && e.seenT > w.time && e.state === 'active' && e.def.cls !== 'air') { const e2 = dist(e.x, e.z, x, z); if (e2 < md) { md = e2; mx = e.x; mz = e.z; } } } const my = w.ground(mx, mz) + 1.8;
@@ -276,7 +276,7 @@ export class AiCommander {
     if (this.help?.k === 'arty') { const id = (['fuelair', 'skylance', 'buster', 'cessna'] as SupportId[]).find(k => w.supportReady(this.id, k) === null); if (id) { use(id, this.help.x, this.help.z); this.help = null; return; } }
     const near = (x: number, z: number, r: number) => w.list.filter(f => f.team === T && f.state !== 'dead' && f.def.cls !== 'air' && dist(f.x, f.z, x, z) < r), aa = (x: number, z: number) => guards(w, T, x, z).length, steady = (q: Cluster) => q.still >= 1 && q.still >= q.n * 0.4;
     const early = w.time < FIRE_HOLD[this.diff], calm = (q: Cluster) => this.diff > 1 || this.mayShell(q.x, q.z) /* Recruit and Regular never pile strikes on one spot */, L = this.clusters(foe, 26).filter(q => calm(q) && !(early && w.points.some(p => p.circles.some(k => dist(k.x, k.z, q.x, q.z) < k.r + 60))) && !w.strikes.some(k => k.team === T && k.hostile && dist(k.x, k.z, q.x, q.z) < 55)), c = L.find(q => q.v >= 380 && steady(q));
-    // a squad of ours is about to go in: stun whoever holds the ground
+    // a squad of ours is about to go in: scatter whoever holds the ground
     if (can('lowpass')) { const q = L.find(k => k.inf >= 2 && near(k.x, k.z, 95).length >= 2 && !near(k.x, k.z, 20).length); if (q && rng.chance(0.25 + 0.4 * this.skill)) { const f = near(q.x, q.z, 95)[0]; line('lowpass', q.x, q.z, Math.atan2(q.x - f.x, q.z - f.z) + Math.PI / 2); return; } }
     if (c) {
       if (can('seastrike')) { const g = this.clusters(foe, 74).find(g => calm(g) && g.n >= 2 && g.v > 750 && !near(g.x, g.z, 95).length); if (g) { use('seastrike', g.x, g.z); return; } }

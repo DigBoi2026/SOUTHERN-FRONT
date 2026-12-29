@@ -8,6 +8,7 @@ import { clamp, lerp } from '../sim/core';
 import type { Strike, World } from '../sim/world';
 import { LANCE, PODS, SALVO, podAt, steerable } from '../sim/guided';
 import { SFX_KIT } from './a-sfx';
+import { FRAMES } from '../render/airframe';
 
 const dart = () => new Geo().mat(MAT.PAINT, 0x5d6150).cyl(0, 0, 0, 0.13, 0.13, 1.9, 'z', 10).mat(MAT.GLASS, 0x15191c).sphere(0, 0, 0.98, 0.13, 0.13, 0.16, 10, 6).mat(MAT.METAL, 0x8a8a84).box(0, 0, -0.75, 0.62, 0.03, 0.3).box(0, 0, -0.75, 0.03, 0.62, 0.3).box(0, 0, 0.35, 0.44, 0.02, 0.2).box(0, 0, 0.35, 0.02, 0.44, 0.2).mat(MAT.LIGHT, 0xffd8a0).cyl(0, 0, -1, 0.1, 0.1, 0.06, 'z', 8);
 /** An armoured shell the height of a room, doors blown flat once it is down. */
@@ -48,12 +49,17 @@ function lance(v: ViewApi, w: World, s: Strike, dt: number) {
   const hot = t >= 0, k = hot ? Math.min(1, t * 5) * Math.min(1, (LANCE.secs - t) * 4) : 0, f = 0.88 + 0.12 * Math.sin(v.time * 47) + Math.random() * 0.1; q.root.position.set(g.x, y - 1, g.z); q.root.quaternion.setFromUnitVectors(UP, LEAN); const a = hot ? 1.3 * k * f + 0.05 : 0.07 + 0.05 * Math.sin(v.time * 30); q.core.scale.set(a, 700, a); q.skin.scale.set(hot ? 4.4 * k * f : 0.01, 700, hot ? 4.4 * k * f : 0.01);
   if (!hot) return; v.light(g.x, y + 6, g.z, 130, [20 * f, 7 * f, 30 * f], Math.max(dt, 0.02) * 1.5); if (v.every('lh' + s.id, 0.05, dt)) v.fx('x_lance_hit', g.x, y + 0.5, g.z, 1); if (v.every('lb' + s.id, 0.22, dt)) { v.fx('fire_ground', g.x + (Math.random() - 0.5) * 7, y, g.z + (Math.random() - 0.5) * 7, 1.8); v.splat(g.x, g.z, 6.5, 1, 0.5); v.smash(g.x, g.z, 5); } v.shake(0.5 * Math.max(0, 1 - v.far(g.x, y, g.z) / 380));
 }
+/** The mouth of the tube a jump jet's k-th rocket leaves, from the aircraft as it is drawn now. It also marks that tube as empty. */
+function tube(v: ViewApi, id: number, k: number): THREE.Vector3 | null {
+  const g = v.visual(id)?.group, R = v.visual(id)?.parts.nozFL ? FRAMES.apache_e.rails : null; if (!g || !R?.length) return null; const i = k % R.length;
+  (g.userData.fired ??= []).push(i); g.updateMatrixWorld(true); return new THREE.Vector3(...R[i].at).applyMatrix4(g.matrixWorld);
+}
 export const ext: Ext<{ steered: number; pods: number; mended: number }> = {
   id: 'guided', name: 'Steered fire', blurb: 'The orbital lance follows the mouse, salvos follow their target. Drop pods, repair swarms.',
   state: () => ({ steered: 0, pods: 0, mended: 0 }),
   sim: { on(w, e, s) { if (e.t !== 'strike') return; const q = w.strikes.find(k => k.id === e.s); if (q?.g) s.steered++; else if (q?.kind === 'pods') s.pods++; else if (q?.kind === 'mend') s.mended++; } },
   view: {
-    init(v) { v.mem.rays = new Map(); v.mem.d = v.batch(dart(), 40, true); v.mem.p = v.batch(pod(), 30, true); v.mem.m = v.batch(mite(), 90, true); for (const k of ['d', 'p', 'm']) v.root.add(v.mem[k].mesh); v.mem.down = []; v.mem.at = new Map(); v.mem.gone = new Set(); v.mem.lit = new Set(); },
+    init(v) { v.mem.rays = new Map(); v.mem.d = v.batch(dart(), 40, true); v.mem.p = v.batch(pod(), 30, true); v.mem.m = v.batch(mite(), 90, true); for (const k of ['d', 'p', 'm']) v.root.add(v.mem[k].mesh); v.mem.down = []; v.mem.at = new Map(); v.mem.gone = new Set(); v.mem.lit = new Set(); v.mem.from = new Map(); v.mem.shot = new Map(); },
     frame(v, w, _s, dt) {
       const R: Map<number, Ray> = v.mem.rays; let nd = 0, np = 0, nm = 0; for (const [id, r] of R) if (!w.strikes.some(s => s.id === id && w.time <= s.t + LANCE.secs)) { v.root.remove(r.root); r.core.geometry.dispose(); (r.core.material as THREE.Material).dispose(); (r.skin.material as THREE.Material).dispose(); R.delete(id); }
       for (const s of w.strikes) {
@@ -66,10 +72,11 @@ export const ext: Ext<{ steered: number; pods: number; mended: number }> = {
         }
       }
       for (const q of w.shells) { // the salvo: out from the pylons on a flat arc, then down on the unit it was fired at
-        if (q.kind !== 'guided') continue; const left = q.t - w.time; if (left > SALVO.fly) continue; const u = w.units.get(w.strikes.find(s => s.id === q.strike)?.unit ?? -1), k = 1 - left / SALVO.fly, y0 = v.ground(q.fx, q.fz) + 23, at = (t: number, o: THREE.Vector3) => o.set(lerp(q.fx, q.x, t), lerp(y0, v.ground(q.x, q.z) + 0.6, t * t) + Math.sin(t * Math.PI) * 5, lerp(q.fz, q.z, t));
+        if (q.kind !== 'guided') continue; const left = q.t - w.time; if (left > SALVO.fly) continue; const u = w.units.get(w.strikes.find(s => s.id === q.strike)?.unit ?? -1), k = 1 - left / SALVO.fly; if (!v.mem.from.has(q)) { const n = v.mem.shot.get(q.strike) ?? 0; v.mem.shot.set(q.strike, n + 1); v.mem.from.set(q, k < 0.2 && u && u.state !== 'dead' && v.see(u) ? tube(v, u.id, n) : null); } const p = v.mem.from.get(q) as THREE.Vector3 | null, x0 = p?.x ?? q.fx, z0 = p?.z ?? q.fz, y0 = p?.y ?? v.ground(q.fx, q.fz) + 23, at = (t: number, o: THREE.Vector3) => o.set(lerp(x0, q.x, t), lerp(y0, v.ground(q.x, q.z) + 0.6, t * t) + Math.sin(t * Math.PI) * 5, lerp(z0, q.z, t));
         at(k, A); if (!(mine(v, { team: q.team } as Strike) || v.seeGround(A.x, A.z) || (u && v.see(u)))) continue; at(Math.min(1, k + 0.04), B); C.subVectors(B, A).normalize(); v.mem.d.set(nd++, A.x, A.y, A.z, Math.atan2(C.x, C.z), 1.25, -Math.asin(clamp(C.y, -1, 1)), k * 9, q.team);
-        if (!v.mem.lit.has(q)) { v.mem.lit.add(q); v.fx('missile_launch', q.fx, y0, q.fz, 1.3, [C.x, C.y, C.z]); v.light(q.fx, y0, q.fz, 40, q.team ? [8, 5, 16] : [16, 10, 4], 0.12); } if (v.every('gt' + (q.t * 100 | 0), 0.025, dt)) v.fx('missile_trail', A.x - C.x, A.y - C.y, A.z - C.z, 1.5);
+        if (!v.mem.lit.has(q)) { v.mem.lit.add(q); v.fx('missile_launch', x0, y0, z0, p ? 0.8 : 1.3, [C.x, C.y, C.z]); if (p) v.fx('x_pod_launch', x0, y0, z0, 1.6, [-C.x, -C.y, -C.z]); v.light(x0, y0, z0, 40, q.team ? [8, 5, 16] : [16, 10, 4], 0.12); } if (v.every('gt' + (q.t * 100 | 0), 0.025, dt)) v.fx('missile_trail', A.x - C.x, A.y - C.y, A.z - C.z, 1.5);
       }
+      if (v.mem.from.size && !w.shells.some(q => q.kind === 'guided')) { v.mem.from.clear(); v.mem.shot.clear(); v.mem.lit.clear(); }
       for (const p of v.mem.down) v.mem.p.set(np++, p.x, v.ground(p.x, p.z) - 0.9, p.z, p.r, 1, 0.05 * Math.sin(p.r * 3), 0.06 * Math.cos(p.r * 5), 1, 0.5);
       v.mem.d.commit(nd); v.mem.p.commit(np); v.mem.m.commit(nm);
     },

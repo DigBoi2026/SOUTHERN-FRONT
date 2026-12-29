@@ -91,18 +91,10 @@ export const sounds: Record<string, (sr: number, rnd: () => number) => Float32Ar
   /** Panes let go one after another, then the last bits land. */
   x_windows_fall: (sr, rnd) => {
     const n = Math.round(sr * 1.9), o = new Float32Array(n);
-    for (let i = 0; i < 75; i++) {
-      const t0 = 0.01 + 1.45 * rnd() ** 2.4, f = 2300 + 5200 * rnd(), g = (0.25 + 0.75 * rnd()) * Math.exp(-t0 * 1.5), k = 0.012 + 0.045 * rnd(), a0 = Math.round(t0 * sr), m = Math.min(n - a0, Math.round(k * 5.5 * sr));
-      for (let j = 0; j < m; j++) { const t = j / sr; o[a0 + j] += g * Math.exp(-t / k) * Math.min(1, t / 0.0006) * (Math.sin(6.2832 * f * t) + 0.5 * Math.sin(6.2832 * f * 1.53 * t)); }
-    }
-    return level(o, sr, 0.6);
-  },
-  /** One beat of an old aftermarket alarm: two notes through a small horn. */
-  x_windows_horn: (sr, rnd) => {
-    const n = Math.round(sr * 0.5), o = new Float32Array(n), d = 0.99 + 0.02 * rnd(); let lp = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / sr, e = Math.min(1, t / 0.012) * Math.min(1, Math.max(0, (0.44 - t) / 0.04)), x = Math.tanh(1.8 * (Math.sin(6.2832 * 415 * d * t) + Math.sin(6.2832 * 523 * d * t)));
-      lp += (x - lp) * 0.22; o[i] = lp * e;
+    // each pane is a grain of bright noise, not a note: pure tones here were heard as plinks
+    for (let i = 0; i < 90; i++) {
+      const t0 = 0.01 + 1.45 * rnd() ** 2.4, g = (0.25 + 0.75 * rnd()) * Math.exp(-t0 * 1.5), k = 0.004 + 0.018 * rnd(), a0 = Math.round(t0 * sr), m = Math.min(n - a0, Math.round(k * 5.5 * sr)), c = 0.35 + 0.5 * rnd(); let lo = 0, hi = 0;
+      for (let j = 0; j < m; j++) { const t = j / sr, w = rnd() * 2 - 1; hi += (w - hi) * c; lo += (hi - lo) * 0.3; o[a0 + j] += g * Math.exp(-t / k) * Math.min(1, t / 0.0006) * (hi - lo); }
     }
     return level(o, sr, 0.6);
   },
@@ -188,7 +180,7 @@ export const ext: Ext<St> = {
         m.cb.set(n++, p.x, p.y, p.z, p.a, 1, -Math.min(1.35, Math.max(0.05, lift)), Math.sin(T * 2.3 + p.ph * 2) * (0.03 + 0.05 * lee), 2, 0, p.ph / 6.283);
       }
       if (n || m.cb.mesh.count) m.cb.commit(n);
-      const A = s.alarm; if (A && w.time > A.from && w.time < A.to && (w.time - A.from) % HONK < 0.45 && v.every('blink', 0.1, dt) && v.far(A.x, 0, A.z) < 260) v.light(A.x, v.ground(A.x, A.z) + 1.1, A.z, 7, [2.6, 1.2, 0.25], 0.14); // hazard lights, in time with the horn
+      const A = s.alarm; if (A && w.time > A.from && w.time < A.to && (w.time - A.from) % HONK < 0.45 && v.every('blink', 0.1, dt) && v.far(A.x, 0, A.z) < 260) v.light(A.x, v.ground(A.x, A.z) + 1.1, A.z, 7, [2.6, 1.2, 0.25], 0.14); // hazard lights, one to a beat
     },
   },
   sound: {
@@ -196,9 +188,7 @@ export const ext: Ext<St> = {
       const L = s.log; let i: number = a.mem.read ?? 0, best: Broke | null = null, bd = 150;
       for (; i < L.length; i++) { const b = w.buildings[L[i].b], d = a.far(b.x, b.z); if (w.time - L[i].t < 1 && d < bd) { bd = d; best = L[i]; } } a.mem.read = i;
       if (best) { const b = w.buildings[best.b]; a.play('x_windows_fall', 0.32, { x: b.x, z: b.z, ref: 30, gap: 4, delay: 0.15 + best.d / (best.nuke ? 170 : 340) }); }
-      const A = s.alarm; if (!A || w.time < A.from || w.time > A.to) return;
-      const k = Math.floor((w.time - A.from) / HONK), id = A.from + k * HONK; if (a.mem.beat === id) return; a.mem.beat = id;
-      if (a.far(A.x, A.z) < 170) a.play('x_windows_horn', 0.2, { x: A.x, z: A.z, ref: 22 });
+      // a car alarm only blinks its lights: two notes over and over is just what the player asked to be rid of
     },
   },
   probe: (w, s) => ({ blastsThatBrokeGlass: s.blasts, facadesBroken: s.log.length, buildings: s.mask.filter(q => q > 0).length, ofBuildings: w.buildings.length, furthestMetres: Math.round(s.far), parkedCars: s.cars.length, alarms: s.alarms }),

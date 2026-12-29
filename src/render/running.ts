@@ -10,7 +10,7 @@ type P2 = [z: number, y: number];
 interface Wheels { x: [number, number]; r: number; y: number; z: number[]; /** axles that steer */ steer?: number[]; /** on a sprung arm, so it follows the ground */ road?: boolean }
 /** A piece that can come off. Box in hull space. With `both` it is one piece on each side, given for +X; `one` keeps only that side. */
 interface Loose { b: [number, number, number, number, number, number]; both?: boolean; one?: 1 | -1 }
-interface Spec { wheels?: Wheels[]; loop?: P2[]; track?: { x: number; w: number }; fans?: { x: number; y: number; z: number; r: number }[]; blade?: number; loose?: Loose[]; /** wheels that may be thrown when it blows up: side, z */ thrown?: [1 | -1, number][]; drop?: Loose['b'][] }
+interface Spec { wheels?: Wheels[]; loop?: P2[]; track?: { x: number; w: number }; fans?: { x: number; y: number; z: number; r: number; /** a pusher: turns about Z */ aft?: boolean }[]; blade?: number; loose?: Loose[]; /** wheels that may be thrown when it blows up: side, z */ thrown?: [1 | -1, number][]; drop?: Loose['b'][] }
 
 const ring = (z: number, y: number, r: number): P2[] => Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return [z + Math.cos(a) * r, y + Math.sin(a) * r]; });
 const B = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Loose['b'] => [x0, x1, y0, y1, z0, z1];
@@ -46,15 +46,22 @@ const SPEC: Record<string, Spec> = {
     loose: [pair(0.65, 1.25, 0.55, 1.16, -1.2, 1.2), pair(0.01, 1.2, 1.3, 3.65, -4.92, -4.69), pair(1.2, 1.7, 2.2, 2.62, 4.2, 4.5), solo(-1.3, 1.3, 0.75, 1.2, 4.5, 4.9)],
   },
   abrams_e: {
-    fans: [2.55, -2.95].map(z => ({ x: 2.4664, y: 0.98, z, r: 0.72 })), blade: 0x6d7175,
-    loose: [...[1, 2, 3].map(i => pair(1.6, 2.08, 0.66, 1.46, 3.3 - 0.98 * (i + 1) - 0.01, 3.3 - 0.98 * i + 0.01)), { b: B(1.66, 3.3, 0.6, 1.3, 1.75, 3.4), one: 1 }, { b: B(1.66, 3.3, 0.6, 1.3, -3.8, -2.1), one: -1 }],
+    loose: [...[1, 2, 3].map(i => pair(1.6, 2.08, 0.66, 1.46, 3.3 - 0.98 * (i + 1) - 0.01, 3.3 - 0.98 * i + 0.01))],
   },
-  m1a1_e: { fans: [2.55, -2.95].map(z => ({ x: 2.4044, y: 0.98, z, r: 0.62 })), blade: 0x6d7175 },
+  m1a1_e: { fans: [2.55, -2.95].map(z => ({ x: 2.4664, y: 0.98, z, r: 0.72 })), blade: 0x777b7f },
+  hawkei_e: { fans: [{ x: 1.5941, y: 0.82, z: 1.68, r: 0.43 }, { x: 1.6724, y: 0.82, z: -1.66, r: 0.52 }], blade: 0x777b7f },
+  bushmaster_e: { fans: [1.95, -2.1].map(z => ({ x: 2.24, y: 0.8, z, r: 0.5 })), blade: 0x777b7f },
+  huntsman_e: { fans: [2.1, -2.35].map(z => ({ x: 2.76, y: 0.84, z, r: 0.6 })), blade: 0x777b7f },
+  as10_e: { fans: [2.95, -0.15, -3.2].map(z => ({ x: 2.2, y: 0.82, z, r: 0.6 })), blade: 0x777b7f },
+  aegis_e: { fans: [-2.5, 2.3].map(z => ({ x: 2.56, y: 0.88, z, r: 0.56 })), blade: 0x777b7f },
+  m113_e: { fans: [{ x: 1.8, y: 1.13, z: 1.62, r: 0.43 }, { x: 1.17, y: 1.72, z: -3.4, r: 0.53, aft: true }], blade: 0x777b7f },
+  utegun_e: { fans: [1.55, -1.55].map(z => ({ x: 1.2, y: 0.96, z, r: 0.52 })), blade: 0x777b7f },
+  uteaa_e: { fans: [{ x: 1.49, y: 0.98, z: -0.2, r: 0.7 }, { x: 1.08, y: 1.0, z: -2.5, r: 0.32, aft: true }], blade: 0x777b7f },
   boxer_e: {
     fans: [2.0, -2.02].flatMap(z => [-0.47, 0.47].map(s => ({ x: 1.71, y: 1.0, z: z + s, r: 0.27 }))), blade: 0x6d7175,
     loose: [pair(1.965, 2.1, 0.6, 1.0, 2.08, 2.82), pair(1.965, 2.1, 0.6, 1.0, -2.82, -2.06), pair(0.9, 1.16, 1.3, 1.75, -4.03, -3.7), pair(1.13, 1.49, 1.32, 1.74, -3.15, -1.85), pair(1.15, 1.66, 1.6, 2.2, 1.95, 2.3)],
   },
-  nasams_e: { loose: [pair(1.1, 1.5, 1.3, 1.7, 0.9, 1.1), pair(1.2, 1.32, 0.73, 1.26, -0.46, 0.68), pair(0.98, 1.2, 1.18, 1.46, 0.9, 1.66)] },
+  nasams_e: { fans: [{ x: 1.6056, y: 0.56, z: 1.7, r: 0.52 }, { x: 1.668, y: 0.56, z: -1.72, r: 0.6 }], blade: 0x777b7f, loose: [pair(1.1, 1.5, 1.3, 1.7, 0.9, 1.1), pair(1.2, 1.32, 0.73, 1.26, -0.46, 0.68), pair(0.98, 1.2, 1.18, 1.46, 0.9, 1.66)] },
   hercules_e: {
     fans: [3.02, -3.05].map(z => ({ x: 2.27, y: 1.74, z, r: 0.72 })), blade: 0x777b7f,
     loose: [...[0, 1, 2].map(i => pair(1.77, 1.89, 0.74, 1.35, -1.99 + i * 1.33, -0.66 + i * 1.33)), { b: B(1.42, 3.2, 1.46, 2.05, 2.15, 3.9), one: -1 }, { b: B(1.42, 3.2, 1.46, 2.05, -3.95, -2.15), one: 1 }],
@@ -99,7 +106,7 @@ export function outfit(key: string, m: Model): void {
     if (S.track && mt === MAT.TRACK) { put([0, 0, 0, 0], [0, side, 0, 0], [0, 0, 0, 0]); continue; }
     for (const w of S.wheels ?? []) for (const z of w.z) if (round(t, 2, 1, z, w.y, w.r * 1.045) && inside(t, [w.x[0], w.x[1], -1, 9, -99, 99], side)) { put([((w.x[0] + w.x[1]) / 2) * side, w.y, z, w.r], [1, side, w.steer?.includes(z) ? 1 : 0, T.find(q => q.side === side && q.z === z)?.id ?? 0], [w.road ? 1 : 0, 0, 0, 0]); continue tri; }
     let lost = 0; for (const q of L) if (inside(t, q.b, q.side)) { lost = q.id; break; }
-    if (S.fans && mt === MAT.METAL && Math.abs(g.col[t * 9] - col.r) + Math.abs(g.col[t * 9 + 1] - col.g) + Math.abs(g.col[t * 9 + 2] - col.b) < 0.003) for (const f of S.fans) if (round(t, 0, 2, f.x * side, f.z, f.r)) { put([f.x * side, f.y, f.z, side * (f.z > 0 ? 1 : -1)], [3, side, 0, lost], [0, 0, 0, 0]); continue tri; }
+    if (S.fans && mt === MAT.METAL && Math.abs(g.col[t * 9] - col.r) + Math.abs(g.col[t * 9 + 1] - col.g) + Math.abs(g.col[t * 9 + 2] - col.b) < 0.003) for (const f of S.fans) if (f.aft ? Math.abs(g.pos[t * 9 + 2] - f.z) < 0.4 && round(t, 0, 1, f.x * side, f.y, f.r) : round(t, 0, 2, f.x * side, f.z, f.r)) { put([f.x * side, f.y, f.z, side * (f.z > 0 ? 1 : -1)], [3, side, f.aft ? 1 : 0, lost], [0, 0, 0, 0]); continue tri; }
     if (lost) put([0, 0, 0, 0], [0, side, 0, lost], [0, 0, 0, 0]); else copy(keep, t);
   }
   if (!out.mats.length) return; h.geo = keep; m.parts.push({ name: 'run', geo: out, pivot: [0, 0, 0], parent: 'hull' });
@@ -130,7 +137,7 @@ void rn_pose(inout vec3 p,inout vec3 n){ int id=int(aGo.w+0.5); if(id>0&&((uLost
   p=aRun.xyz+q; if(aNext.x>0.5) p.y+=rn_sus(aRun.x,aRun.z); return; }
  if(aGo.x<2.5){ if(mine&&uOff.x<1.5){ p=vec3(0.0,0.6,0.0); return; } float f=fract(s/aNext.w),a=aRun.z+aNext.z*f,c=cos(a),d=sin(a); vec2 o=mix(aRun.xy,aNext.xy,f);
   p=vec3(p.x,o.x+p.z*d+p.y*c,o.y+p.z*c-p.y*d); n=vec3(n.x,n.z*d+n.y*c,n.z*c-n.y*d); if(aRun.w>0.5) p.y+=rn_sus(aGo.y*1.4,o.y); return; }
- float a=uFan*aRun.w,c=cos(a),d=sin(a); vec3 q=p-aRun.xyz; p=aRun.xyz+vec3(q.x*c+q.z*d,q.y,q.z*c-q.x*d); n=vec3(n.x*c+n.z*d,n.y,n.z*c-n.x*d); }
+ float a=uFan*aRun.w,c=cos(a),d=sin(a); vec3 q=p-aRun.xyz; if(aGo.z>0.5){ p=aRun.xyz+vec3(q.x*c-q.y*d,q.x*d+q.y*c,q.z); n=vec3(n.x*c-n.y*d,n.x*d+n.y*c,n.z); return; } p=aRun.xyz+vec3(q.x*c+q.z*d,q.y,q.z*c-q.x*d); n=vec3(n.x*c+n.z*d,n.y,n.z*c-n.x*d); }
 void main(){`;
 let mat: THREE.ShaderMaterial | undefined;
 /** The vehicle paint with moving gear in the vertex stage. */

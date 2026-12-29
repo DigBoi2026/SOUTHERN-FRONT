@@ -42,13 +42,13 @@ describe('round eighteen', { timeout: 60000 }, () => {
 });
 describe('the Light Brigade and the numbers edge', { timeout: 60000 }, () => {
   const fresh = () => mk(7);
-  it('takes the circle anywhere, scatters it, leaves the rest, and stuns them for a moment', () => {
+  it('takes the circle anywhere, scatters it, leaves the rest, and staggers them as they land', () => {
     const w = fresh(), L = [0, 1, 2].map(i => w.spawn('rifle', 0, 0, 1300 + i * 6, 660)), car = w.spawn('bushmaster', 0, 0, 1304, 672), out = w.spawn('rifle', 0, 0, 1400, 660), foe = w.spawn('rifle', 1, 1, 1306, 668);
     for (const u of [...L, car, out, foe]) u.holdFire = true;
     expect(w.issue(0, { k: 'support', id: 'brigade', x: 1304, z: 664, x2: 600, z2: 1330 })).toBe(true); let jumps = 0; for (let i = 0; i < 20 * 4.3; i++) { w.events.length = 0; w.step(); jumps += w.events.filter(e => e.t === 'jump').length; }
-    expect(jumps).toBe(4); const at = [...L, car]; for (const u of at) { expect(Math.hypot(u.x - 600, u.z - 1330)).toBeLessThan(62); expect(u.stun!).toBeGreaterThan(w.time); }
+    expect(jumps).toBe(4); const at = [...L, car]; for (const u of at) { expect(Math.hypot(u.x - 600, u.z - 1330)).toBeLessThan(62); expect(u.stag!.t).toBeGreaterThan(w.time - 4.3); /* round 23: a stagger, not a stun */ }
     for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i].x - at[j].x, at[i].z - at[j].z)).toBeGreaterThan(2); expect(Math.hypot(out.x - 1400, out.z - 660)).toBeLessThan(12); expect(foe.x).toBeGreaterThan(1200);
   });
   it('costs nothing over empty ground, and the Pact cannot call it', () => { const w = fresh(); expect(w.issue(0, { k: 'support', id: 'brigade', x: 1304, z: 664, x2: 600, z2: 1330 })).toBe(false); expect(w.cmds[0].supCd.brigade ?? 0).toBe(0); w.spawn('rifle', 1, 1, 1304, 664); expect(w.supportReady(1, 'brigade')).toBe('off'); });
-  it('Australia has one more place and lighter hulls, with the same guns', () => { const w = fresh(); expect(w.limit(0)).toBe(w.limit(1) + 1); for (const id of ['abrams', 'boxer', 'apache']) { const a = teamDef(id, 0), d = UNITS[id]; expect(a.hp).toBeLessThan(d.hp); expect(a.weapons).toEqual(d.weapons); } expect(teamDef('rifle', 0).hp).toBe(UNITS.rifle.hp); });
+  it('Australia has two more places and lighter hulls, with the same guns', () => { const w = fresh(); expect(w.limit(0)).toBe(w.limit(1) + 2); for (const id of ['abrams', 'boxer', 'apache']) { const a = teamDef(id, 0), d = UNITS[id]; expect(a.hp).toBeLessThan(d.hp); expect(a.weapons).toEqual(d.weapons); } expect(teamDef('rifle', 0).hp).toBe(UNITS.rifle.hp); });
 });
