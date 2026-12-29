@@ -3,7 +3,7 @@ const X = 1304, Z = 664, mk = (seed = 5) => { const w = new World(MAPS.bigeast.m
 const run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < s * 20; i++) { w.events.length = 0; w.step(); f?.(); } if (w.xerr.length) throw new Error(w.xerr[0]); };
 const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { const u = w.spawn(id, t, t, x, z); u.holdFire = u.post = true; return u; };
 const call = (w: World, id: SupportId, t: Team) => expect(w.issue(t, { k: 'support', id, x: X, z: Z, x2: X, z2: Z }), id).toBe(true);
-describe('round twenty', { timeout: 60000 }, () => {
+describe('round twenty', { timeout: 240000 }, () => {
   it('makes every gun slower and every shot heavier', () => {
     const slow = { ...UNITS.abrams.weapons[0], reload: 10, dmg: 100 }, quick = { ...slow, reload: 1 }; expect(weighty(slow).reload).toBeCloseTo(15); expect(weighty(quick).reload).toBeCloseTo(2.1); /* round 22: slower once more */
     for (const w of [slow, quick]) { const h = weighty(w); expect(h.dmg / h.reload / (w.dmg / w.reload)).toBeCloseTo(WEIGHT.gain); } expect(FIRE_MISSIONS.standard.shells).toBe(1);

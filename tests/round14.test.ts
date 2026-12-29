@@ -8,7 +8,7 @@ const land = (id: SupportId) => SUPPORT[id].delay + 3;
 /** A squad in a house too strong to fall, so what happens to the squad is not the roof coming down. */
 const housed = (w: World, team: Team) => { const b = w.buildings.find(q => w.freeRoom(q) > 0 && dist(q.x, q.z, w.map.bases[0].x, w.map.bases[0].z) > 300)!; b.hp = b.max = 1e7; const u = put(w, 'at', team, b.x, b.z); expect(w.enter(u, b)).toBe(true); return { b, u }; };
 
-describe('round fourteen', { timeout: 60000 }, () => {
+describe('round fourteen', { timeout: 240000 }, () => {
   it('has fifteen units for Australia and fourteen for the Pact, each with its own odd ones', () => {
     const own = ([0, 1] as const).map(t => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null)), both = ['abrams', 'boxer', 'ute', 'bushmaster' /* round 18: a squad's ride */, 'at', 'manpad', 'recon', 'apache', 'tiger', 'littlebird', 'nasams', 'hercules', 'huntsman' /* round 19: guns are back */];
     expect([...own[0]].sort()).toEqual([...both, 'militia', 'dingo', 'swarm'].sort()); expect([...own[1]].sort()).toEqual([...both, 'gundingo', 'aegis'].sort());

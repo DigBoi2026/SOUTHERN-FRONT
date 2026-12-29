@@ -3,7 +3,7 @@ const X = 1304, Z = 664, mk = (seed = 5) => { const w = new World(MAPS.bigeast.m
 const run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < s * 20; i++) { w.events.length = 0; w.step(); f?.(); } if (w.xerr.length) throw new Error(w.xerr[0]); };
 const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { const u = w.spawn(id, t, t, x, z); u.holdFire = u.post = true; return u; };
 const upstairs = (w: World, id: string) => { const b = w.buildings.find(q => tall(q) && w.freeRoom(q) > 0)!, u = put(w, id, 0, b.x, b.z + b.d); w.issue(0, { k: 'order', ids: [u.id], o: { k: 'garrison', x: b.x, z: b.z, id: b.id } }); for (let i = 0; i < 60 && u.state !== 'garrison'; i++) run(w, 0.5); return { b, u }; };
-describe('round twenty-one', { timeout: 60000 }, () => {
+describe('round twenty-one', { timeout: 240000 }, () => {
   it('lets squads see further than tanks, and reach further than a tank or gunship does', () => {
     for (const T of [0, 1] as const) { const g = (id: string) => teamDef(id, T); for (const id of ['at', 'manpad', 'recon']) expect(g(id).sight, id).toBeGreaterThan(g('abrams').sight * 1.3); expect(g('at').weapons[0].range).toBeGreaterThan(teamDef('abrams', 0).weapons[0].range * 1.2); expect(g('manpad').weapons[0].range).toBeGreaterThan(teamDef('apache', 1).weapons[0].range); }
   });

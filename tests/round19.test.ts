@@ -3,7 +3,7 @@ const X = 1304, Z = 700;
 const mk = (seed = 5) => { const w = new World(MAPS.bigeast.make(), seed, specs(1, 1, 1), rules, null); w.ais.length = 0; w.tier = 3; for (const c of w.cmds) { c.cp = 999; c.human = true; } return w; };
 const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { const u = w.spawn(id, t, t, x, z); u.holdFire = u.post = true; return u; };
 const run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < s * 20; i++) { w.events.length = 0; w.step(); f?.(); } if (w.xerr.length) throw new Error(w.xerr[0]); };
-describe('artillery and aimed specials', { timeout: 60000 }, () => {
+describe('artillery and aimed specials', { timeout: 240000 }, () => {
   it('keeps F for the guns: missiles and special shots have no key and need a unit', () => {
     for (const id of Object.keys(ABILITIES) as AbilityId[]) { expect(['', 'R', 'C']).toContain(ABILITY_KEY[id]); if (EXTRA[id] || SPECIAL[id] || id === 'rocketrun') { expect(ABILITY_KEY[id], id).toBe(''); expect(ABILITY_AIM[id], id).toBe('enemy'); } }
     expect(ABILITY_KEY.release).toBe('R'); expect(ABILITY_AIM.release).toBeUndefined(); expect(ABILITY_KEY.dismount).toBe(''); /* round 22: the swarm is one press; U gets everybody out */

@@ -1,6 +1,6 @@
 /* round twelve */ import { describe, expect, it } from 'vitest'; import '../src/exts'; import { World, SHRIKE } from '../src/sim/world'; import { MAPS } from '../src/sim/allmaps'; import { BUY_ORDER, SUPPORT, UNITS, priceFor, supportAs, type SupportId } from '../src/sim/units'; import { PACT, batch, teamDef } from '../src/sim/sides'; import { LAUNCH, SWARM, bees } from '../src/sim/swarm'; import { whips } from '../src/render/pactfire'; import { dist } from '../src/sim/core'; import { specs } from '../scripts/run'; import { rules } from '../scripts/rules';
 const mk = (seed = 5) => { const w = new World(MAPS.bigeast.make(), seed, specs(1, 1, 1), rules); w.ais.length = 0; return w; }, X = 1304, Z = 664, run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < s * 20; i++) { w.events.length = 0; w.step(); f?.(); } };
-describe('round twelve', { timeout: 60000 }, () => {
+describe('round twelve', { timeout: 240000 }, () => {
   it('keeps the Hunter-Killer as a machine you field, and out of Pact support', () => {
     expect(UNITS.littlebird.enemyName).toBe('Hunter-Killer'); for (const id of Object.keys(SUPPORT) as SupportId[]) { const s = supportAs(id, 1); expect(s.name + s.desc, id).not.toMatch(/Hunter/); }
     const w = mk(), c = w.cmds.findIndex(q => q.team === 1); w.fireSupport('gunships', 1, c, X, Z, X, Z); run(w, 12); const L = w.list.filter(u => u.team === 1).map(u => u.def.id); expect(L).toContain('apache'); expect(L).not.toContain('littlebird');

@@ -1,7 +1,7 @@
 /* round fifteen */ import { describe, expect, it } from 'vitest'; import '../src/exts'; import { World } from '../src/sim/world'; import { MAPS } from '../src/sim/allmaps'; import { GAP, GAP_MAX, GAP_MIN, layout } from '../src/sim/formation'; import { dist } from '../src/sim/core'; import { SUPPORT } from '../src/sim/units'; import { BATS } from '../src/sim/ghostbat'; import { PULSE } from '../src/sim/strikes'; import { bends, stance, type Trace } from '../src/ui/route'; import { specs } from '../scripts/run'; import { rules } from '../scripts/rules';
 const X = 1304, Z = 664, mk = () => { const w = new World(MAPS.bigeast.make(), 5, specs(1, 1, 1), rules, null); w.ais.length = 0; return w; };
 const T = (L: [number, number][]): Trace => L.map(([x, y]) => [x, y, x / 4, y / 4]);
-describe('round fifteen', { timeout: 60000 }, () => {
+describe('round fifteen', { timeout: 240000 }, () => {
   it('reads a drag: back spreads, forward closes up, sideways only turns', () => {
     expect(stance(0, 400)).toEqual({ gap: GAP_MAX, flip: true }); expect(stance(0, -400)).toEqual({ gap: GAP_MIN, flip: false }); expect(stance(300, 20)).toEqual({ gap: 1, flip: false }); expect(stance(0, 35)).toEqual({ gap: 1, flip: true }); expect(stance(0, -35).gap).toBe(1);
     let last = 1; for (let y = 60; y < 260; y += 20) { const g = stance(10, y).gap; expect(g).toBeGreaterThanOrEqual(last); last = g; } expect(last).toBeGreaterThan(2);

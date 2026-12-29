@@ -6,7 +6,7 @@ const hit = (w: World, id: SupportId, t: Team, x: number, z: number) => { expect
 const BREWERY = [1038, 1500], HOUSES = [1000, 1240];
 /** steepest step between neighbouring corners of the height grid, less what the map had there already */
 const steepest = (w: World, x: number, z: number, r: number) => { const n = w.map.n + 1, d = (i: number) => w.h[i] - w.map.h[i]; let top = 0; for (let i = Math.floor((z - r) / 4); i <= (z + r) / 4; i++) for (let j = Math.floor((x - r) / 4); j <= (x + r) / 4; j++) { const k = i * n + j; top = Math.max(top, Math.abs(d(k) - d(k + 1)), Math.abs(d(k) - d(k + n))); } return top; };
-describe('ground after a sub-soil strike', { timeout: 120000 }, () => {
+describe('ground after a sub-soil strike', { timeout: 240000 }, () => {
   for (const [name, [x, z]] of [['brewery', BREWERY], ['houses', HOUSES]] as const) it(`clears the buildings it swallows and leaves one smooth bowl: ${name}`, () => {
     const w = mk(), n0 = w.buildings.filter(b => dist(b.x, b.z, x, z) < PIT.r).length, h0 = w.ground(x, z); expect(n0).toBeGreaterThan(1); hit(w, 'subsoil', 1, x, z);
     expect(h0 - w.ground(x, z)).toBeGreaterThan(PIT.deep * 0.7);

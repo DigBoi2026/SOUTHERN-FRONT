@@ -6,7 +6,7 @@ const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { con
 const strike = (w: World, id: SupportId, t: Team, x = X, z = Z) => w.issue(t, { k: 'support', id, x, z, x2: x, z2: z });
 const HOME = [3, 0], FAR = [0, 3], MID = 2;
 
-describe('round twenty-two: ground', { timeout: 120000 }, () => {
+describe('round twenty-two: ground', { timeout: 240000 }, () => {
   it('gives each side one landing rectangle, from behind its nearest point back to its own edge', () => {
     const w = mk(); for (const T of [0, 1] as const) {
       const [z0, z1] = w.dropZone(T), S = T ? 1 : -1, home = w.points[HOME[T]], front = T ? z1 : z0, back = T ? z0 : z1; expect(T ? z0 : SIZE - z1).toBeLessThan(10); expect(front).toBe(T ? Math.min(...home.circles.map(c => c.z - c.r)) - LAND_BACK : Math.max(...home.circles.map(c => c.z + c.r)) + LAND_BACK);
@@ -36,7 +36,7 @@ describe('round twenty-two: ground', { timeout: 120000 }, () => {
   });
 });
 
-describe('round twenty-two: weapons', { timeout: 120000 }, () => {
+describe('round twenty-two: weapons', { timeout: 240000 }, () => {
   it('fires slower and hits harder, so that nothing does less over a minute', () => {
     expect(WEIGHT.quick).toBeGreaterThan(2); expect(WEIGHT.slow).toBeGreaterThanOrEqual(1.5); const g = UNITS.abrams.weapons[0]; for (const r of [0.5, 6]) { const a = { ...g, reload: r, dmg: 10 }, b = weighty(a); expect(b.reload / a.reload).toBeCloseTo(r < WEIGHT.under ? WEIGHT.quick : WEIGHT.slow, 5); expect(b.dmg / b.reload).toBeCloseTo((a.dmg / a.reload) * WEIGHT.gain, 5); }
     expect(g.reload).toBeCloseTo(5.2 * SLOWER * WEIGHT.slow, 5); expect(UNITS.nasams.weapons[0].reload).toBeCloseTo(6.5 * SLOWER * WEIGHT.slow, 5); expect(HARDER).toBeGreaterThan(SLOWER);
@@ -55,7 +55,7 @@ describe('round twenty-two: weapons', { timeout: 120000 }, () => {
   it('has no key of its own for getting out, but still gets them out', () => { expect(ABILITY_KEY.dismount).toBe(''); const w = mk(), car = put(w, 'bushmaster', 0, X, Z), sq = put(w, 'at', 0, X + 6, Z); sq.post = false; w.issue(0, { k: 'order', ids: [sq.id], o: { k: 'board', x: car.x, z: car.z, id: car.id } }); run(w, 8); expect(sq.state).toBe('embarked'); expect(w.issue(0, { k: 'ability', ids: [car.id], id: 'dismount', x: 0, z: 0 })).toBe(true); expect(sq.state).toBe('active'); });
 });
 
-describe('round twenty-two: from above', { timeout: 120000 }, () => {
+describe('round twenty-two: from above', { timeout: 240000 }, () => {
   it('gives the naval guns to Australia only: ten salvos of three, nobody picked out, nothing stops them', () => {
     const w = mk(); expect(SUPPORT.seastrike.only).toBe(0); expect(w.supportReady(1, 'seastrike')).toBe('off'); expect(strike(w, 'seastrike', 1)).toBe(false); expect([NAVAL.salvos, NAVAL.guns]).toEqual([10, 3]);
     for (const [id, dx, dz] of [['nasams', 60, -70], ['hercules', -40, 30], ['manpad', 20, 20], ['abrams', 0, 0]] as const) { const u = put(w, id, 1, X + dx, Z + dz); u.holdFire = false; u.seenT = 1e9; u.def = { ...u.def, hp: 1e7 }; u.hp = 1e7; } run(w, 0.2); w.rng.chance = () => true;

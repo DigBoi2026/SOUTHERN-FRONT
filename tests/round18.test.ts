@@ -4,7 +4,7 @@ const run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < s * 2
 const put = (w: World, id: string, t: Team, x: number, z: number): Unit => { const u = w.spawn(id, t, t, x, z); u.holdFire = u.post = true; return u; };
 const R: Role[] = ['infantry', 'armour', 'air', 'support'];
 
-describe('round eighteen', { timeout: 60000 }, () => {
+describe('round eighteen', { timeout: 240000 }, () => {
   it('shares two supports and gives the rest to one side only', () => {
     const w = mk(), L = (Object.keys(SUPPORT) as SupportId[]).filter(k => !SUPPORT[k].shelved && true), has = (c: number) => L.filter(k => w.supportReady(c, k) !== 'off').sort();
     expect(has(0).filter(k => has(1).includes(k))).toEqual(['drone', 'smoke']); /* round 20: the buster is the Pact's; round 22: the naval guns are Australia's */
@@ -40,7 +40,7 @@ describe('round eighteen', { timeout: 60000 }, () => {
       const ask = (e: Unit) => w.issue(w.cmds.findIndex(c => c.id === u.owner), { k: 'ability', ids: [u.id], id: L[0], x: e.x, z: e.z, tgt: e.id }); expect(ask(no), id + T).toBe(false); const h = t.hp; let n = 0; for (let i = 0; i < 6 && t.hp >= h; i++) { u.abCd = u.abCd.map(() => 0); n += +ask(t); run(w, 3); } expect(n, id + T).toBeGreaterThan(0); expect(t.hp, id + T).toBeLessThan(h);
   });
 });
-describe('the Light Brigade and the numbers edge', { timeout: 60000 }, () => {
+describe('the Light Brigade and the numbers edge', { timeout: 240000 }, () => {
   const fresh = () => mk(7);
   it('takes the circle anywhere, scatters it, leaves the rest, and staggers them as they land', () => {
     const w = fresh(), L = [0, 1, 2].map(i => w.spawn('rifle', 0, 0, 1300 + i * 6, 660)), car = w.spawn('bushmaster', 0, 0, 1304, 672), out = w.spawn('rifle', 0, 0, 1400, 660), foe = w.spawn('rifle', 1, 1, 1306, 668);

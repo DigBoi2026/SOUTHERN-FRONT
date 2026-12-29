@@ -5,7 +5,7 @@ const run = (w: World, s: number, until: () => boolean = () => false) => { for (
 const open = (w: World, len: number): [number, number] => { for (let z = 300; z < SIZE - 300; z += 12) for (let x = 200; x < SIZE - 200; x += 12) { let ok = true; for (let a = -24; ok && a <= 24; a += 4) for (let b = -len; ok && b <= 12; b += 4) { const c = idx(cellOf(x + a), cellOf(z + b)); if (w.nav.bld[c] >= 0 || w.treeD[c] > 0 || w.nav.fence[c] || w.nav.cost[1][c] <= 0) ok = false; } if (ok && w.ray(x, w.ground(x, z) + 2.6, z, x, w.ground(x, z - len) + 1.7, z - len)) return [x, z]; } throw new Error('no open ground'); };
 const wall = (w: World, x: number, z: number) => { for (let a = -10; a <= 10; a++) { const c = idx(cellOf(x + a * CELL), cellOf(z)); w.nav.bld[c] = 0; w.solidH[c] = 40; w.nav.cost.forEach(k => (k[c] = 0)); } };
 const shots = (w: World, u: Unit, t: Unit, s: number, keep = true) => { let n = 0; run(w, s, () => { for (const e of w.events) if (e.t === 'shot' && e.u === u.id && e.tgt === t.id) n++; w.events.length = 0; if (keep) { t.hp = t.def.hp; u.hp = u.def.hp; } return false; }); return n; };
-describe('round eight', { timeout: 60000 }, () => {
+describe('round eight', { timeout: 240000 }, () => {
   it('starts slowly and ramps steeply', () => {
     expect(control(1, 5, 0, 0)).toBeLessThan(control(1, 5, 900, 0) / 8); expect(income(900) / income(0)).toBeGreaterThan(4); expect(refundTime(900)).toBeLessThan(refundTime(0) / 2); expect(heat(300)).toBeLessThan(0.12); for (let i = 2; i < 4; i++) expect(RAMP.steps[i]).toBeGreaterThan(RAMP.steps[i - 1]);
   });

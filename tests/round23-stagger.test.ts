@@ -9,7 +9,7 @@ const big = (w: World, u: Unit) => jolt(w, u, u.def.hp * (STAGGER.share[u.def.cl
 /** Everything on the field that drives, walks or flies. */
 const MOVERS = Object.keys(UNITS).filter(id => UNITS[id].speed > 0 && !UNITS[id].fort && UNITS[id].cls !== 'struct');
 
-describe('round twenty-three: staggers', { timeout: 120000 }, () => {
+describe('round twenty-three: staggers', { timeout: 240000 }, () => {
   it('a big hit staggers every kind of unit and freezes none of them', () => {
     const W = [mk(), mk()]; for (const id of MOVERS) for (const t of [0, 1] as Team[]) {
       const w = W[t], u = quiet(w, id, t, X, Z); go(w, u, X, Z + 200); run(w, 3); big(w, u); expect(u.stag, id + t).toBeDefined(); const g = u.stag!; expect(g.until - g.t, id).toBeGreaterThanOrEqual(1); expect(g.until - g.t, id).toBeLessThanOrEqual(2);

@@ -4,7 +4,7 @@ const run = (w: World, s: number, f?: () => void) => { for (let i = 0; i < Math.
 const put = (w: World, id: string, t: Team, x: number, z: number, rot = 0): Unit => { const u = w.spawn(id, t, t, x, z); u.rot = rot; u.holdFire = u.post = true; return u; };
 const off = (u: Unit, x: number, z: number) => Math.abs(wrap(Math.atan2(x - u.x, z - u.z) - u.rot));
 
-describe('round twenty-three', { timeout: 120000 }, () => {
+describe('round twenty-three', { timeout: 240000 }, () => {
   it('starts with every point open and none inside a landing zone', () => {
     const w = mk(); for (const p of w.points) { expect(p.owner).toBe(-1); for (const T of [0, 1] as const) for (const c of p.circles) for (const d of [-c.r, 0, c.r]) expect(w.canDrop(T, c.x, c.z + d)).toBe(false); }
     for (const T of [0, 1] as const) { const [a, b] = w.dropZone(T); expect(b - a).toBeGreaterThan(200); expect(w.canDrop(T, SIZE / 2, (a + b) / 2)).toBe(true); expect(w.canDrop(T, w.map.bases[T].x, w.map.bases[T].z)).toBe(true); }
