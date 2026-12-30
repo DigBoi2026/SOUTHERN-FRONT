@@ -7,9 +7,9 @@ const strike = (w: World, id: SupportId, t: Team, x = X, z = Z) => w.issue(t, { 
 const HOME = [3, 0], FAR = [0, 3], MID = 2;
 
 describe('round twenty-two: ground', { timeout: 240000 }, () => {
-  it('gives each side one landing rectangle, from behind its nearest point back to its own edge', () => {
+  it('gives each side one landing rectangle back to its own edge, as deep as the other', () => {
     const w = mk(); for (const T of [0, 1] as const) {
-      const [z0, z1] = w.dropZone(T), S = T ? 1 : -1, home = w.points[HOME[T]], front = T ? z1 : z0, back = T ? z0 : z1; expect(T ? z0 : SIZE - z1).toBeLessThan(10); expect(front).toBe(T ? Math.min(...home.circles.map(c => c.z - c.r)) - LAND_BACK : Math.max(...home.circles.map(c => c.z + c.r)) + LAND_BACK);
+      const [z0, z1] = w.dropZone(T), S = T ? 1 : -1, front = T ? z1 : z0, back = T ? z0 : z1; expect(T ? z0 : SIZE - z1).toBeLessThan(10); /* round 27: no home points, so both fronts are the same way from the middle */ expect(Math.abs(front - SIZE / 2)).toBe(Math.abs(w.dropZone((1 - T) as 0 | 1)[T ? 0 : 1] - SIZE / 2)); for (const p of w.points) for (const c of p.circles) expect(Math.abs(c.z - front)).toBeGreaterThan(LAND_BACK * 4);
       for (const x of [10, SIZE / 4, SIZE / 2, SIZE - 10]) { for (const z of [back, (z0 + z1) / 2, front]) expect(w.canDrop(T, x, z), `${T} ${x} ${z}`).toBe(true); expect(w.canDrop(T, x, front + S * 2)).toBe(false); expect(w.canDrop(1 - T, x, front)).toBe(false); }
       expect(w.canDrop(T, 5, back)).toBe(false); const c = w.points[MID].circles[0]; w.points[MID].owner = T; expect(w.canDrop(T, c.x, c.z)).toBe(false); /* a point further up opens nothing */ expect(w.dropZone(T)).toEqual([z0, z1]);
       const m = w.cmds[T]; m.rp = 5000; expect(w.issue(T, { k: 'buy', units: ['at'], x: 60, z: (z0 + z1) / 2 })).toBe(true); expect(w.issue(T, { k: 'buy', units: ['at'], x: 60, z: SIZE / 2 })).toBe(false);

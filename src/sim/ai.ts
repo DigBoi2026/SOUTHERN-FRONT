@@ -46,6 +46,8 @@ export class AiCommander {
     if ((k === 'attack' || k === 'defend') && !us.some(u => u.def.cls !== 'air' && !u.def.arty)) return false; this.help = { k, x, z, t: this.w.time + (mode === 'orders' ? 80 : 45) }; this.assigned.clear(); this.next = Math.min(this.next, this.w.time + 0.5); if (k === 'aa') { this.list = ['nasams', 'nasams', 'hercules']; this.li = 0; } if (k === 'repair' && !us.some(u => u.def.repair)) { this.list = ['hercules', 'nasams', this.w.cmds[this.id].team ? 'aegis' : 'swarm']; this.li = 0; } return true;
   }
   step() { if (this.w.time < this.next) return; this.next = this.w.time + this.interval * this.w.rng.range(0.85, 1.15); this.think(); }
+  /** Before the battle: spend the opening points and land. Orders come when it starts. */
+  deploy(now = false) { const w = this.w; if (!now && w.left % 20 !== 0) return; const me = this.cmd, us = w.mine(this.id); if (me.incoming.length || us.some(u => u.state === 'drop')) return; me.buyCd = this.pickAt = -1e9; this.chooseTarget(us, []); this.aim([]); this.buy(us); this.pickAt = Math.max(this.pickAt, 8 + this.id); }
   private go(u: Unit, o: Order) { this.w.issue(this.id, { k: 'order', ids: [u.id], o }, false); this.assigned.set(u.id, { k: o.k, t: this.w.time }); }
   private think() {
     const w = this.w, me = this.cmd, us = w.mine(this.id).filter(u => !u.script && !u.def.crew), foe = w.list.filter(u => u.team !== me.team && u.state !== 'dead' && u.state !== 'embarked' && w.spotted(u, me.team)); if (this.help && this.help.t < w.time) this.help = null;

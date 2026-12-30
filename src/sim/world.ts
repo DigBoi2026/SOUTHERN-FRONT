@@ -12,7 +12,7 @@ import { REG, type Run } from './ext';
 export interface Rules {
   victory: 'domination' | 'tickets' | 'capture'; minutes: number; friendlyFire: number; heavyDrop: boolean; nukes: boolean; nukeFund: 'shared' | 'solo' | 'either';
   capture: 'both' | 'either' | 'majority'; wrecks: 'recoverable' | 'always' | 'rare'; artySpam: 'counter' | 'cap' | 'diminishing'; openMult: number; fire: number; weather: 'visibility' | 'full' | 'cosmetic'; pace: number; allies: 'balance' | 'orders' | 'independent';
-  sandbox: boolean; /** plug-in features switched on; undefined means all of them */ ext?: string[];
+  sandbox: boolean; /** seconds to deploy in before the battle: units land, form up and take orders, but nobody leaves their landing zone, fires or earns anything. The battle's own clock stands at 0 until it is over */ deploy?: number; /** plug-in features switched on; undefined means all of them */ ext?: string[];
 }
 export const DEFAULT_RULES: Rules = { victory: 'domination', minutes: 20, friendlyFire: 0.5, heavyDrop: true, nukes: true, nukeFund: 'shared', capture: 'both', wrecks: 'recoverable', artySpam: 'counter', openMult: 1.9, fire: 1, weather: 'visibility', pace: 1, allies: 'balance', sandbox: false };
 
@@ -60,7 +60,7 @@ export type PingKind = 'attack' | 'defend' | 'arty' | 'aa' | 'repair';
 export type Cmd =
   | { k: 'order'; ids: number[]; o: Order; queue?: boolean } | { k: 'stop'; ids: number[] } | { k: 'posture'; ids: number[]; holdFire?: boolean; post?: boolean } | { k: 'mount'; ids: number[] } | { k: 'buy'; units: string[]; x: number; z: number } | { k: 'role'; role: Role }
   | { k: 'ability'; ids: number[]; id: AbilityId; x: number; z: number; /** the player clicked this enemy */ tgt?: number; /** the player clicked this place */ at?: boolean } | { k: 'arty'; ids: number[]; type: MissionType; x: number; z: number; x2: number; z2: number }
-  | { k: 'support'; id: SupportId; x: number; z: number; x2: number; z2: number } | { k: 'fund'; n: number } | { k: 'ping'; p: PingKind; x: number; z: number } | { k: 'dismiss'; ids: number[] } | { /** drags whatever this commander has burning or in the air */ k: 'steer'; x: number; z: number };
+  | { k: 'support'; id: SupportId; x: number; z: number; x2: number; z2: number } | { k: 'fund'; n: number } | { k: 'ping'; p: PingKind; x: number; z: number } | { k: 'dismiss'; ids: number[] } | { /** start the battle without waiting out the deployment */ k: 'go' } | { /** drags whatever this commander has burning or in the air */ k: 'steer'; x: number; z: number };
 export interface CommanderSpec { name: string; team: Team; human?: boolean; role: Role; diff: number; }
 export interface GoalState { id: string; done: boolean; failed: boolean; v: number; shown: boolean; }
 
@@ -104,8 +104,8 @@ export class World {
   /** the big holes, see pit.ts */ pits: Pit[] = []; lastNuke = -999; private nid = 1; xr: Run[] = []; xerr: string[] = []; private hk: Record<string, { f: (...a: any[]) => any; x: Run }[]> = {}; private fresh: Ev[] = []; private sm = new Map<number, number>(); private seen: [Int32Array, Int32Array]; /** cells each side has ever had in sight */ explored: [Uint8Array, Uint8Array]; heard: [Heard[], Heard[]] = [[], []]; rules: Rules; radioT: Record<string, number> = {}; /** where each side's area fire has been aimed lately */ shelled: { id: number; x: number; z: number; t: number; team: Team }[] = []; private missed: Record<string, { n: number; t: number }> = {};
 
   constructor(public map: MapData, public seed: number, specs: CommanderSpec[], rules: Partial<Rules> = {}, public mission: Mission | null = null) {
-    setGrid(map.n); this.fuel = new Float32Array(N * N); this.fire = new Float32Array(N * N); this.burnt = new Uint8Array(N * N); this.solidH = new Float32Array(N * N); this.seen = [new Int32Array(N * N).fill(-99), new Int32Array(N * N).fill(-99)]; this.explored = [new Uint8Array(N * N), new Uint8Array(N * N)];
-    this.rules = { ...DEFAULT_RULES, ...rules }; this.rng = new Rng(seed); this.h = map.h.slice(); this.treeD = map.treeD.slice(); this.nav = new Nav(map, this.treeD); this.wind = [...map.env.wind]; this.weather = map.env.weather;
+    setGrid(map.n); this.fuel = new Float32Array(N * N); this.fire = new Float32Array(N * N); this.burnt = new Uint8Array(N * N); this.solidH = new Float32Array(N * N); this.seen = [new Int32Array(N * N).fill(-1e6), new Int32Array(N * N).fill(-1e6)]; this.explored = [new Uint8Array(N * N), new Uint8Array(N * N)];
+    this.rules = { ...DEFAULT_RULES, ...rules }; if (this.rules.deploy && !mission) this.left = Math.round(this.rules.deploy / DT); this.rng = new Rng(seed); this.h = map.h.slice(); this.treeD = map.treeD.slice(); this.nav = new Nav(map, this.treeD); this.wind = [...map.env.wind]; this.weather = map.env.weather;
     if (map.env.weather === 'storm' && (map.env.rainAt ?? 0) <= 0) this.rain = 1;
     this.treeAlive = new Uint8Array(map.trees.length).fill(1); this.treesIn = Array.from({ length: N * N }, () => []); map.trees.forEach((t, i) => this.treesIn[cellAt(t.x, t.z)].push(i));
     map.buildings.forEach((b, id) => { const cells = footprint(b), max = KINDS[b.kind].hp; this.buildings.push({ id, kind: b.kind, x: b.x, z: b.z, w: b.w, d: b.d, h: b.h, rot: b.rot, hp: max, max, occ: [], dead: false, burn: 0, seed: b.seed, cells }); for (const c of cells) this.solidH[c] = b.h; });
@@ -122,6 +122,15 @@ export class World {
   }
 
   // ------------------------------------------------------------------ helpers
+  /** Steps of the deployment still to go. */ left = 0;
+  /** Both sides are still deploying. `time` and `tick` stay at 0 until it is over, so nothing that goes by the clock can start early. */
+  get prep() { return this.left > 0; }
+  /** Steps since the battle began, counting down to 0 before it: what orders are logged under. */
+  get at() { return this.left > 0 ? -this.left : this.tick; }
+  /** The same in seconds, for messages and voices that must keep moving while the battle clock stands still. */
+  get now() { return this.left > 0 ? -this.left * DT : this.time; }
+  /** Orders that have to wait for the battle: everything that shoots, scouts or spends command points. */
+  early(cmd: Cmd): boolean { return this.prep && (cmd.k === 'arty' || cmd.k === 'support' || cmd.k === 'fund' || cmd.k === 'steer' || (cmd.k === 'ability' && cmd.id !== 'dismount')); }
   /** One of the 2 km maps. */
   get big() { return this.map.n > 200; }
   ground(x: number, z: number) { return heightAt(this.h, x, z); }
@@ -145,7 +154,7 @@ export class World {
   /** Re-reads state after a call that may have killed the unit (keeps TypeScript from assuming it is unchanged). */
   private gone(u: Unit): boolean { return u.state === 'dead'; }
   /** Recruit and Regular commanders, on both sides, hold their first order until the player has made one (45 s at most). Not used if either side is led by someone better. */
-  waiting(diff: number): boolean { if (diff > 1 || this.time >= OPENING_WAIT || this.ais.some(a => a.diff > 1)) return false; let human = false; for (const c of this.cmds) if (c.human) { human = true; if (c.bought >= 0 || this.count(c.id)) return false; } return human; }
+  waiting(diff: number): boolean { if (this.prep || diff > 1 || this.time >= OPENING_WAIT || this.ais.some(a => a.diff > 1)) return false; let human = false; for (const c of this.cmds) if (c.human) { human = true; if (c.bought >= 0 || this.count(c.id)) return false; } return human; }
   mine(c: number) { return this.list.filter(u => u.owner === c && u.state !== 'dead' && !u.def.fort); }
   /** places in a commander's force. The missions were built around bigger ones and kinder losses. */
   /** places in one commander's force */ limit(team: number) { return this.mission ? 8 : places(team); } get refund() { return this.mission ? 1 : REFUND; } get refundS() { return this.mission ? 60 : refundTime(this.time); }
@@ -181,18 +190,19 @@ export class World {
   }
   /** Where along its landing zone a side comes down unless told otherwise: to the right of its nearest point as it looks at the enemy, both sides alike. */
   landX(team: Team): number {
-    const b = this.map.bases[team], S = b.z > SIZE / 2 ? 1 : -1; let x = b.x, bd = 1e9; if (!this.big) return x; for (const p of this.points) { const n = p.circles.length, z = p.circles.reduce((s, c) => s + c.z, 0) / n, d = Math.abs(z - b.z); if (d < bd && (z - SIZE / 2) * S > SIZE * 0.12) { bd = d; x = p.circles.reduce((s, c) => s + c.x, 0) / n + S * LAND_SIDE; } } return clamp(x, 30, SIZE - 30);
+    const b = this.map.bases[team], S = b.z > SIZE / 2 ? 1 : -1; let x = b.x, bd = 1e9; if (!this.big) return x; for (const p of this.points) { const n = p.circles.length, z = p.circles.reduce((s, c) => s + c.z, 0) / n, d = Math.abs(z - b.z); if (d < bd && (z - SIZE / 2) * S > SIZE * 0.12) { bd = d; x = p.circles.reduce((s, c) => s + c.x, 0) / n + S * LAND_SIDE; } }
+    if (bd > 1e8) x = this.points.reduce((s, p) => s + p.circles.reduce((q, c) => q + c.x, 0) / p.circles.length, 0) / this.points.length; /* nobody has a home point: both sides land opposite the middle of them all */ return clamp(x, 30, SIZE - 30);
   }
   private zones2: ([number, number] | undefined)[] = [];
   /** The one landing zone a side has: the whole width of the map, from a drive's length behind its nearest point back to its own edge. No point lies inside it: every one has to be driven to. Returns the two ends, north then south. It never moves; only an enemy holding the home point closes the ground around the circles. */
   dropZone(team: Team): [number, number] {
     const had = this.zones2[team]; if (had) return had; const b = this.map.bases[team], S = b.z > SIZE / 2 ? 1 : -1; let edge = b.z - S * b.r;
-    if (this.big) { let bd = 1e9; for (const p of this.points) { const z = p.circles.reduce((s, c) => s + c.z, 0) / p.circles.length, d = Math.abs(z - b.z); if (d < bd && (z - SIZE / 2) * S > SIZE * 0.12) { bd = d; edge = S > 0 ? Math.max(...p.circles.map(c => c.z + c.r)) + LAND_BACK : Math.min(...p.circles.map(c => c.z - c.r)) - LAND_BACK; } } }
+    if (this.big) { edge -= S * 25; let bd = 1e9; for (const p of this.points) { const z = p.circles.reduce((s, c) => s + c.z, 0) / p.circles.length, d = Math.abs(z - b.z); if (d < bd && (z - SIZE / 2) * S > SIZE * 0.12) { bd = d; edge = S > 0 ? Math.max(...p.circles.map(c => c.z + c.r)) + LAND_BACK : Math.min(...p.circles.map(c => c.z - c.r)) - LAND_BACK; } } }
     return (this.zones2[team] = S > 0 ? [edge, SIZE - 8] : [8, edge]);
   }
   // ------------------------------------------------------------------ commands
   issue(c: number, cmd: Cmd, log = true): boolean {
-    if (this.over) return false; if (log && this.cmds[c].human) this.log.push({ tick: this.tick, c, cmd: JSON.parse(JSON.stringify(cmd)) });
+    if (this.over || this.early(cmd)) return false; if (log && (this.cmds[c].human || cmd.k === 'go')) this.log.push({ tick: this.at, c, cmd: JSON.parse(JSON.stringify(cmd)) });
     const q = this.cmds[c], mine = (ids: number[]) => ids.map(i => this.units.get(i)).filter((u): u is Unit => !!u && u.owner === c && u.state !== 'dead' && u.state !== 'disabled' && u.state !== 'leaving');
     switch (cmd.k) {
       case 'order': { const us = mine(cmd.ids); this.formation(us, cmd.o, !!cmd.queue); return us.length > 0; }
@@ -201,12 +211,13 @@ export class World {
       case 'mount': return this.mount(c, mine(cmd.ids));
       case 'steer': return steer(this, c, cmd.x, cmd.z);
       case 'buy': return this.buy(c, cmd.units, cmd.x, cmd.z);
-      case 'role': if (cmd.role === q.role || (q.roleCd > 0 && !this.rules.sandbox)) return false; q.role = cmd.role; q.roleCd = q.bought < 0 ? 0 : 40; this.ev({ t: 'role', c }); this.radio('role_changed', c, q.team); return true;
+      case 'role': if (cmd.role === q.role || (q.roleCd > 0 && !this.rules.sandbox)) return false; q.role = cmd.role; q.roleCd = q.bought < 0 || this.prep ? 0 : 40; this.ev({ t: 'role', c }); this.radio('role_changed', c, q.team); return true;
       case 'ability': { let ok = false; if (cmd.at || cmd.tgt !== undefined) return this.abilityAt(mine(cmd.ids), cmd.id, cmd.x, cmd.z, cmd.tgt); for (const u of mine(cmd.ids)) if (this.ability(u, cmd.id, cmd.x, cmd.z)) { ok = true; if (cmd.id === 'rocketrun' || cmd.id === 'mines') break; } return ok; }
       case 'arty': { let ok = false; for (const u of mine(cmd.ids)) ok = this.fireMission(u, cmd.type, cmd.x, cmd.z, cmd.x2, cmd.z2) || ok; return ok; }
       case 'support': return this.support(c, cmd.id, cmd.x, cmd.z, cmd.x2, cmd.z2);
       case 'fund': { const n = Math.min(cmd.n, Math.floor(q.cp), Math.max(0, SUPPORT[FINAL[q.team]].cost - this.fund[q.team])); if (n <= 0 || !this.rules.nukes || this.rules.nukeFund === 'solo') return false; q.cp -= n; q.s.cpSpent += n; this.fund[q.team] += n; this.ev({ t: 'fund', team: q.team, v: this.fund[q.team] }); if (this.fund[q.team] >= SUPPORT[FINAL[q.team]].cost) this.radio(q.team ? 'support_called' : 'nuke_ready', c, q.team, undefined, 30); else this.radio('nuke_fund', c, q.team, undefined, 40); return true; }
       case 'ping': this.ev({ t: 'ping', k: cmd.p, x: cmd.x, z: cmd.z, c, team: q.team }); this.radio('ping_' + cmd.p, c, q.team, undefined, 2, cmd.x, cmd.z); { let left = cmd.p === 'attack' || cmd.p === 'defend' ? 3 : 1; const near = this.ais.filter(a => a.cmd.team === q.team).sort((a, b) => a.distTo(cmd.x, cmd.z) - b.distTo(cmd.x, cmd.z)); let said = false; for (const a of near) { if (left <= 0) break; if (a.onPing(cmd.p, cmd.x, cmd.z)) { left--; if (!said) { said = true; this.radio('ally_yes', a.id, q.team, { name: a.cmd.name }, 3); } } } if (!said && near.length) this.radio('ally_no', near[0].id, q.team, { name: near[0].cmd.name }, 3); } return true;
+      case 'go': if (!this.prep) return false; for (const a of this.ais) a.deploy(true); this.left = 0; return true;
       case 'dismiss': for (const u of mine(cmd.ids)) if (!u.free && u.state === 'active' && this.time - u.hitT > 6) { q.pending.push({ amt: u.def.cost * (u.hp / u.def.hp), rate: u.def.cost / 8 }); this.unload(u, true); this.dropMission(u); u.state = 'dead'; u.deadAt = this.time; this.ev({ t: 'landed', u: u.id }); } return true;
     }
   }
@@ -242,10 +253,12 @@ export class World {
   }
   freeRoom(b: Building) { return KINDS[b.kind].cap - b.occ.length; }
   canHurt(u: Unit, t: Unit) { return u.def.weapons.some(w => w.vs[t.def.cls] >= 0.1); }
+  /** Seconds from an order to the parachutes. */
+  get landIn() { return this.prep ? 1.5 : this.rules.sandbox ? 3 : 8; }
   buy(c: number, ids: string[], x: number, z: number): boolean {
     const q = this.cmds[c]; if (!this.canDrop(c, x, z)) return false; let cost = 0; const ok: string[] = [];
     for (const id of ids) { if (priceFor(id, q.role, q.team) === null) continue; const p = orderCost([...ok, id], q.role, q.team) - cost; if (cost + p > q.rp + 0.5) continue; if (this.count(c) + q.incoming.reduce((s, i) => s + i.ids.length, 0) + ok.length >= (this.rules.sandbox ? 20 : this.limit(q.team))) break; if (id === 'huntsman' && this.rules.artySpam === 'cap' && this.list.filter(u => u.team === q.team && u.def.arty && u.state !== 'dead').length >= 3) continue; cost += p; ok.push(id); }
-    if (!ok.length) return false; q.rp -= cost; if (q.bought < 0) q.bought = this.time; q.incoming.push({ ids: ok, x, z, t: this.rules.sandbox ? 3 : 8 }); this.ev({ t: 'inbound', c, x, z, ids: ok }); this.radio('reinforce_ack', c, q.team, undefined, 3); return true;
+    if (!ok.length) return false; q.rp -= cost; if (q.bought < 0) q.bought = this.time; q.incoming.push({ ids: ok, x, z, t: this.landIn }); this.ev({ t: 'inbound', c, x, z, ids: ok }); this.radio('reinforce_ack', c, q.team, undefined, 3); return true;
   }
   private deliver(c: number, inc: { ids: string[]; x: number; z: number }) {
     const q = this.cmds[c], b = this.map.bases[q.team], edge = this.big ? clamp(b.z + (q.team === 0 ? 50 : -50), 8, SIZE - 8) : q.team === 0 ? SIZE - 8 : 8, dir = q.team === 0 ? Math.PI : 0;
@@ -318,7 +331,7 @@ export class World {
   private repeatFactor(x: number, z: number) { if (this.rules.artySpam !== 'diminishing') return 1; const h = cellAt(x, z), k = ((h / N | 0) >> 3) * 32 + ((h % N) >> 3); return Math.max(0.35, 1 - 0.2 * (this.heat.get(k) ?? 0)); }
   resupplied(u: Unit) { for (const z of this.zones) if (z.kind === 'supplies' && z.team === u.team && dist(z.x, z.z, u.x, u.z) < z.r) return true; for (const q of this.list) if (q.def.resupply && q.team === u.team && q.state === 'active' && dist(q.x, q.z, u.x, u.z) < 30) return true; return false; }
   supportReady(c: number, id: SupportId): string | null {
-    const q = this.cmds[c], s = SUPPORT[id]; if ((s.only !== undefined && s.only !== q.team && !this.mission) || (s.shelved && !this.mission)) return 'off'; if (id === 'walker' && (this.list.some(u => u.team === q.team && u.def.id === 'walker' && u.state !== 'dead') || this.strikes.some(k => k.kind === 'walker' && k.team === q.team))) return 'one'; if (this.rules.sandbox && q.human) return null; if (s.tier > this.tier) return 'locked'; if (isFinal(id)) { if (!this.rules.nukes) return 'off'; if (this.time - this.lastNuke < 150) return 'cooldown'; if (this.rules.nukeFund === 'solo' ? q.cp < s.cost : this.fund[q.team] < s.cost) return 'fund'; return null; }
+    const q = this.cmds[c], s = SUPPORT[id]; if ((s.only !== undefined && s.only !== q.team && !this.mission) || (s.shelved && !this.mission)) return 'off'; if (id === 'walker' && (this.list.some(u => u.team === q.team && u.def.id === 'walker' && u.state !== 'dead') || this.strikes.some(k => k.kind === 'walker' && k.team === q.team))) return 'one'; if (this.prep) return 'locked'; if (this.rules.sandbox && q.human) return null; if (s.tier > this.tier) return 'locked'; if (isFinal(id)) { if (!this.rules.nukes) return 'off'; if (this.time - this.lastNuke < 150) return 'cooldown'; if (this.rules.nukeFund === 'solo' ? q.cp < s.cost : this.fund[q.team] < s.cost) return 'fund'; return null; }
     if ((q.supCd[id] ?? 0) > 0) return 'cooldown'; if (q.cp < supportCost(id, q.team)) return 'points'; return null;
   }
   support(c: number, id: SupportId, x: number, z: number, x2: number, z2: number): boolean {
@@ -701,11 +714,18 @@ export class World {
   }
   // ------------------------------------------------------------------ main step
   step() {
-    setGrid(this.map.n); this.tick++; this.time = this.tick * DT; if (this.over) { for (const u of this.list) this.stepMove(u); this.stepProj(); this.stepShells(); return; }
+    setGrid(this.map.n); if (this.prep) { this.stepDeploy(); this.left--; return; } this.tick++; this.time = this.tick * DT; if (this.over) { for (const u of this.list) this.stepMove(u); this.stepProj(); this.stepShells(); return; }
     if (this.tick % 20 === 0 && !this.rules.sandbox && !this.mission) for (const c of this.cmds) { let own = c.rp; for (const p of c.pending) own += p.amt; for (const u of this.mine(c.id)) if (!u.free) own += u.def.cost; for (const q of c.incoming) for (const id of q.ids) own += teamDef(id, c.team).cost * batch(id, c.team); if (own < c.maxRp) c.rp = Math.min(c.maxRp, c.rp + income(this.time)); }
-    for (const c of this.cmds) { if (c.roleCd > 0) c.roleCd -= DT; for (const k in c.supCd) { const q = k as SupportId; if (c.supCd[q]! > 0) c.supCd[q]! -= DT; } for (let i = c.pending.length - 1; i >= 0; i--) { const p = c.pending[i], a = Math.min(p.amt, p.rate * DT * STRETCH[this.held(c.team)]); p.amt -= a; c.rp = Math.min(c.maxRp, c.rp + a); if (p.amt <= 0.001) c.pending.splice(i, 1); } c.cp = Math.min(this.rules.sandbox && c.human ? 999 : 120, c.cp + DT * (this.mission ? 0.03 : command(this.time))); if (this.rules.sandbox && c.human) c.rp = Math.min(c.maxRp, c.rp + 200 * DT); for (let i = c.incoming.length - 1; i >= 0; i--) { const q = c.incoming[i]; q.t -= DT; if (q.t <= 0) { c.incoming.splice(i, 1); this.deliver(c.id, q); } } }
+    for (const c of this.cmds) { if (c.roleCd > 0) c.roleCd -= DT; for (const k in c.supCd) { const q = k as SupportId; if (c.supCd[q]! > 0) c.supCd[q]! -= DT; } for (let i = c.pending.length - 1; i >= 0; i--) { const p = c.pending[i], a = Math.min(p.amt, p.rate * DT * STRETCH[this.held(c.team)]); p.amt -= a; c.rp = Math.min(c.maxRp, c.rp + a); if (p.amt <= 0.001) c.pending.splice(i, 1); } c.cp = Math.min(this.rules.sandbox && c.human ? 999 : 120, c.cp + DT * (this.mission ? 0.03 : command(this.time))); if (this.rules.sandbox && c.human) c.rp = Math.min(c.maxRp, c.rp + 200 * DT); this.arrive(c); }
     for (const a of this.ais) a.step(); if (this.tick % 5 === 0) { this.stepSight(); this.stepPoints(); this.stepEnd(); } for (const u of this.list) { if (u.state === 'dead') continue; this.stepMove(u); if (u.state === 'active' || u.state === 'garrison') this.stepFire(u); if (!this.gone(u) && u.state !== 'embarked' && u.state !== 'drop') this.stepUpkeep(u); else if (u.state === 'embarked' && this.tick % 10 === u.id % 10) u.hp = Math.min(u.def.hp, u.hp + 1.5); } this.separate(); this.stepProj(); stepGuided(this); this.stepShells(); if (this.trenches.length && this.tick % 5 === 0) stepTrenches(this); if (this.hives.length || this.bees.length) stepSwarm(this, DT); if (this.bats.length || this.darts.length) stepBats(this, DT); if (this.tick % 20 === 0) { this.stepWorld(); this.run('second'); } this.run('tick'); this.tell();
     for (let i = this.zones.length - 1; i >= 0; i--) if (this.zones[i].t < this.time) this.zones.splice(i, 1); if (this.tick % 40 === 0) { const u: number[] = []; for (const q of this.list) if (q.state !== 'dead' && !q.def.fort && q.state !== 'embarked') u.push(q.team, Math.round(q.x), Math.round(q.z), q.def.cls === 'inf' ? 0 : q.def.cls === 'air' ? 2 : 1); this.history.push({ t: this.time, dom: this.dom, own: this.points.map(p => p.owner), u }); for (const q of this.list) if (q.state === 'dead' && this.time - q.deadAt > 30) this.units.delete(q.id); this.list = this.list.filter(q => this.units.has(q.id)); }
+  }
+  private arrive(c: Commander) { for (let i = c.incoming.length - 1; i >= 0; i--) { const q = c.incoming[i]; q.t -= DT; if (q.t <= 0) { c.incoming.splice(i, 1); this.deliver(c.id, q); } } }
+  /** One step of the deployment. Units come down and drive to where they are sent, and stop at the front edge of their landing zone with their orders kept, so they set off by themselves when it is over. A unit sent back is paid for in full at once. */
+  private stepDeploy() {
+    for (const c of this.cmds) { this.arrive(c); if (c.pending.length) { const back = c.pending.reduce((s, p) => s + p.amt, 0); let own = 0; for (const u of this.mine(c.id)) if (!u.free) own += u.def.cost; for (const q of c.incoming) for (const id of q.ids) own += teamDef(id, c.team).cost * batch(id, c.team); c.pending = []; c.rp = Math.max(c.rp, Math.min(c.rp + back, c.maxRp - own)); } }
+    for (const a of this.ais) a.deploy(); if (this.left % 5 === 0) this.stepSight(); for (const u of this.list) if (u.state !== 'dead') this.stepMove(u); this.separate();
+    for (const u of this.list) { if (u.state !== 'active' || (this.rules.sandbox && this.cmds[u.owner]?.human)) continue; const [a, b] = this.dropZone(u.team); if (u.z < a || u.z > b) { u.z = clamp(u.z, a, b); u.speed = 0; u.stuck = 0; } } this.tell();
   }
   /** Cheap fingerprint of the whole battle, for determinism and replay checks. */
   hash(): string { let h = 2166136261; const f = (v: number) => { h = Math.imul(h ^ (Math.round(v * 1000) | 0), 16777619); }; for (const u of this.list) { f(u.id); f(u.x); f(u.z); f(u.hp); f(u.rot); } for (const c of this.cmds) { f(c.rp); f(c.cp); f(c.s.score); } f(this.dom); f(this.rng.s); for (const b of this.buildings) f(b.hp); for (const x of this.xr) f(x.r.s % 1e6); return (h >>> 0).toString(16); }

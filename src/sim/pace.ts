@@ -6,7 +6,7 @@ export const heat = (time: number) => (clamp(time, 0, 1500) / 900) ** 2.2;
 /** Units one commander may have in the field. */
 export const MAX_UNITS = 5;
 /** Australia fields more, in lighter armour: places on top of that, and the share of a Pact-grade hull its vehicles keep. Their guns are untouched, and everything it buys costs a little less, squads by less than machines. With two places more and lower prices its losses weigh a little more on the control bar. */
-export const NUMBERS = { extra: 2, hull: 0.88, price: 0.89, men: 0.92, toll: 1.04 }; export const places = (team: number) => MAX_UNITS + (team === 0 ? NUMBERS.extra : 0);
+export const NUMBERS = { extra: 2, hull: 0.83, price: 0.89, men: 0.92, toll: 1.04 }; export const places = (team: number) => MAX_UNITS + (team === 0 ? NUMBERS.extra : 0);
 /** Losing something costs: this share of its price comes back, over this many seconds. */
 export const REFUND = 0.35; export const refundTime = (time: number) => 100 - 60 * Math.min(1, heat(time));
 /** Points a second for everyone, while their force and purse are below what they have been issued. */

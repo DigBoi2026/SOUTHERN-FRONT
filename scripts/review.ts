@@ -5,7 +5,7 @@ const [mode, A, B] = process.argv.slice(2);
 export const sold = (t: 0 | 1) => BUY_ORDER.filter(i => priceFor(i, UNITS[i].roles[0], t) !== null);
 if (mode === 'field') for (let s = +A; s < +A + +B; s++) {
   const T: Record<string, { n: number; cost: number; kill: number; lost: number; life: number }> = {}, born = new Map<number, number>(), worth = new Map<number, [string, number]>(), K = (u: Unit) => (T[u.team + u.def.id] ??= { n: 0, cost: 0, kill: 0, lost: 0, life: 0 });
-  const w = play('bigeast', s * 7717 + 7, rules, specs(4, 1, 1), q => {
+  const w = play('bigeast', s * 7717 + 7, { ...rules, deploy: 30 }, specs(4, 1, 1), q => {
     for (const u of q.list) { if (u.owner < 0 || u.def.fort || u.def.crew || u.free) continue; if (!born.has(u.id)) { born.set(u.id, q.time); const k = K(u); k.n++; k.cost += u.def.cost; } }
 for (const u of q.list) if (born.has(u.id)) worth.set(u.id, [u.team + u.def.id, u.xp / (u.def.arty ? 2.5 : 1)]);
     for (const e of q.events) if (e.t === 'toll') { const v = q.units.get(e.u); if (v && !v.free && !v.def.crew) { const k = K(v); k.lost += v.def.cost; k.life += q.time - (born.get(v.id) ?? q.time); } }
