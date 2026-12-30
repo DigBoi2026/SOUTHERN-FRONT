@@ -39,7 +39,7 @@ function nextPoint(k: Look): string {
 }
 function help(k: Look): string {
   const id = (Object.keys(SUPPORT) as SupportId[]).find(q => !isFinal(q) && !SUPPORT[q].shelved && k.w.supportReady(k.h.me, q) === null); if (!id) return '';
-  return id === 'drone' ? `Press *Tab* for fire support. ${k.w.cmds[k.h.me].team ? 'A Shrike drone circles a spot and fires on the dearest thing it finds' : 'A recon drone shows you what is ahead'} for ${supportCost('drone', k.w.cmds[k.h.me].team)} command points.` : `Fire support is at the top right. You have the command points for: ${supportAs(id, k.w.cmds[k.h.me].team).name.toLowerCase()}.`;
+  return id === 'drone' ? `Press *Tab* for fire support. ${k.w.cmds[k.h.me].team ? 'A Shrike drone circles a spot and fires on the dearest thing it finds' : 'A recon drone shows you what is ahead'} for ${supportCost('drone', k.w.cmds[k.h.me].team)} command points.` : `Fire support is at the top left. You have the command points for: ${supportAs(id, k.w.cmds[k.h.me].team).name.toLowerCase()}.`;
 }
 
 /** near enough to a point's circles that taking it is what the player is doing */
@@ -49,7 +49,7 @@ const foot = (u: Unit) => u.def.cls === 'inf' && u.state === 'active';
 function bringIn(k: Look): string {
   const open = !!page('#h-panel .h-cart'), some = !!page('#h-panel .h-cart button'); if (open) k.m.cart = some;
   if (open && !some) return k.w.cmds[k.h.me].role === 'infantry' ? `Click *${nm('at', k)}* twice, then *${nm('manpad', k)}* once.` : 'Click two or three units to add them.';
-  if (open) return 'Good. Now click *Choose landing spot* at the top of the list.';
+  if (open) return 'Good. Now click *Choose landing spot* under the list.';
   return k.m.cart ? 'Click open ground anywhere in your landing zone, the marked strip along your edge of the map. Later drops go to the same spot unless you click it.' : 'Press *B* to bring in your first units.';
 }
 function go(k: Look): string {

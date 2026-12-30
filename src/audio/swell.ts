@@ -8,6 +8,8 @@ export const BAR = 2.4, SONG = { /** two bars of build-up and a held breath */ r
 export const PARTS: Record<'short' | 'full' | 'win', [number, number][]> = {
   short: [[SONG.rise, SONG.eight], [SONG.horns, SONG.end]], full: [[SONG.rise, SONG.end]], win: [[SONG.eight, SONG.end]],
 };
+/** The menu: straight in at the build-up, then the loud second half of the song round and round. The loop is 29 whole bars, so the join cannot be heard. */
+export const MENU = { from: SONG.rise, a: SONG.drop - 16 * BAR, b: SONG.horns };
 export const lasts = (k: keyof typeof PARTS) => PARTS[k].reduce((s, [a, b]) => s + b - a, 0);
 /** Seconds: none before this, at least this long between two, and how long a moment stays worth marking. */ const FIRST = 150, GAP = 165, FRESH = 5;
 /** In one match, not counting the last one, which is kept for the finish. */ const MOST = 3;

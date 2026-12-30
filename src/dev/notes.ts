@@ -39,14 +39,14 @@ function styles(): Promise<string> {
   })());
 }
 /** HUD and menus as markup, frozen now: their canvases become images. */
-function markup(): string {
+export function markup(): string {
   return ['hud', 'shell'].map(id => {
     const el = document.getElementById(id)!, c = el.cloneNode(true) as HTMLElement, A = [...el.querySelectorAll('canvas')], B = [...c.querySelectorAll('canvas')];
     A.forEach((a, i) => { const im = document.createElement('img'); try { im.src = a.toDataURL(); } catch { /* left empty */ } for (const t of B[i].attributes) if (t.name !== 'width' && t.name !== 'height') im.setAttribute(t.name, t.value); B[i].replaceWith(im); });
     return new XMLSerializer().serializeToString(c);
   }).join('');
 }
-async function panels(html: string, w: number, h: number): Promise<HTMLImageElement> {
+export async function panels(html: string, w: number, h: number): Promise<HTMLImageElement> {
   const css = await styles(), root = document.documentElement.getAttribute('style') ?? '', im = new Image();
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="${esc(root)}"><style><![CDATA[${css}]]></style><foreignObject x="0" y="0" width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${w}px;height:${h}px;color:#e9e2d0;font-family:'Saira Condensed',sans-serif">${html}</div></foreignObject></svg>`);
   await im.decode(); return im;
@@ -82,7 +82,7 @@ function under(g: Game, px: number, py: number): string {
 
 // ---------------------------------------------------------------- the panel
 export function notes(g: Game): void {
-  const css = document.createElement('style'); css.id = 'dn-css'; css.textContent = CSS; document.head.append(css); const room = document.createElement('style'); room.textContent = '#hud .h-goals{top:50px}#shell:not(:empty)~#dn #dn-tab{left:240px;top:2px}'; document.head.append(room); // mission goals start below the button; in menus it sits beside the title
+  const css = document.createElement('style'); css.id = 'dn-css'; css.textContent = CSS; document.head.append(css); const room = document.createElement('style'); room.textContent = '#dn-tab{left:calc(234px*var(--ui,1));top:calc(80px*var(--ui,1))}#shell:not(:empty):not(:has([aria-label="Pause menu"]))~#dn #dn-tab{left:240px;top:2px}'; document.head.append(room); // mission goals start below the button; in menus it sits beside the title
   const root = document.createElement('div'); root.id = 'dn'; root.innerHTML = `<button id="dn-tab" title="Pause, write a note and bank it (/). Send them all in one go">Dev notes</button><div id="dn-veil"></div><section id="dn-side" aria-label="Notes to Claude"><div><h2>Notes to Claude</h2><p id="dn-live"></p></div>
 <textarea id="dn-text" aria-label="Note" placeholder="What did you notice?"></textarea><div id="dn-pic"><img id="dn-img" alt="Screenshot that goes with this note"><p id="dn-pins"></p></div><div id="dn-opt" class="row" style="justify-content:space-between"><label><input type="checkbox" id="dn-shot" checked>Attach screenshot</label><button class="t" data-n="unpin">Clear pins</button></div>
 <div class="row"><button class="b go" data-n="bank" id="dn-bank">Bank note</button><button class="b" data-n="close">Back to game</button></div><div id="dn-err" role="alert"></div>

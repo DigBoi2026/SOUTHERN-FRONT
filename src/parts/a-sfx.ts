@@ -11,7 +11,7 @@ export type SfxId =
   | 'rifle_3030' | 'bark' | 'hound' | 'orbit_charge' | 'orbit_beam' | 'railgun' | 'laser' | 'laser_heavy' | 'still_echo' | 'still_far' | 'rifle' | 'mg' | 'autocannon' | 'tank_gun' | 'arty_fire' | 'missile' | 'sam' | 'rocket' | 'bomb_whistle' | 'shell_whistle'
   | 'explosion_small' | 'explosion_shell' | 'explosion_arty' | 'explosion_bomb' | 'explosion_far' | 'nuke_boom' | 'nuke_wind'
   | 'collapse' | 'glass' | 'ricochet' | 'metal_hit' | 'chute_open' | 'land_thud' | 'jet_pass' | 'gau8' | 'smoke_pop' | 'flare' | 'emp'
-  | 'repair' | 'capture' | 'lost_point' | 'alarm' | 'ui_click' | 'ui_hover' | 'ui_deny' | 'ui_open' | 'radio_on' | 'radio_off'
+  | 'count_thud' | 'repair' | 'capture' | 'lost_point' | 'alarm' | 'ui_click' | 'ui_hover' | 'ui_deny' | 'ui_open' | 'radio_on' | 'radio_off'
   | 'snap' | 'dirt_hit' | 'pistol' | 'laser_hit' | 'order_ack' | 'ping' | 'points' | 'tree_crack';
 
 type Curve = (t: number) => number;
@@ -423,6 +423,8 @@ export const SFX: Record<SfxId, (sr: number, r: () => number) => Float32Array> =
     const k = new Take(sr, r, 1.7), w = k.u(15, 18), n = rag(k, 1.7, 45, 0.5), flap = (t: number) => 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(TAU * (w * t - 2.4 * t * t)), 2.5); // canvas running out, the snatch, then a settling canopy
     k.noise(0, 0.36, BP, 0.6, flat(1300), t => 0.55 * smooth(0, 0.3, t) * n(t)); k.blast(0.34, 0.003, 0.8); slam(k, 0.34, 1.3, 54, 0.07); mass(k, 0.38, 1.3, glide(720, 360, 0.5), t => 0.8 * flap(t) * n(t) * Math.exp(-t / 0.36)); k.noise(0.38, 1.3, LP, 0.8, flat(200), t => 1.3 * flap(t) * Math.exp(-t / 0.3)); return k.space(0.12, 0.7, 1300).out(1.3, 0.35);
   },
+  /** A track roller dropped on hard ground a long way off: felt more than heard, and nothing in it rings. Five of these lead up to a battle. */
+  count_thud: (sr, r) => { const k = new Take(sr, r, 0.9); slam(k, 0, 2.1, 46, 0.09); k.noise(0, 0.5, LP, 0.8, glide(420, 90, 0.12), ad(0.004, 0.09, 1.1)); mass(k, 0.01, 0.7, glide(260, 120, 0.2), ad(0.02, 0.1, 0.2), 0.4); return k.space(0.22, 0.7, 500, 1.2).out(1.3, 0.3); },
   land_thud: (sr, r) => {
     const k = new Take(sr, r, 1.2), v = k.u(0.9, 1.1); k.blast(0, 0.006, 1.1); slam(k, 0, 1.9, 42 * v, 0.1); clank(k, 0.012, 0.35, 0.65, 1.8); slam(k, 0.17, 0.7, 50 * v, 0.05); clank(k, 0.18, 0.25, 0.8, 1.5); // rebound on the springs
     mass(k, 0.03, 1, glide(900, 420, 0.3), ad(0.05, 0.17, 0.25), 0.5); return k.grit(0.02, 0.8, dec(0.2, 120), dec(0.17, 0.26), 240, 1300, 0.001, 0.005).space(0.14, 0.8, 900, 1.1).out(1.5, 0.3);

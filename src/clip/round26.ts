@@ -1,0 +1,13 @@
+// What is new in round 26.
+import type { Scene, Stage } from './main'; import type { Unit } from '../sim/world';
+export const music = 0.55; export const voice = 1;
+let L: Unit[] = [], n = 0, done = false; const X = 1410, Z = 1345, seen = () => { for (const u of L) u.seenT = 1e9; };
+const quiet = (s: Stage) => { (s.g as any).mus = 1e9; }, tap = (q: string) => document.querySelector<HTMLElement>('#hud ' + q)?.click();
+const plain = (s: Stage) => { s.g.w!.rules.sandbox = false; const c = s.w.cmds[s.g.me]; c.rp = 1400; c.cp = 9; };
+export const scenes: Scene[] = [
+  { title: 'A stronger opening', sub: 'The menu now starts on the build-up of the theme song', sec: 6, async setup(s) { s.g.hud.strip = false; s.cam(1024, 1024, 260, 0.1, -0.1); done = false; await s.run(1); }, each(s, t) { quiet(s); if (!done) { done = true; s.g.audio.music('menu'); } s.cam(1024, 1024, 260 - 80 * t, 0.1 + 0.5 * t, -0.1); } },
+  { title: '30 seconds to get ready', sub: 'Pick a role and your first units, then the battle begins', sec: 9, ui: true, async setup(s) { s.g.audio.silence(); plain(s); s.g.hud.strip = false; s.g.hud.panel = ''; s.cam(1100, 1650, 300, 0); await s.run(0.5); s.g.hold = 5.4; }, each(s, t) { quiet(s); s.cam(1100, 1650 - 40 * t, 300 - 30 * t, 0); } },
+  { title: 'Reinforcements', sub: 'Top right: roles, units with prices, your order and its free places', sec: 6, ui: true, async setup(s) { s.g.audio.silence(); plain(s); s.g.hud.cart = []; s.g.hud.panel = 'buy'; s.cam(1100, 1600, 270, 0); await s.run(0.3); n = 0; }, each(s, t) { quiet(s); if (n === 0 && t > 0.25) { n = 1; tap('[data-h=add][data-v=at]'); } if (n === 1 && t > 0.45) { n = 2; tap('[data-h=add][data-v=manpad]'); } if (n === 2 && t > 0.65) { n = 3; tap('[data-h=add][data-v=boxer]'); } } },
+  { title: 'Fire support', sub: 'Top left: a price for each, and a sweep while it gets ready', sec: 5, ui: true, async setup(s) { plain(s); s.g.hud.cart = []; s.g.hud.panel = ''; s.g.hud.strip = true; (s.g.hud as any).kept = true; const c = s.w.cmds[s.g.me]; c.cp = 22; c.supCd.smoke = 14; c.supCd.lowpass = 30; await s.run(0.3); }, each(s) { quiet(s); } },
+  { title: 'Tiger: the helicopter killer', sub: 'Attack helicopters cannot hit aircraft now, except with the laser', sec: 7, async setup(s) { s.g.hud.strip = false; L = [s.put('tiger', 0, X - 4, Z + 26), s.put('apache', 1, X + 12, Z - 42)]; for (const u of L) u.lift = 1; s.cam(X, Z, 72, 0.5); await s.run(2); done = false; }, each(s, t) { quiet(s); seen(); if (!done) { done = true; L[1].hp = L[1].def.hp * 0.35; s.free(L[0]); } s.cam(X + 6 * t, Z - 10 * t, 72, 0.5 + 0.12 * t); } },
+];

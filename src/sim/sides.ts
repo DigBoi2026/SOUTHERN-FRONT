@@ -9,8 +9,8 @@ export const PACT: Record<string, Twist> = {
   at: { range: 1.12, hp: 1.3, dmg: 1.12, desc: 'Two armoured hunters with a rail lance. It arrives at once and reaches further than a Javelin, but only in a straight line: it cannot climb over a hill.' },
   recon: { squad: 1, dmg: 1.1, desc: 'A lone marksman with a long railgun. The slug arrives before the sound. Hard to spot, easy to kill.' },
   boxer: { sight: EDGE, range: 1.15, hp: 0.96, cost: 0.99, desc: 'Its rail repeater outranges a Boxer. Sees further too. Folds quickly.' },
-  apache: { speed: EDGE, range: 1.15, hp: 0.95, cost: 0.99, desc: 'A jump jet with one heavy laser that stays on its target and burns through, armour included. It needs a clear line. The pods hold a single rocket salvo: press its button, then click a unit. Faster than an Apache, a little easier to bring down.' },
-  tiger: { speed: 1.2, range: 1.1, hp: 0.85, cost: 1, desc: 'A lean jump jet that clears the sky, then turns its plasma on soft targets.' },
+  apache: { speed: EDGE, range: 1.15, hp: 0.95, cost: 0.99, desc: 'A jump jet with one heavy laser that stays on its target and burns through, armour included. It needs a clear line. That laser is all it has against aircraft. The pods hold a single rocket salvo: press its button, then click a unit. Faster than an Apache, a little easier to bring down.' },
+  tiger: { speed: 1.2, range: 1.1, hp: 0.8, cost: 1, desc: 'A lean jump jet that clears the sky better than anything else that flies, then turns its plasma on soft targets.' },
   littlebird: { speed: 0.8, hp: 1.4, dmg: 1.15, cost: 1.3, heavy: 'Twin plasma guns', desc: 'No pilot. It drifts in on two big fans, finds you with a red eye and burns you out.' },
   huntsman: { speed: 1.15, quick: 0.85, hp: 0.88, cost: 1, name: 'Molot Howitzer', desc: 'A rail howitzer. Faster, and aims and reloads sooner than a Huntsman, with a little less in each round and thinner sides. Firing gives it away. Keep it back.' },
   militia: { squad: 2, desc: 'Conscripts with one-shot railguns. Dirt cheap, two for one place. One hard volley, then a long recharge.' },
@@ -35,8 +35,8 @@ const GATLING = new Set(['abrams', 'walker', 'm1a1', 'bushmaster', 'uteaa']), SP
 /** Aircraft hold one beam on the target, or throw burning gas that has to get there. */
 const AIR: Record<Weapon['kind'], Look> = { bullet: ['laser', 'Cutting beam', 0, 'beam'], auto: ['laser', 'Cutting beam', 0, 'beam'], shell: ['laser', 'Plasma caster', 150, 'plasma'], missile: ['laser', 'Plasma caster', 150, 'plasma'], sam: ['laser', 'Sky beam', 2400, 'beam'] }, GAS: Look = ['laser', 'Plasma gun', 0, 'plasma'], GASSY = new Set(['tiger', 'littlebird']);
 /** The jump jet's one gun: the anti-tank missile and the chain gun of an Apache poured into a single beam. It does their damage a little at a time, and reaches squads less well from far off. The rockets are its special. */
-export const BURN = { tick: 0.6, near: 0.8 };
-function heavyLaser([m, g]: Weapon[]): Weapon { const a = (m.dmg * m.acc) / m.reload, b = ((g.dmg * g.acc) / g.reload) * BURN.near, vs = { ...m.vs }; for (const k of Object.keys(vs) as (keyof typeof vs)[]) vs[k] = m.vs[k] + (g.vs[k] * b) / a; return { ...m, kind: 'auto', name: 'Heavy laser', look: 'laser', fx: 'beam', speed: 0, acc: 0.95, reload: BURN.tick, dmg: (a * BURN.tick) / 0.95, vs, splash: undefined }; }
+export const BURN = { tick: 0.6, near: 0.8, /** the one thing an attack jump jet has against aircraft */ air: 0.45 };
+function heavyLaser([m, g]: Weapon[]): Weapon { const a = (m.dmg * m.acc) / m.reload, b = ((g.dmg * g.acc) / g.reload) * BURN.near, vs = { ...m.vs }; for (const k of Object.keys(vs) as (keyof typeof vs)[]) vs[k] = k === 'air' ? BURN.air : m.vs[k] + (g.vs[k] * b) / a; return { ...m, kind: 'auto', name: 'Heavy laser', look: 'laser', fx: 'beam', speed: 0, acc: 0.95, reload: BURN.tick, dmg: (a * BURN.tick) / 0.95, vs, splash: undefined }; }
 /** Seconds a tank's railgun takes to charge. It charges while it reloads, so only the first shot of a fight waits. */
 export const CHARGE = 1.1;
 export function energy(w: Weapon, d: UnitDef, kit = false): Weapon {
